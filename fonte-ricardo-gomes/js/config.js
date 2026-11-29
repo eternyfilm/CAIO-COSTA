@@ -22,6 +22,46 @@ export const MODELOS = [
   { id: 'street', nome: 'Preto Street', ...CAM('street'), num: '#f2f2f2', crest: '#f2f2f2', sponsor: '#f2f2f2', swatch: 'linear-gradient(135deg, #1b1b1b 0 55%, #f2f2f2 55% 100%)' },
 ];
 
+// Vitrine: produtos reais da loja (fotos do Instagram em img/produtos).
+// Pra adicionar: salve a foto quadrada em img/produtos e acrescente uma cor ou um produto aqui.
+const FOTO = (f) => `img/produtos/${f}.webp`;
+export const VITRINE = {
+  destaque: { foto: 'img/produtos/vitrine-brasil.webp', titulo: 'Na vitrine', texto: 'Camisa do Brasil, boné e TN. Montou o kit inteiro? Aqui na Fonte.' },
+  produtos: [
+    { id: 'conjunto-dry', nome: 'Conjunto Dry', cat: 'Kits', tag: 'Reposição', medida: 'tamanho', cores: [
+      { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('dry-preto') },
+      { nome: 'Branco e preto', a: '#f4f4f4', b: '#151515', foto: FOTO('dry-branco') },
+      { nome: 'Preto e areia', a: '#151515', b: '#d9b48f', foto: FOTO('dry-preto-areia') },
+      { nome: 'Areia e preto', a: '#d9b48f', b: '#151515', foto: FOTO('dry-areia') },
+    ] },
+    { id: 'conjunto-piquet', nome: 'Conjunto Piquet', cat: 'Kits', tag: 'Promoção', medida: 'tamanho', cores: [
+      { nome: 'Creme', a: '#f3eed2', b: '#1d2b4f', foto: FOTO('piquet-creme') },
+      { nome: 'Marinho', a: '#1d2b5c', b: '#ffffff', foto: FOTO('piquet-marinho') },
+      { nome: 'Celeste', a: '#6db3ea', b: '#ffffff', foto: FOTO('piquet-celeste') },
+      { nome: 'Preto', a: '#151515', b: '#8cc4ef', foto: FOTO('piquet-preto') },
+    ] },
+    { id: 'conjunto-grafite', nome: 'Conjunto Grafite', cat: 'Kits', tag: 'Da gringa', medida: 'tamanho', cores: [
+      { nome: 'Preto e cinza', a: '#151515', b: '#7d8a90', foto: FOTO('grafite-cinza') },
+      { nome: 'Preto e turquesa', a: '#151515', b: '#2fb4cf', foto: FOTO('grafite-turquesa') },
+    ] },
+    { id: 'tenis-tn', nome: 'Tênis TN', cat: 'Tênis', tag: '7 cores', medida: 'número', cores: [
+      { nome: 'Azul royal', a: '#2246c9', b: '#151515', foto: FOTO('tn-royal') },
+      { nome: 'Preto e vermelho', a: '#151515', b: '#e8402a', foto: FOTO('tn-vermelho') },
+      { nome: 'Branco e dourado', a: '#f4f4f4', b: '#c79a2a', foto: FOTO('tn-dourado') },
+      { nome: 'Preto e azul', a: '#151515', b: '#2fa6e0', foto: FOTO('tn-azul-preto') },
+      { nome: 'Branco e azul', a: '#f4f4f4', b: '#2a48c9', foto: FOTO('tn-branco-azul') },
+      { nome: 'Azul degradê', a: '#7ea8ef', b: '#1f44c6', foto: FOTO('tn-azul') },
+      { nome: 'Preto total', a: '#151515', b: '#9aa3ab', foto: FOTO('tn-preto') },
+    ] },
+    { id: 'tenis-wave', nome: 'Tênis Wave', cat: 'Tênis', tag: 'Preto e dourado', medida: 'número', cores: [
+      { nome: 'Preto e dourado', a: '#151515', b: '#c9a24a', foto: FOTO('wave-preto-dourado') },
+    ] },
+    { id: 'tenis-plataforma', nome: 'Tênis Plataforma', cat: 'Tênis', tag: 'Novo', medida: 'número', cores: [
+      { nome: 'Azul claro', a: '#9db9e6', b: '#f4f1ea', foto: FOTO('plataforma-azul') },
+    ] },
+  ],
+};
+
 // Categorias do scroll horizontal. Para usar foto real, preencha "foto" com o caminho (ex: 'img/kits.jpg').
 export const CATEGORIAS = [
   { id: 'kits', tag: 'Mais pedido', titulo: 'Kits', texto: 'Camisa e short combinando. O uniforme do fim de semana.', icone: 'kit', foto: '', cor: '#f1e9da' },

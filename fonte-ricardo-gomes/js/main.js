@@ -1,4 +1,4 @@
-import { MODELOS, CATEGORIAS, waLink } from './config.js';
+import { MODELOS, CATEGORIAS, VITRINE, waLink } from './config.js';
 import { initHero } from './hero.js';
 import { initManto } from './manto.js';
 
@@ -473,36 +473,81 @@ const FOTO_OK = /^img\/[\w-]+\.(jpe?g|png|webp|avif)$/;
 
 (function drops() {
   const track = $('#dropsTrack');
-  CATEGORIAS.forEach((c, i) => {
-    const card = el('a', 'drop');
-    card.href = waLink(MSG_CATEGORIA[c.id] || `Olá! Vim pelo site da Fonte. Quero ver: ${c.titulo}`);
-    card.target = '_blank';
-    card.rel = 'noopener';
-    card.dataset.cursor = 'Ver';
-    card.style.setProperty('--card-bg', c.cor);
-    const media = el('div', 'drop__media');
-    media.setAttribute('aria-hidden', 'true');
-    if (c.foto && FOTO_OK.test(c.foto)) {
-      const img = el('img');
-      img.src = c.foto; img.alt = ''; img.loading = 'lazy';
-      media.appendChild(img);
-    } else media.innerHTML = ICONES[c.icone] || '';
-    const num = el('span', 'drop__num', String(i + 1).padStart(2, '0'));
-    num.setAttribute('aria-hidden', 'true');
-    const inner = el('div', 'drop__inner');
-    const info = el('div', 'drop__info');
-    info.append(el('h3', 'drop__title', c.titulo), el('p', 'drop__text', c.texto), el('span', 'drop__cta', 'Ver no WhatsApp ↗'));
-    inner.append(el('span', 'drop__tag', c.tag), info);
-    const glare = el('span', 'drop__glare');
-    card.append(media, num, inner, glare);
+
+  // foto de destaque (a loja de verdade)
+  const D = VITRINE.destaque;
+  const feat = el('figure', 'prod prod--feature');
+  const fimg = el('img');
+  fimg.src = D.foto; fimg.alt = 'Vitrine da Fonte: camisa do Brasil, boné e tênis em frente ao letreiro da loja'; fimg.loading = 'lazy';
+  const fcap = el('figcaption');
+  fcap.append(el('span', 'prod__tag', D.titulo), el('p', null, D.texto));
+  feat.append(fimg, fcap);
+  track.appendChild(feat);
+
+  // produtos com troca de cor
+  VITRINE.produtos.forEach((p) => {
+    const card = el('article', 'prod');
+    card.setAttribute('aria-label', p.nome);
+    const media = el('div', 'prod__media');
+    const img = el('img');
+    img.loading = 'lazy'; img.decoding = 'async'; img.width = 900; img.height = 900;
+    media.appendChild(img);
+    const tag = el('span', 'prod__tag', p.tag);
+    media.appendChild(tag);
+    const body = el('div', 'prod__body');
+    const cat = el('span', 'prod__cat', p.cat);
+    const name = el('h3', 'prod__name', p.nome);
+    const corName = el('span', 'prod__color');
+    const dots = el('div', 'prod__dots');
+    dots.setAttribute('role', 'radiogroup');
+    dots.setAttribute('aria-label', `Cores do ${p.nome}`);
+    const cta = el('a', 'prod__cta');
+    cta.target = '_blank'; cta.rel = 'noopener';
+    cta.append(el('span', null, 'Pedir no Zap'), el('span', null, '↗'));
+    const setCor = (k) => {
+      const c = p.cores[k];
+      img.src = c.foto;
+      img.alt = `${p.nome}, cor ${c.nome.toLowerCase()}`;
+      corName.textContent = p.cores.length > 1 ? `${c.nome} · ${p.cores.length} cores` : c.nome;
+      cta.href = waLink(`Olá! Vim pelo site da Fonte e quero o ${p.nome} na cor ${c.nome.toLowerCase()}. Meu ${p.medida} é: `);
+    };
+    if (p.cores.length > 1) {
+      const btns = p.cores.map((c, k) => {
+        const b = el('button', 'prod__dot');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(k === 0));
+        b.setAttribute('aria-label', c.nome);
+        b.title = c.nome;
+        b.style.background = `linear-gradient(135deg, ${c.a} 0 50%, ${c.b} 50% 100%)`;
+        dots.appendChild(b);
+        return b;
+      });
+      radioGroup(dots, btns, setCor);
+      // pré-carrega as outras cores quando o card chega perto da tela
+      new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); p.cores.forEach((c) => { new Image().src = c.foto; }); } }, { rootMargin: '300px' }).observe(card);
+    }
+    setCor(0);
+    body.append(cat, name, corName, dots, cta);
+    card.append(media, body);
     track.appendChild(card);
   });
-  const end = el('div', 'drop drop--end');
+
+  // o que ainda não tem foto: atalhos pro Zap
+  const end = el('div', 'prod prod--end');
   const box = el('div');
-  const link = el('a', 'pill', 'Chama no Zap ↗');
+  box.append(el('h3', 'drop__title', 'Também tem na Fonte'));
+  const chips = el('div', 'prod__chips');
+  CATEGORIAS.filter((c) => !['kits', 'tenis'].includes(c.id)).forEach((c) => {
+    const a = el('a', 'prod__chip', c.id === 'mantos' ? 'Camisas de time' : c.titulo);
+    a.href = waLink(MSG_CATEGORIA[c.id] || `Olá! Vim pelo site da Fonte. Quero ver: ${c.titulo}`);
+    a.target = '_blank'; a.rel = 'noopener';
+    chips.appendChild(a);
+  });
+  const link = el('a', 'pill', 'Ver tudo no Zap ↗');
   link.href = waLink('Olá! Vim pelo site da Fonte e quero ver as novidades da semana. Meu tamanho é: ');
   link.target = '_blank'; link.rel = 'noopener'; link.dataset.magnetic = '';
-  box.append(el('h3', 'drop__title', 'Viu algo?'), el('p', null, 'Manda o print no Zap que a gente separa pra você.'), link);
+  box.append(chips, el('p', null, 'Chega coisa nova toda semana. Manda o print que a gente separa.'), link);
   end.appendChild(box);
   track.appendChild(end);
 
@@ -528,7 +573,7 @@ const FOTO_OK = /^img\/[\w-]+\.(jpe?g|png|webp|avif)$/;
 
   // teclado: focar um card leva o scroll até ele, sem deslocar o pin
   track.addEventListener('focusin', (e) => {
-    const card = e.target.closest('.drop');
+    const card = e.target.closest('.prod');
     if (!card || !st) return;
     $('.drops__pin').scrollLeft = 0;
     const p = Math.min(1, Math.max(0, (card.offsetLeft - window.innerWidth * 0.3) / distance()));
@@ -635,7 +680,7 @@ ScrollTrigger.batch('.reveal-up:not(.hero__meta)', {
     ents.forEach((e) => (e.isIntersecting ? busy.add(e.target) : busy.delete(e.target)));
     fab.classList.toggle('is-muted', busy.size > 0);
   }).observe($('.manto__panel'));
-  [$('#fonte .fonte__grid'), $('.footer')].forEach((n) => n && new IntersectionObserver(([e]) => {
+  [$('#fonte .fonte__grid'), $('.footer'), $('.drops__pin')].forEach((n) => n && new IntersectionObserver(([e]) => {
     e.isIntersecting ? busy.add(n) : busy.delete(n);
     fab.classList.toggle('is-muted', busy.size > 0);
   }).observe(n));
