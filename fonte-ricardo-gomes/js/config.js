@@ -62,6 +62,50 @@ export const VITRINE = {
   ],
 };
 
+// Camisas de time (linha padrão da loja). Fotos em img/times, quadradas.
+// pedidos: um botão por camisa da foto, [rótulo do botão, como aparece na mensagem do Zap].
+// pergunta: o que a loja precisa saber do cliente (padrão: tamanho).
+const T = (f) => `img/times/${f}.webp`;
+export const TIMES = [
+  { nome: 'Seleção Brasileira', sub: 'Frente e costas, com nome e número', tag: 'Seleção', foto: T('brasil-vitor-hugo'), alt: 'Camisa amarela da Seleção Brasileira, frente e costas com nome e número 77',
+    pedidos: [['', 'a camisa da Seleção Brasileira com nome e número']], pergunta: 'Nome, número e tamanho: ' },
+  { nome: 'Seleção Brasileira', sub: 'Nome e número nas costas', tag: 'Seleção', foto: T('brasil-vilmar'), alt: 'Camisa amarela da Seleção Brasileira, costas com nome e número 77 e frente ao lado',
+    pedidos: [['', 'a camisa da Seleção Brasileira com nome e número']], pergunta: 'Nome, número e tamanho: ' },
+  { nome: 'Argentina', sub: 'Conjunto camisa e short', tag: 'Seleção', foto: T('argentina-conjunto'), alt: 'Conjunto da Argentina, camisa branca e azul com short azul-marinho',
+    pedidos: [['', 'o conjunto da Argentina (camisa e short)']] },
+  { nome: 'Flamengo', sub: 'Listrada e preta', tag: 'Clube', foto: T('flamengo'), alt: 'Duas camisas do Flamengo, uma listrada de vermelho e preto e outra toda preta',
+    pedidos: [['Listrada', 'a camisa listrada do Flamengo'], ['Preta', 'a camisa preta do Flamengo']] },
+  { nome: 'Corinthians', sub: 'Preta e branca', tag: 'Clube', foto: T('corinthians'), alt: 'Duas camisas do Corinthians, uma preta e uma branca',
+    pedidos: [['Preta', 'a camisa preta do Corinthians'], ['Branca', 'a camisa branca do Corinthians']] },
+  { nome: 'Barcelona', sub: 'Preta, Messi 10', tag: 'Clube', foto: T('barcelona-messi'), alt: 'Camisa preta do Barcelona, frente e costas com Messi 10 em amarelo',
+    pedidos: [['', 'a camisa preta do Barcelona (Messi 10)']] },
+  { nome: 'Barcelona', sub: 'Retrô listrada, Neymar 11', tag: 'Retrô', foto: T('barcelona-neymar'), alt: 'Camisa retrô listrada do Barcelona, frente e costas com Neymar Jr 11',
+    pedidos: [['', 'a camisa retrô do Barcelona (Neymar 11)']] },
+  { nome: 'Manchester United', sub: 'Retrô preta, Ronaldo 7', tag: 'Retrô', foto: T('manchester-ronaldo'), alt: 'Camisa retrô preta do Manchester United, frente e costas com Ronaldo 7',
+    pedidos: [['', 'a camisa retrô do Manchester United (Ronaldo 7)']] },
+  { nome: 'Inter de Milão', sub: 'Retrô branca, Adriano 10', tag: 'Retrô', foto: T('inter-adriano'), alt: 'Camisa retrô branca da Inter de Milão, frente e costas com Adriano 10',
+    pedidos: [['', 'a camisa retrô branca da Inter de Milão (Adriano 10)']] },
+  { nome: 'Napoli e Inter', sub: 'Celeste e azul com laranja', tag: 'Clube', foto: T('napoli-inter'), alt: 'Camisa celeste do Napoli ao lado da camisa azul-marinho com laranja da Inter de Milão',
+    pedidos: [['Napoli', 'a camisa do Napoli'], ['Inter', 'a camisa azul e laranja da Inter de Milão']] },
+  { nome: 'Arsenal e Roma', sub: 'Polo marinho e grená', tag: 'Clube', foto: T('arsenal-roma'), alt: 'Polo azul-marinho do Arsenal ao lado da camisa grená e laranja da Roma',
+    pedidos: [['Arsenal', 'a polo do Arsenal'], ['Roma', 'a camisa da Roma']] },
+  { nome: 'Tottenham e PSG', sub: 'Xadrez preta e vermelha', tag: 'Clube', foto: T('tottenham-psg'), alt: 'Camisa preta quadriculada do Tottenham ao lado da camisa vermelha do PSG',
+    pedidos: [['Tottenham', 'a camisa do Tottenham'], ['PSG', 'a camisa vermelha do PSG']] },
+];
+
+// Camisas com frase (linha à parte, feita com a frase, o nome e o número do cliente). Fotos em img/frases, 4:5.
+const F = (f) => `img/frases/${f}.webp`;
+export const FRASES = [
+  { nome: 'Fé em Deus', sub: 'Camisa preta com frase, número e nome', tag: 'Camisa', peca: 'uma camisa', foto: F('fe-em-deus'), alt: 'Costas de camisa preta com a frase Fé em Deus, número 10 e nome em branco' },
+  { nome: 'Livrai-me do mal amado', sub: 'Conjunto com a frase atrás', tag: 'Conjunto', peca: 'um conjunto', foto: F('livrai-me'), alt: 'Costas de camisa branca com a frase Livrai-me do mal amado, ao lado de um short preto e vermelho' },
+  { nome: 'Vida eterna aos nossos inimigos', sub: 'Camisa azul, frase, número e nome', tag: 'Camisa', peca: 'uma camisa', foto: F('vida-eterna'), alt: 'Costas de camisa azul e preta com frase, número 77 e nome em branco' },
+  { nome: 'Eu por você, você por mim', sub: 'Par de camisas pra casal', tag: 'Casal', peca: 'um par de camisas de casal', foto: F('casal'), alt: 'Duas camisas azuis e pretas de casal, cada uma com frase, número e nome nas costas' },
+  { nome: 'A sorte está comigo', sub: 'Duas camisas pretas, nome e número', tag: 'Camisa', peca: 'uma camisa', foto: F('a-sorte'), alt: 'Costas de duas camisas pretas com frases sobre sorte, número 00 e nome em branco' },
+  { nome: 'Nóis tá ciente', sub: 'Conjunto branco e preto, frase e número', tag: 'Conjunto', peca: 'um conjunto', foto: F('nois-ta-ciente'), alt: 'Costas de camisa branca e preta com frase e número 100, ao lado de short branco e preto' },
+  { nome: 'A subida é difícil', sub: 'Regata e short, frase nas costas', tag: 'Regata', peca: 'uma regata com short', foto: F('a-subida'), alt: 'Costas de regata vinho com a frase A subida é difícil, ao lado de um short preto' },
+  { nome: 'Ninguém viveu minha vida', sub: 'Conjunto preto, frase nas costas', tag: 'Conjunto', peca: 'um conjunto', foto: F('ninguem-viveu'), alt: 'Costas de camisa preta com frase longa em branco, ao lado de um short preto' },
+];
+
 // Categorias do scroll horizontal. Para usar foto real, preencha "foto" com o caminho (ex: 'img/kits.jpg').
 export const CATEGORIAS = [
   { id: 'kits', tag: 'Mais pedido', titulo: 'Kits', texto: 'Camisa e short combinando. O uniforme do fim de semana.', icone: 'kit', foto: '', cor: '#f1e9da' },

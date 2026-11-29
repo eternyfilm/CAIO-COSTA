@@ -22,7 +22,9 @@ Precisa de servidor (não abre com duplo clique por causa dos módulos JS).
 | Hero | 18 mil partículas douradas: logo (coroa + cabide) → número 10 → cruz. Mouse/dedo empurra as partículas | `js/hero.js` |
 | Manifesto | Texto acende palavra por palavra no scroll | `js/main.js` |
 | Monte seu manto | Foto real da camisa (frente e costas) girando em 3D, com nome, número, coroa e patrocínio estampados acompanhando as dobras e a luz do tecido. 5 modelos, escolha de tamanho, botão manda o pedido pronto pro WhatsApp | `js/manto.js`, fotos em `img/camisas/` |
-| A loja | Scroll horizontal com as categorias, cards com tilt 3D | `js/main.js` + `CATEGORIAS` em `js/config.js` |
+| A loja | Scroll horizontal com a vitrine real (kits e tênis com troca de cor) e atalhos pro resto | `js/main.js` + `VITRINE` em `js/config.js`, fotos em `img/produtos/` |
+| Camisas de time | Linha padrão da loja: seleções e clubes, um botão de pedir por camisa da foto. No celular vira carrossel | `TIMES` em `js/config.js`, fotos quadradas em `img/times/` |
+| Camisas com frase | Linha à parte, separada dos times: frase, nome e número do cliente. Cards 4:5 | `FRASES` em `js/config.js`, fotos 4:5 em `img/frases/` |
 | Fé | Versículos e frases correndo em direções opostas | `index.html` |
 | Visite | Endereço, WhatsApp, Instagram | `index.html` |
 

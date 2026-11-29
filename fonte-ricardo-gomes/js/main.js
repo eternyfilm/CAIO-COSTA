@@ -1,4 +1,4 @@
-import { MODELOS, CATEGORIAS, VITRINE, waLink } from './config.js';
+import { MODELOS, CATEGORIAS, VITRINE, TIMES, FRASES, waLink } from './config.js';
 import { initHero } from './hero.js';
 import { initManto } from './manto.js';
 
@@ -540,8 +540,15 @@ const FOTO_OK = /^img\/[\w-]+\.(jpe?g|png|webp|avif)$/;
   const chips = el('div', 'prod__chips');
   CATEGORIAS.filter((c) => !['kits', 'tenis'].includes(c.id)).forEach((c) => {
     const a = el('a', 'prod__chip', c.id === 'mantos' ? 'Camisas de time' : c.titulo);
-    a.href = waLink(MSG_CATEGORIA[c.id] || `Olá! Vim pelo site da Fonte. Quero ver: ${c.titulo}`);
-    a.target = '_blank'; a.rel = 'noopener';
+    const interna = { mantos: '#times', fe: '#frases' }[c.id];
+    if (interna) {
+      // essas duas têm seção própria logo abaixo
+      a.href = interna;
+      a.addEventListener('click', (e) => { e.preventDefault(); history.pushState(null, '', interna); scrollToTarget(interna); });
+    } else {
+      a.href = waLink(MSG_CATEGORIA[c.id] || `Olá! Vim pelo site da Fonte. Quero ver: ${c.titulo}`);
+      a.target = '_blank'; a.rel = 'noopener';
+    }
     chips.appendChild(a);
   });
   const link = el('a', 'pill', 'Ver tudo no Zap ↗');
@@ -653,6 +660,46 @@ if (!reduced) {
     scrollTrigger: { trigger: '.footer', start: 'top 85%', end: 'bottom bottom', scrub: 0.8 },
   });
 }
+
+// ---------------- camisas de time e camisas com frase ----------------
+(function shelves() {
+  const card = (it, grid, tall, pedido) => {
+    const c = el('article', 'prod reveal-up');
+    c.setAttribute('aria-label', it.nome);
+    const media = el('div', 'prod__media');
+    const img = el('img');
+    img.src = it.foto; img.alt = it.alt; img.loading = 'lazy'; img.decoding = 'async';
+    img.width = tall ? 800 : 900; img.height = tall ? 1000 : 900;
+    media.append(img, el('span', 'prod__tag', it.tag));
+    const body = el('div', 'prod__body');
+    const name = el('h3', 'prod__name', it.nome);
+    const sub = el('span', 'prod__color', it.sub);
+    body.append(name, sub, pedido(it));
+    c.append(media, body);
+    grid.appendChild(c);
+  };
+  const cta = (txt, href, cls) => {
+    const a = el('a', cls);
+    a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    a.append(el('span', null, txt), el('span', null, '↗'));
+    return a;
+  };
+
+  const gt = $('#timesGrid');
+  TIMES.forEach((it) => card(it, gt, false, (t) => {
+    const msg = (desc) => waLink(`Olá! Vim pelo site da Fonte e quero ${desc}. ${t.pergunta || 'Meu tamanho é: '}`);
+    if (t.pedidos.length === 1) return cta('Pedir no Zap', msg(t.pedidos[0][1]), 'prod__cta');
+    const row = el('div', 'prod__picks');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', `Pedir ${t.nome}`);
+    t.pedidos.forEach(([rot, desc]) => row.appendChild(cta(rot, msg(desc), 'prod__pick')));
+    return row;
+  }));
+
+  const gf = $('#frasesGrid');
+  FRASES.forEach((it) => card(it, gf, true, (f) =>
+    cta('Quero uma assim', waLink(`Olá! Vim pelo site da Fonte e quero ${f.peca} com frase, no estilo "${f.nome}". Minha frase, nome e número são: `), 'prod__cta')));
+})();
 
 // ---------------- reveals genéricos ----------------
 ScrollTrigger.batch('.reveal-up:not(.hero__meta)', {
