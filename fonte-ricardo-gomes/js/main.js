@@ -129,7 +129,7 @@ new IntersectionObserver(([e]) => { heroOnScreen = e.isIntersecting; hero.setRun
 // ---------------- manifesto palavra por palavra ----------------
 (function manifesto() {
   const p = $('#manifestoText');
-  const gold = /^(manto\.?|nome|Fonte)$/;
+  const gold = /^(kit|Fonte|visto\.)$/;
   const words = p.textContent.trim().split(/\s+/);
   p.textContent = '';
   words.forEach((w, i) => {
@@ -779,4 +779,5 @@ ScrollTrigger.addEventListener('refresh', () => {
   const y = a.st ? a.st.start + (a.st.end - a.st.start) * a.p : a.sec.getBoundingClientRect().top + window.scrollY + a.off * a.sec.offsetHeight;
   if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y);
 });
+ScrollTrigger.sort(); // seções travadas na ordem da página
 window.addEventListener('load', () => ScrollTrigger.refresh());

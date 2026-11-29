@@ -30,12 +30,19 @@ function drawLogo(ctx) {
   ctx.stroke();
 }
 
+// camiseta (a loja), no lugar do número
 function drawNumber(ctx) {
   ctx.fillStyle = '#fff';
-  ctx.font = '400 430px Anton, Impact, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('10', 256, 270);
+  ctx.save();
+  ctx.translate(256, 262);
+  ctx.scale(2.15, 2.15);
+  ctx.translate(-100, -100);
+  ctx.beginPath();
+  ctx.moveTo(72, 30); ctx.lineTo(48, 40); ctx.lineTo(16, 78); ctx.lineTo(38, 94); ctx.lineTo(54, 80);
+  ctx.lineTo(54, 176); ctx.lineTo(146, 176); ctx.lineTo(146, 80); ctx.lineTo(162, 94); ctx.lineTo(184, 78);
+  ctx.lineTo(152, 40); ctx.lineTo(128, 30); ctx.quadraticCurveTo(100, 54, 72, 30); ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawCross(ctx) {
@@ -248,9 +255,9 @@ export function initHero(canvas, { reduced = false } = {}) {
     // altura visível no plano z=0
     const visH = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.z;
     const visW = visH * camera.aspect;
-    const fit = Math.min(visW * 0.82, visH * (isMobile ? 0.62 : 0.56)) / worldScale;
+    const fit = Math.min(visW * (isMobile ? 0.7 : 0.82), visH * (isMobile ? 0.5 : 0.56)) / worldScale;
     groupScale = fit;
-    groupY = isMobile ? visH * 0.13 : visH * 0.135;
+    groupY = isMobile ? visH * 0.2 : visH * 0.135;
     group.scale.setScalar(groupScale);
     group.position.y = groupY;
   }

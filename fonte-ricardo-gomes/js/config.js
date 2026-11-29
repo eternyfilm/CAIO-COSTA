@@ -25,9 +25,9 @@ export const MODELOS = [
 // Categorias do scroll horizontal. Para usar foto real, preencha "foto" com o caminho (ex: 'img/kits.jpg').
 export const CATEGORIAS = [
   { id: 'kits', tag: 'Mais pedido', titulo: 'Kits', texto: 'Camisa e short combinando. O uniforme do fim de semana.', icone: 'kit', foto: '', cor: '#f1e9da' },
-  { id: 'mantos', tag: 'Com seu nome', titulo: 'Mantos', texto: 'Seleção, clubes e temporada nova. Nome e número do jeito que você quiser.', icone: 'manto', foto: '', cor: '#ebe8df' },
   { id: 'tenis', tag: 'No pé', titulo: 'Tênis', texto: 'Os pares que tão no pé de todo mundo. E os que ainda vão estar.', icone: 'tenis', foto: '', cor: '#efe6e0' },
   { id: 'moletons', tag: 'Noite fria', titulo: 'Moletons', texto: 'Pra noite de Brasília, que esfria sem avisar.', icone: 'moletom', foto: '', cor: '#e6e7e6' },
+  { id: 'mantos', tag: 'Camisas de time', titulo: 'Mantos', texto: 'Seleção, clubes e temporada nova. Se quiser, com seu nome e número.', icone: 'manto', foto: '', cor: '#ebe8df' },
   { id: 'fe', tag: 'Fé', titulo: 'Frases', texto: 'Camisas com a Palavra estampada. Fé que se veste.', icone: 'frase', foto: '', cor: '#f3e8d2' },
   { id: 'infantil', tag: 'Pai e filho', titulo: 'Infantil', texto: 'O kit do seu filho igualzinho ao seu.', icone: 'infantil', foto: '', cor: '#e8ebe6' },
 ];

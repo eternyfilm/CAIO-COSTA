@@ -431,6 +431,7 @@ img, svg, canvas { display: block; }
 }
 .manto__head { margin-bottom: clamp(24px, 4vh, 44px); }
 .manto__head .section-title { font-size: clamp(56px, 7.5vw, 128px); }
+.manto__lead { margin: 14px 0 0; max-width: 46ch; font-size: 16px; color: var(--muted); }
 .manto__grid {
   display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .85fr);
   gap: clamp(24px, 4vw, 64px); align-items: center;
