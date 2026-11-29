@@ -56,8 +56,12 @@ export const VITRINE = {
     { id: 'tenis-wave', nome: 'Tênis Wave', cat: 'Tênis', tag: 'Preto e dourado', medida: 'número', cores: [
       { nome: 'Preto e dourado', a: '#151515', b: '#c9a24a', foto: FOTO('wave-preto-dourado') },
     ] },
-    { id: 'tenis-plataforma', nome: 'Tênis Plataforma', cat: 'Tênis', tag: 'Novo', medida: 'número', cores: [
+    { id: 'tenis-plataforma', nome: 'Tênis Plataforma', cat: 'Tênis', tag: '5 cores', medida: 'número', cores: [
+      { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('plataforma-preto') },
       { nome: 'Azul claro', a: '#9db9e6', b: '#f4f1ea', foto: FOTO('plataforma-azul') },
+      { nome: 'Bege e dourado', a: '#e3d3bd', b: '#c9a24a', foto: FOTO('plataforma-bege-dourado') },
+      { nome: 'Bege e rosa', a: '#e5d6c4', b: '#d9a091', foto: FOTO('plataforma-bege-rosa') },
+      { nome: 'Azul marinho', a: '#1f3a78', b: '#f4f4f4', foto: FOTO('plataforma-marinho') },
     ] },
   ],
 };
