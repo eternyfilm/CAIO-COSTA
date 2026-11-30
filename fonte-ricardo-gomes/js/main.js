@@ -1,4 +1,4 @@
-import { MODELOS, CATEGORIAS, VITRINE, TIMES, FRASES, waLink } from './config.js';
+import { MODELOS, TINTAS, CATEGORIAS, VITRINE, TIMES, PERSONALIZADAS, waLink } from './config.js';
 import { initHero } from './hero.js';
 import { initManto } from './manto.js';
 
@@ -191,13 +191,19 @@ function radioGroup(container, items, onSelect) {
   }
   const fNome = $('#fNome');
   const fNum = $('#fNum');
+  const fFrase = $('#fFrase');
+  const fraseHint = $('#fraseHint');
   const sw = $('#swatches');
+  const inks = $('#inks');
+  const inkName = $('#inkName');
   const modelName = $('#modelName');
   const sizeName = $('#sizeName');
   const cta = $('.js-wa-manto');
   let modelo = MODELOS[0];
   let tamanho = '';
-  const touched = { nome: false, numero: false };
+  let tintaId = ''; // vazio: usa a cor de estampa de padrão do modelo
+  const touched = { frase: false, nome: false, numero: false };
+  const NOME_MAX = 14, FRASE_MAX = 80;
 
   const swatches = MODELOS.map((m, i) => {
     const wrap = el('div', 'swatch-wrap');
@@ -222,6 +228,31 @@ function radioGroup(container, items, onSelect) {
     update();
   });
 
+  // cor da estampa: segue o padrão do modelo até a pessoa escolher uma
+  const inkBtns = TINTAS.map((t) => {
+    const wrap = el('div', 'swatch-wrap');
+    const b = el('button', 'swatch');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', 'false');
+    b.setAttribute('aria-label', t.nome);
+    b.dataset.hover = '';
+    const dot = el('i');
+    dot.style.background = t.swatch;
+    dot.style.boxShadow = 'inset 0 0 0 1px rgba(23,20,16,.18)';
+    b.appendChild(dot);
+    const nm = el('span', 'swatch-name', t.nome);
+    nm.setAttribute('aria-hidden', 'true');
+    wrap.append(b, nm);
+    inks.appendChild(wrap);
+    return b;
+  });
+  const syncInks = () => {
+    const on = TINTAS.findIndex((t) => t.id === (tintaId || modelo.tinta));
+    inkBtns.forEach((b, k) => { b.setAttribute('aria-checked', String(k === on)); b.tabIndex = k === on ? 0 : -1; });
+  };
+  radioGroup(inks, inkBtns, (i) => { tintaId = TINTAS[i].id; update(); });
+
   const SIZES = $$('#sizes button');
   radioGroup($('#sizes'), SIZES, (i) => {
     tamanho = SIZES[i].textContent.trim();
@@ -230,21 +261,28 @@ function radioGroup(container, items, onSelect) {
   });
 
   // só alfabeto latino (a fonte da camisa não tem os outros), acentos preservados
-  const cleanNome = (v) => v.normalize('NFC').replace(/[^\p{Script=Latin} .'-]/gu, '').replace(/ {2,}/g, ' ').slice(0, 12);
+  const cleanNome = (v) => v.normalize('NFC').replace(/[^\p{Script=Latin} .'-]/gu, '').replace(/ {2,}/g, ' ').slice(0, NOME_MAX);
+  const cleanFrase = (v) => v.normalize('NFC').replace(/[^\p{Script=Latin}\p{N} \n.,!?:;'"()-]/gu, '').replace(/[ \t]{2,}/g, ' ').split('\n').slice(0, 4).join('\n').slice(0, FRASE_MAX);
   const cleanNum = (v) => v.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/\D/g, '').slice(0, 2);
 
   function update() {
-    let nome = cleanNome(fNome.value).trim().toLocaleUpperCase('pt-BR').slice(0, 12);
+    let nome = cleanNome(fNome.value).trim().toLocaleUpperCase('pt-BR').slice(0, NOME_MAX);
     if (!/\p{L}/u.test(nome)) nome = '';
+    let frase = cleanFrase(fFrase.value).trim().toLocaleUpperCase('pt-BR');
+    if (!/[\p{L}\p{N}]/u.test(frase)) frase = '';
     const numero = cleanNum(fNum.value);
+    const tinta = TINTAS.find((t) => t.id === (tintaId || modelo.tinta));
     modelName.textContent = modelo.nome;
-    api.set({ modelo, nome, numero });
-    stage.setAttribute('aria-label', `Prévia: camisa ${modelo.nome}, nome ${nome || 'vazio'}, número ${numero || 'vazio'}`);
-    document.fonts?.load(`400 96px Anton`, nome || 'A').then(() => {});
+    inkName.textContent = tinta.nome;
+    syncInks();
+    api.set({ modelo, tinta, frase, nome, numero });
+    stage.setAttribute('aria-label', `Prévia: camisa ${modelo.nome.toLowerCase()}, estampa ${tinta.nome.toLowerCase()}, frase ${frase || 'vazia'}, número ${numero || 'vazio'}, nome ${nome || 'vazio'}`);
+    document.fonts?.load(`400 96px Anton`, (frase + nome) || 'A').then(() => {});
+    const fraseMsg = touched.frase ? (frase ? frase.replace(/\n/g, ' / ') : 'sem frase') : 'quero definir no atendimento';
     const nomeMsg = touched.nome ? (nome || 'sem nome') : 'quero definir no atendimento';
     const numMsg = touched.numero ? (numero || 'sem número') : 'quero definir no atendimento';
     const artMsg = art ? `\nImagem: sim, ${art.side === 'front' ? 'na frente' : 'nas costas'}${artPreset ? ` (${PRESETS[art.side].find((p) => p.id === artPreset)?.nome.toLowerCase()})` : ''}. Vou mandar o arquivo aqui na conversa.` : '';
-    const msg = `Olá! Montei meu manto no site da Fonte.\n\nModelo: ${modelo.nome}\nNome: ${nomeMsg}\nNúmero: ${numMsg}\nTamanho: ${tamanho || 'a definir'}${artMsg}\n\nQual o valor e o prazo?`;
+    const msg = `Olá! Montei minha camisa personalizada no site da Fonte.\n\nCor da camisa: ${modelo.nome}\nCor da estampa: ${tinta.nome}\nFrase: ${fraseMsg}\nNúmero: ${numMsg}\nNome: ${nomeMsg}\nTamanho: ${tamanho || 'a definir'}${artMsg}\n\nQual o valor e o prazo?`;
     lastMsg = msg;
     try { cta.href = waLink(msg); } catch { /* texto inválido: mantém o link anterior */ }
   }
@@ -252,8 +290,22 @@ function radioGroup(container, items, onSelect) {
   const nomeHint = $('#nomeHint');
   const updHint = () => {
     const n = fNome.value.length;
-    nomeHint.textContent = n >= 12 ? 'Máximo de 12 letras. Nome grande? Abrevia (ex.: M. EDUARDA)' : `${n}/12 letras`;
-    nomeHint.classList.toggle('is-max', n >= 12);
+    nomeHint.textContent = n >= NOME_MAX ? `Máximo de ${NOME_MAX} letras. Nome grande? Abrevia (ex.: M. EDUARDA)` : `${n}/${NOME_MAX} letras`;
+    nomeHint.classList.toggle('is-max', n >= NOME_MAX);
+  };
+  const updFrase = () => {
+    fFrase.style.height = 'auto'; fFrase.style.height = fFrase.scrollHeight + 'px'; // cresce com o texto
+    const n = fFrase.value.length;
+    fraseHint.textContent = n >= FRASE_MAX ? `Máximo de ${FRASE_MAX} letras e 4 linhas` : `${n}/${FRASE_MAX} letras, até 4 linhas`;
+    fraseHint.classList.toggle('is-max', n >= FRASE_MAX);
+  };
+  const filterFrase = () => {
+    const v = cleanFrase(fFrase.value);
+    if (v === fFrase.value) return;
+    const pos = fFrase.selectionStart ?? v.length;
+    const before = cleanFrase(fFrase.value.slice(0, pos)).length;
+    fFrase.value = v;
+    try { fFrase.setSelectionRange(before, before); } catch { /* ok */ }
   };
   let raf = 0;
   const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { update(); api.showBack(); }); };
@@ -274,9 +326,17 @@ function radioGroup(container, items, onSelect) {
     updHint(); schedule();
   });
   fNome.addEventListener('compositionend', () => { filterNome(); touched.nome = true; updHint(); schedule(); });
-  fNome.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fNum.focus(); } });
+  fNome.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fNome.blur(); } });
+  fFrase.addEventListener('focus', () => fFrase.select());
+  fFrase.addEventListener('input', (e) => {
+    if (e.isComposing) return;
+    filterFrase();
+    touched.frase = true;
+    updFrase(); schedule();
+  });
+  fFrase.addEventListener('compositionend', () => { filterFrase(); touched.frase = true; updFrase(); schedule(); });
   fNum.addEventListener('focus', () => fNum.select());
-  fNum.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fNum.blur(); } });
+  fNum.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fNome.focus(); } });
   fNum.addEventListener('input', () => {
     const v = cleanNum(fNum.value);
     if (v !== fNum.value) fNum.value = v;
@@ -428,7 +488,7 @@ function radioGroup(container, items, onSelect) {
       try {
         const blob = await api.snapshot();
         const files = [];
-        if (blob) files.push(new File([blob], 'meu-manto-fonte.jpg', { type: 'image/jpeg' }));
+        if (blob) files.push(new File([blob], 'minha-camisa-fonte.jpg', { type: 'image/jpeg' }));
         if (art.file) files.push(art.file);
         await navigator.share({ files, text: lastMsg });
       } catch (err) {
@@ -440,14 +500,14 @@ function radioGroup(container, items, onSelect) {
     // computador: o link do Zap abre normal e a prévia é baixada pra anexar
     api.snapshot().then((blob) => {
       if (!blob) return;
-      const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'meu-manto-fonte.jpg';
+      const a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'minha-camisa-fonte.jpg';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     });
   });
 
   document.fonts?.ready.then(update);
-  updHint();
+  updHint(); updFrase();
   update();
   api.preload?.(MODELOS.slice(1));
 })();
@@ -540,7 +600,7 @@ const FOTO_OK = /^img\/[\w-]+\.(jpe?g|png|webp|avif)$/;
   const chips = el('div', 'prod__chips');
   CATEGORIAS.filter((c) => !['kits', 'tenis'].includes(c.id)).forEach((c) => {
     const a = el('a', 'prod__chip', c.id === 'mantos' ? 'Camisas de time' : c.titulo);
-    const interna = { mantos: '#times', fe: '#frases' }[c.id];
+    const interna = { mantos: '#times', fe: '#personalizadas' }[c.id];
     if (interna) {
       // essas duas têm seção própria logo abaixo
       a.href = interna;
@@ -663,42 +723,53 @@ if (!reduced) {
 
 // ---------------- camisas de time e camisas com frase ----------------
 (function shelves() {
-  const card = (it, grid, tall, pedido) => {
-    const c = el('article', 'prod reveal-up');
-    c.setAttribute('aria-label', it.nome);
-    const media = el('div', 'prod__media');
-    const img = el('img');
-    img.src = it.foto; img.alt = it.alt; img.loading = 'lazy'; img.decoding = 'async';
-    img.width = tall ? 800 : 900; img.height = tall ? 1000 : 900;
-    media.append(img, el('span', 'prod__tag', it.tag));
-    const body = el('div', 'prod__body');
-    const name = el('h3', 'prod__name', it.nome);
-    const sub = el('span', 'prod__color', it.sub);
-    body.append(name, sub, pedido(it));
-    c.append(media, body);
-    grid.appendChild(c);
-  };
   const cta = (txt, href, cls) => {
     const a = el('a', cls);
     a.href = href; a.target = '_blank'; a.rel = 'noopener';
     a.append(el('span', null, txt), el('span', null, '↗'));
     return a;
   };
+  const photo = (it, w, h) => {
+    const media = el('div', 'prod__media');
+    const img = el('img');
+    img.src = it.foto; img.alt = it.alt; img.loading = 'lazy'; img.decoding = 'async'; img.width = w; img.height = h;
+    media.appendChild(img);
+    return { media, img };
+  };
 
+  // camisas de time (linha padrão)
   const gt = $('#timesGrid');
-  TIMES.forEach((it) => card(it, gt, false, (t) => {
+  TIMES.forEach((t) => {
+    const c = el('article', 'prod reveal-up');
+    c.setAttribute('aria-label', t.nome);
+    const { media } = photo(t, 900, 900);
+    media.appendChild(el('span', 'prod__tag', t.tag));
+    const body = el('div', 'prod__body');
     const msg = (desc) => waLink(`Olá! Vim pelo site da Fonte e quero ${desc}. ${t.pergunta || 'Meu tamanho é: '}`);
-    if (t.pedidos.length === 1) return cta('Pedir no Zap', msg(t.pedidos[0][1]), 'prod__cta');
-    const row = el('div', 'prod__picks');
-    row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', `Pedir ${t.nome}`);
-    t.pedidos.forEach(([rot, desc]) => row.appendChild(cta(rot, msg(desc), 'prod__pick')));
-    return row;
-  }));
+    let pedido;
+    if (t.pedidos.length === 1) pedido = cta('Pedir no Zap', msg(t.pedidos[0][1]), 'prod__cta');
+    else {
+      pedido = el('div', 'prod__picks');
+      pedido.setAttribute('role', 'group');
+      pedido.setAttribute('aria-label', `Pedir ${t.nome}`);
+      t.pedidos.forEach(([rot, desc]) => pedido.appendChild(cta(rot, msg(desc), 'prod__pick')));
+    }
+    body.append(el('h3', 'prod__name', t.nome), el('span', 'prod__color', t.sub), pedido);
+    c.append(media, body);
+    gt.appendChild(c);
+  });
 
-  const gf = $('#frasesGrid');
-  FRASES.forEach((it) => card(it, gf, true, (f) =>
-    cta('Quero uma assim', waLink(`Olá! Vim pelo site da Fonte e quero ${f.peca} com frase, no estilo "${f.nome}". Minha frase, nome e número são: `), 'prod__cta')));
+  // camisas personalizadas (linha à parte): só a foto e o botão, sem título
+  const gp = $('#persGrid');
+  PERSONALIZADAS.forEach((p) => {
+    const c = el('article', 'prod prod--bare reveal-up');
+    c.setAttribute('aria-label', 'Camisa personalizada');
+    const { media } = photo(p, 800, 1000);
+    const body = el('div', 'prod__body');
+    body.appendChild(cta('Quero uma assim', waLink(`Olá! Vim pelo site da Fonte e quero ${p.peca}, igual às que vi no site. Minha frase, nome e número são: `), 'prod__cta'));
+    c.append(media, body);
+    gp.appendChild(c);
+  });
 })();
 
 // ---------------- reveals genéricos ----------------

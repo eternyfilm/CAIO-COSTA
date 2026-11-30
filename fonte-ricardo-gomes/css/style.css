@@ -76,6 +76,7 @@ body::after {
 }
 
 a { color: inherit; text-decoration: none; }
+[hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
 .pill:focus-visible, .btn-big:focus-visible, .fab:focus-visible, .orb:focus-visible { outline-offset: 4px; }
 .skip {
@@ -434,10 +435,10 @@ img, svg, canvas { display: block; }
 .manto__lead { margin: 14px 0 0; max-width: 46ch; font-size: 16px; color: var(--muted); }
 .manto__grid {
   display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .85fr);
-  gap: clamp(24px, 4vw, 64px); align-items: center;
+  gap: clamp(24px, 4vw, 64px); align-items: start;
 }
 .manto__stage {
-  position: relative; width: 100%; height: min(74vh, 52vw);
+  position: sticky; top: calc(var(--header-h) + 16px); width: 100%; height: min(74vh, 52vw);
   border-radius: 28px; overflow: hidden;
   background: linear-gradient(180deg, #f3e3c6 0%, #f6efe3 38%, #efe8dc 62%, #e4dccd 100%);
   border: 1px solid var(--line);
@@ -501,7 +502,15 @@ img, svg, canvas { display: block; }
   transition: border-color .3s;
 }
 .field input:focus { border-color: var(--ink); border-bottom-width: 2px; }
-.field input::placeholder { color: rgba(23,20,16,.2); }
+#fNome { font-size: clamp(30px, 3.2vw, 46px); }
+.field input::placeholder, .field textarea::placeholder { color: rgba(23,20,16,.2); }
+.field textarea {
+  width: 100%; resize: none; background: transparent; border: 0; border-bottom: 1px solid var(--line);
+  color: var(--ink); font-family: var(--f-display); font-size: clamp(24px, 2.2vw, 30px); line-height: 1.1; overflow: hidden;
+  text-transform: uppercase; padding: 4px 0 10px; outline: none; border-radius: 0; transition: border-color .3s;
+}
+.field textarea:focus { border-color: var(--ink); border-bottom-width: 2px; }
+.field label b { color: var(--muted); font-weight: 600; margin-left: 8px; text-transform: none; letter-spacing: 0; }
 .num-ctrl { display: flex; align-items: center; gap: 14px; }
 .num-ctrl input { text-align: center; width: 120px; }
 .num-ctrl button {
@@ -702,7 +711,8 @@ img, svg, canvas { display: block; }
 
 /* camisas de time e camisas com frase */
 .shelf { position: relative; padding: clamp(80px, 12vh, 140px) 0 clamp(60px, 9vh, 110px); border-top: 1px solid var(--line); }
-.shelf--frases { background: linear-gradient(180deg, var(--bg-2), var(--bg) 80%); }
+.shelf--custom { background: linear-gradient(180deg, var(--bg-2), var(--bg) 80%); }
+.shelf--custom .shelf__head .section-title { font-size: clamp(40px, 7vw, 120px); }
 .shelf__head { padding: 0 var(--gutter); margin-bottom: clamp(28px, 5vh, 56px); }
 .shelf__head .section-title { font-size: clamp(56px, 7.5vw, 128px); }
 .shelf__lead { margin: 14px 0 0; max-width: 48ch; font-size: 16px; color: var(--muted); }
@@ -712,7 +722,8 @@ img, svg, canvas { display: block; }
 }
 .shelf .prod { width: auto; transition: border-color .4s; }
 .shelf .prod__media { aspect-ratio: 1; }
-.shelf--frases .prod__media { aspect-ratio: 4 / 5; }
+.shelf--custom .prod__media { aspect-ratio: 4 / 5; }
+.prod--bare .prod__body { padding: 12px; }
 .shelf .prod__name { font-size: clamp(24px, 2vw, 30px); line-height: 1.02; }
 .shelf .prod__color { margin-bottom: 8px; }
 .shelf__hint { display: none; margin: 12px var(--gutter) 0; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
@@ -888,7 +899,7 @@ img, svg, canvas { display: block; }
   .shelf__grid::-webkit-scrollbar { display: none; }
   .shelf__grid .prod { scroll-snap-align: start; }
   .shelf .prod__media { aspect-ratio: 1; }
-  .shelf--frases .prod__media { aspect-ratio: 4 / 5; }
+  .shelf--custom .prod__media { aspect-ratio: 4 / 5; }
   .shelf__hint { display: block; }
   .prod--feature { width: 74vw; }
   .prod--feature img { aspect-ratio: auto; height: 100%; }

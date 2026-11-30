@@ -1,5 +1,5 @@
-// Personalizador: foto real da camisa (frente e costas) com a estampa
-// aplicada por cima acompanhando as dobras e a luz do tecido.
+// Personalizador no estilo da loja: camisa lisa (frente e costas) com frase, número grande e nome
+// nas costas, aplicados por cima acompanhando as dobras e a luz do tecido.
 // Gira em 3D (CSS) entre frente e costas e inclina com o ponteiro.
 // Não depende de WebGL.
 
@@ -92,84 +92,81 @@ function composite(A, printCanvas, out, full) {
   octx.putImageData(img, r[0], r[1]);
 }
 
-// ---------- estampa ----------
-function crownPath(ctx, s) {
-  ctx.beginPath();
-  ctx.moveTo(-40 * s, 22 * s); ctx.lineTo(-48 * s, -22 * s); ctx.lineTo(-22 * s, 0); ctx.lineTo(-14 * s, -32 * s); ctx.lineTo(0, -6 * s);
-  ctx.lineTo(14 * s, -32 * s); ctx.lineTo(22 * s, 0); ctx.lineTo(48 * s, -22 * s); ctx.lineTo(40 * s, 22 * s); ctx.closePath();
-}
-function paint(ctx, mod, y0, y1) {
-  if (!mod.gold) return mod.num;
+// ---------- estampa (igual às camisas da loja: frase em cima, número grande, nome embaixo) ----------
+const FONT = (px) => `400 ${px}px Anton, Impact, sans-serif`;
+function paint(ctx, tinta, y0, y1) {
+  if (!tinta.gold) return tinta.cor;
   const g = ctx.createLinearGradient(0, y0, 0, y1);
   g.addColorStop(0, '#f3dc9a'); g.addColorStop(0.45, '#c9993d'); g.addColorStop(0.7, '#e8c977'); g.addColorStop(1, '#9a6e22');
   return g;
 }
-
-function drawFront(ctx, mod, box) {
-  ctx.clearRect(0, 0, W, H);
-  const { cx, y0, w, h } = box;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const ex = cx + w * 0.155, ey = y0 + h * 0.25, s = (h / 1100) * 0.95;
-  ctx.save(); ctx.translate(ex, ey);
-  ctx.fillStyle = paint(ctx, mod, -40 * s, 70 * s);
-  crownPath(ctx, s); ctx.fill();
-  ctx.fillRect(-40 * s, 27 * s, 80 * s, 9 * s);
-  ctx.font = `400 ${44 * s}px Anton, Impact, sans-serif`;
-  ctx.fillText('RG', 0, 64 * s);
-  ctx.restore();
-  ctx.fillStyle = mod.crest || mod.num;
-  ctx.font = `800 ${h * 0.021}px Manrope, sans-serif`;
-  ctx.fillText('FONTE', cx - w * 0.155, ey);
-  const sy = y0 + h * 0.4;
-  ctx.font = `400 ${h * 0.066}px Anton, Impact, sans-serif`;
-  ctx.fillStyle = mod.sponsor || paint(ctx, mod, sy - h * 0.035, sy + h * 0.035);
-  ctx.fillText('RICARDO GOMES', cx, sy, w * 0.42);
-  ctx.font = `700 ${h * 0.0135}px Manrope, sans-serif`;
-  ctx.fillText('M O D A   M A S C U L I N A', cx, sy + h * 0.048);
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  text.split('\n').forEach((seg) => {
+    const words = seg.split(' ').filter(Boolean);
+    if (!words.length) return;
+    let line = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const t = line + ' ' + words[i];
+      if (ctx.measureText(t).width <= maxW) line = t; else { out.push(line); line = words[i]; }
+    }
+    out.push(line);
+  });
+  return out;
 }
 
-function drawBack(ctx, mod, box, nome, numero) {
+// a frente fica lisa, como nas camisas da loja (só a imagem do cliente, se houver)
+function drawFront(ctx) { ctx.clearRect(0, 0, W, H); }
+
+function drawBack(ctx, tinta, box, { frase, nome, numero }) {
   ctx.clearRect(0, 0, W, H);
+  if (!frase && !nome && !numero) return;
   const { cx, y0, w, h } = box;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = mod.crest || mod.num;
-  ctx.font = `700 ${h * 0.013}px Manrope, sans-serif`;
-  ctx.fillText('JESUS É O DONO DO LUGAR', cx, y0 + h * 0.1);
-  const outline = (txt, x, y, lw) => {
-    if (!mod.stroke) return;
-    ctx.lineWidth = lw; ctx.strokeStyle = mod.stroke; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y);
-  };
-  if (nome) {
-    let size = h * 0.062;
-    ctx.font = `400 ${size}px Anton, Impact, sans-serif`;
-    const maxW = w * 0.44;
-    const tw = ctx.measureText(nome).width * 1.08;
-    if (tw > maxW) size *= maxW / tw;
-    ctx.font = `400 ${size}px Anton, Impact, sans-serif`;
-    const R = h * 1.6, ny = y0 + h * 0.21;
-    const chars = [...nome];
-    const sp = size * 0.07;
-    const ws = chars.map((c) => ctx.measureText(c).width + sp);
-    const total = ws.reduce((a, b) => a + b, 0) - sp;
-    let ang = -total / R / 2;
-    chars.forEach((c, i) => {
-      const a = ang + (ws[i] - sp) / 2 / R;
-      ctx.save();
-      ctx.translate(cx + Math.sin(a) * R, ny + R - Math.cos(a) * R);
-      ctx.rotate(a);
-      outline(c, 0, 0, size * 0.09);
-      ctx.fillStyle = paint(ctx, mod, -size / 2, size / 2);
-      ctx.fillText(c, 0, 0);
-      ctx.restore();
-      ang += ws[i] / R;
-    });
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const maxW = w * 0.5;
+  const cap = (px) => { ctx.font = FONT(px); return ctx.measureText('H').actualBoundingBoxAscent; };
+  const gap = h * 0.03;
+  const avail = h * 0.66;
+  // tenta o tamanho cheio e vai encolhendo até o bloco caber na costa
+  let L;
+  for (let sc = 1, tries = 0; tries < 12; sc *= 0.92, tries++) {
+    let fs = h * 0.05 * sc, lines = [];
+    if (frase) {
+      for (let k = 0; k < 10; k++) {
+        ctx.font = FONT(fs);
+        lines = wrapLines(ctx, frase, maxW);
+        const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+        if (lines.length <= 4 && widest <= maxW * 1.02) break;
+        fs *= 0.9;
+      }
+    }
+    const ns = (lines.length >= 3 ? h * 0.2 : h * 0.26) * sc;
+    let ss = h * 0.062 * sc;
+    if (nome) { ctx.font = FONT(ss); const tw = ctx.measureText(nome).width; if (tw > maxW * 1.1) ss *= (maxW * 1.1) / tw; }
+    const lead = fs * 1.16;
+    const hp = lines.length ? cap(fs) + (lines.length - 1) * lead : 0;
+    const hn = numero ? cap(ns) : 0;
+    const hs = nome ? cap(ss) : 0;
+    const parts = (lines.length ? 1 : 0) + (numero ? 1 : 0) + (nome ? 1 : 0);
+    const total = hp + hn + hs + gap * (parts - 1);
+    L = { fs, lines, lead, ns, ss, hp, hn, hs, total };
+    if (total <= avail) break;
+  }
+  let y = Math.max(y0 + h * 0.13, y0 + h * 0.45 - L.total / 2);
+  if (L.lines.length) {
+    ctx.font = FONT(L.fs); ctx.fillStyle = paint(ctx, tinta, y, y + L.hp);
+    let by = y + cap(L.fs);
+    L.lines.forEach((ln) => { ctx.fillText(ln, cx, by); by += L.lead; });
+    y += L.hp + gap;
   }
   if (numero) {
-    const size = h * 0.31, y = y0 + h * 0.43;
-    ctx.font = `400 ${size}px Anton, Impact, sans-serif`;
-    outline(numero, cx, y, size * 0.05);
-    ctx.fillStyle = paint(ctx, mod, y - size * 0.4, y + size * 0.4);
-    ctx.fillText(numero, cx, y);
+    ctx.font = FONT(L.ns); ctx.fillStyle = paint(ctx, tinta, y, y + L.hn);
+    ctx.fillText(numero, cx, y + cap(L.ns));
+    y += L.hn + gap;
+  }
+  if (nome) {
+    ctx.font = FONT(L.ss); ctx.fillStyle = paint(ctx, tinta, y, y + L.hs);
+    ctx.fillText(nome, cx, y + cap(L.ss));
   }
 }
 
@@ -213,10 +210,10 @@ export function initManto(stage, { onSideChange, onDrag, onArtMove, reduced = fa
     return p;
   }
 
-  let state = { modelo: null, nome: '', numero: '', art: null };
+  let state = { modelo: null, tinta: null, frase: '', nome: '', numero: '', art: null };
   let drawnFront = '', job = 0, artVer = 0;
   async function redraw() {
-    const mod = state.modelo; if (!mod) return;
+    const mod = state.modelo; if (!mod || !state.tinta) return;
     const my = ++job;
     loading.classList.add('is-on');
     let M;
@@ -228,13 +225,13 @@ export function initManto(stage, { onSideChange, onDrag, onArtMove, reduced = fa
     const changed = drawnFront.split(':')[0] !== mod.id;
     if (frontSig !== drawnFront) {
       const fx = printF.getContext('2d');
-      drawFront(fx, mod, M.front.box);
+      drawFront(fx);
       if (art && art.side === 'front') drawArt(fx, art, M.front.box);
       composite(M.front, printF, front, changed);
       drawnFront = frontSig;
     }
     const bx = printB.getContext('2d');
-    drawBack(bx, mod, M.back.box, state.nome, state.numero);
+    drawBack(bx, state.tinta, M.back.box, state);
     if (art && art.side === 'back') drawArt(bx, art, M.back.box);
     composite(M.back, printB, back, changed);
     boxes = { front: M.front.box, back: M.back.box };

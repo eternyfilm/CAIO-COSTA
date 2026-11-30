@@ -21,10 +21,10 @@ Precisa de servidor (não abre com duplo clique por causa dos módulos JS).
 | Loader | Coroa desenhando + contador 000 a 100 | `index.html`, `js/main.js` |
 | Hero | 18 mil partículas douradas: logo (coroa + cabide) → número 10 → cruz. Mouse/dedo empurra as partículas | `js/hero.js` |
 | Manifesto | Texto acende palavra por palavra no scroll | `js/main.js` |
-| Monte seu manto | Foto real da camisa (frente e costas) girando em 3D, com nome, número, coroa e patrocínio estampados acompanhando as dobras e a luz do tecido. 5 modelos, escolha de tamanho, botão manda o pedido pronto pro WhatsApp | `js/manto.js`, fotos em `img/camisas/` |
+| Monte sua camisa | Camisa lisa (frente e costas) girando em 3D, com frase, número grande e nome embaixo, igual às personalizadas da loja. 5 cores de camisa, 4 cores de estampa, tamanho, foto ou logo opcional. O botão manda o pedido pronto pro WhatsApp | `js/manto.js`, fotos em `img/camisas/` |
 | A loja | Scroll horizontal com a vitrine real (kits e tênis com troca de cor) e atalhos pro resto | `js/main.js` + `VITRINE` em `js/config.js`, fotos em `img/produtos/` |
 | Camisas de time | Linha padrão da loja: seleções e clubes, um botão de pedir por camisa da foto. No celular vira carrossel | `TIMES` em `js/config.js`, fotos quadradas em `img/times/` |
-| Camisas com frase | Linha à parte, separada dos times: frase, nome e número do cliente. Cards 4:5 | `FRASES` em `js/config.js`, fotos 4:5 em `img/frases/` |
+| Camisas personalizadas | Linha à parte, separada dos times: só a foto e o botão "Quero uma assim", sem título. Cards 4:5 | `PERSONALIZADAS` em `js/config.js`, fotos 4:5 em `img/personalizadas/` |
 | Fé | Versículos e frases correndo em direções opostas | `index.html` |
 | Visite | Endereço, WhatsApp, Instagram | `index.html` |
 
@@ -36,7 +36,7 @@ Dados da loja (WhatsApp, endereço, link do mapa, modelos de camisa e categorias
 - [ ] **Logo em vetor (SVG).** A coroa + cabide do site foi redesenhada a partir do perfil. Se existir o arquivo original, substituir em `img/coroa.svg` e no `<svg class="brand__mark">` do `index.html`.
 - [ ] **Horário de funcionamento.** Não estava no Instagram, por isso não entrou. Quando tiver, adicionar um card na seção Visite.
 - [ ] **Confirmar endereço completo** (Av. Paranoá, Qd 12, conjunto/loja) e se o pin do Google Maps está certo.
-- [ ] **Modelos do personalizador.** Os 5 modelos (Mármore, Azul Real, Canarinho, Rubro-negro, Preto Street) são renders gerados por IA, sem marca de terceiros. Trocar ou somar com fotos reais dos mantos que a loja personaliza: foto de frente e de costas, fundo transparente, 1000x1250, em `img/camisas/` e uma linha em `MODELOS` (`js/config.js`).
+- [ ] **Modelos do personalizador.** As 5 cores (Branco, Amarelo, Azul marinho, Vinho, Preto) são camisas lisas derivadas de um render por IA, sem marca de terceiros. Trocar ou somar com fotos reais das camisas lisas da loja: foto de frente e de costas, fundo transparente, 1000x1250, em `img/camisas/` e uma linha em `MODELOS` (`js/config.js`).
 - [ ] **Black Gold** ficou de fora: a geração insistiu em 3 faixas no ombro (padrão Adidas). Refazer quando houver crédito na API de imagem.
 - [ ] **Domínio** e hospedagem.
 

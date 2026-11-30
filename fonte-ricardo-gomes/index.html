@@ -77,8 +77,8 @@
     <nav class="header__nav" aria-label="Seções">
       <a href="#drops" data-hover>A loja</a>
       <a href="#times" data-hover>Times</a>
-      <a href="#frases" data-hover>Frases</a>
-      <a href="#manto" data-hover>Personalize</a>
+      <a href="#personalizadas" data-hover>Personalizadas</a>
+      <a href="#manto" data-hover>Monte a sua</a>
       <a href="#fe" data-hover>Fé</a>
       <a href="#fonte" data-hover>Visite</a>
     </nav>
@@ -101,8 +101,8 @@
       <a href="#inicio"><span class="menu__num">01</span><span class="menu__word">Início</span></a>
       <a href="#drops"><span class="menu__num">02</span><span class="menu__word">A loja</span></a>
       <a href="#times"><span class="menu__num">03</span><span class="menu__word">Times</span></a>
-      <a href="#frases"><span class="menu__num">04</span><span class="menu__word">Frases</span></a>
-      <a href="#manto"><span class="menu__num">05</span><span class="menu__word">Personalize</span></a>
+      <a href="#personalizadas"><span class="menu__num">04</span><span class="menu__word">Personalizadas</span></a>
+      <a href="#manto"><span class="menu__num">05</span><span class="menu__word">Monte a sua</span></a>
       <a href="#fe"><span class="menu__num">06</span><span class="menu__word">Fé</span></a>
       <a href="#fonte"><span class="menu__num">07</span><span class="menu__word">Visite</span></a>
     </nav>
@@ -223,26 +223,26 @@
       <p class="shelf__hint" aria-hidden="true">Arrasta pro lado ›</p>
     </section>
 
-    <!-- CAMISAS COM FRASE (linha à parte) -->
-    <section class="shelf shelf--frases" id="frases" aria-labelledby="frasesTitle">
+    <!-- CAMISAS PERSONALIZADAS (linha à parte) -->
+    <section class="shelf shelf--custom" id="personalizadas" aria-labelledby="persTitle">
       <div class="shelf__head">
-        <p class="eyebrow reveal-up">( 04 / Camisas com frase )</p>
-        <h2 class="section-title reveal-up" id="frasesTitle">Camisa com<br /><span class="gold-text">frase</span></h2>
-        <p class="shelf__lead reveal-up">Essa é outra linha, separada das camisas de time. Você manda a frase, o nome e o número, e a gente estampa.</p>
+        <p class="eyebrow reveal-up">( 04 / Sob medida )</p>
+        <h2 class="section-title reveal-up" id="persTitle">Camisas<br /><span class="gold-text">personalizadas</span></h2>
+        <p class="shelf__lead reveal-up">Frase, nome e número do jeito que você quiser. Essa é outra linha, separada das camisas de time. Gostou de alguma? Toca em quero uma assim e conta sua ideia no Zap.</p>
       </div>
-      <div class="shelf__grid" id="frasesGrid"></div>
+      <div class="shelf__grid" id="persGrid"></div>
       <p class="shelf__hint" aria-hidden="true">Arrasta pro lado ›</p>
       <div class="shelf__foot reveal-up">
-        <a class="pill pill--gold js-wa" href="https://wa.me/5561983205214?text=Ol%C3%A1%21%20Vim%20pelo%20site%20da%20Fonte%20e%20quero%20uma%20camisa%20com%20a%20minha%20frase.%20A%20frase%2C%20o%20nome%20e%20o%20n%C3%BAmero%20s%C3%A3o%3A%20" target="_blank" rel="noopener" data-wa="Olá! Vim pelo site da Fonte e quero uma camisa com a minha frase. A frase, o nome e o número são: " data-magnetic>Quero a minha frase ↗</a>
+        <a class="pill pill--gold js-wa" href="https://wa.me/5561983205214?text=Ol%C3%A1%21%20Vim%20pelo%20site%20da%20Fonte%20e%20quero%20uma%20camisa%20personalizada.%20A%20frase%2C%20o%20nome%20e%20o%20n%C3%BAmero%20s%C3%A3o%3A%20" target="_blank" rel="noopener" data-wa="Olá! Vim pelo site da Fonte e quero uma camisa personalizada. A frase, o nome e o número são: " data-magnetic>Quero a minha camisa ↗</a>
       </div>
     </section>
 
     <!-- PERSONALIZADOR 3D -->
     <section class="manto" id="manto">
       <div class="manto__head">
-        <p class="eyebrow reveal-up">( 05 / Personalização )</p>
-        <h2 class="section-title reveal-up">Monte seu <span class="gold-text">manto</span></h2>
-        <p class="manto__lead reveal-up">Além da loja, a gente personaliza camisa de time com seu nome, número ou uma foto. Monta aqui e manda pro Zap.</p>
+        <p class="eyebrow reveal-up">( 05 / Monte a sua )</p>
+        <h2 class="section-title reveal-up">Monte sua <span class="gold-text">camisa</span></h2>
+        <p class="manto__lead reveal-up">Do jeito que a gente faz na loja: frase, número e nome nas costas, na cor que você escolher. Se quiser, põe uma foto ou logo. Monta aqui e manda pro Zap.</p>
       </div>
 
       <div class="manto__grid">
@@ -258,22 +258,31 @@
 
         <form class="manto__panel" id="mantoForm" autocomplete="off">
           <div class="field">
-            <label for="fNome">Nome nas costas</label>
-            <input id="fNome" name="nome" type="text" maxlength="12" placeholder="SEU NOME" value="GOMES" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" aria-describedby="nomeHint" />
-            <small class="field__hint" id="nomeHint">5/12 letras</small>
+            <label for="fFrase">Frase nas costas <b>opcional</b></label>
+            <textarea id="fFrase" name="frase" rows="2" maxlength="80" placeholder="SUA FRASE" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-describedby="fraseHint">FÉ EM DEUS</textarea>
+            <small class="field__hint" id="fraseHint">10/80 letras</small>
           </div>
           <div class="field field--num">
             <label for="fNum">Número</label>
             <div class="num-ctrl">
               <button type="button" data-step="-1" aria-label="Diminuir número">−</button>
-              <input id="fNum" name="numero" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="10" enterkeyhint="done" autocomplete="off" />
+              <input id="fNum" name="numero" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="10" enterkeyhint="next" autocomplete="off" />
               <button type="button" data-step="1" aria-label="Aumentar número">+</button>
             </div>
           </div>
+          <div class="field">
+            <label for="fNome">Nome embaixo do número</label>
+            <input id="fNome" name="nome" type="text" maxlength="14" placeholder="SEU NOME" value="SEU NOME" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="nomeHint" />
+            <small class="field__hint" id="nomeHint">8/14 letras</small>
+          </div>
 
           <div class="field">
-            <span class="field__label">Modelo <b id="modelName">Mármore</b></span>
-            <div class="swatches" id="swatches" role="radiogroup" aria-label="Modelo da camisa"></div>
+            <span class="field__label">Cor da camisa <b id="modelName">Branco</b></span>
+            <div class="swatches" id="swatches" role="radiogroup" aria-label="Cor da camisa"></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Cor da estampa <b id="inkName">Preto</b></span>
+            <div class="swatches" id="inks" role="radiogroup" aria-label="Cor da estampa"></div>
           </div>
 
           <div class="field">
@@ -313,9 +322,9 @@
             </div>
           </div>
 
-          <a class="btn-big js-wa-manto" href="https://wa.me/5561983205214?text=Ol%C3%A1%21%20Montei%20meu%20manto%20no%20site%20da%20Fonte.%20Qual%20o%20valor%20e%20o%20prazo%3F" target="_blank" rel="noopener" data-magnetic>
+          <a class="btn-big js-wa-manto" href="https://wa.me/5561983205214?text=Ol%C3%A1%21%20Montei%20minha%20camisa%20no%20site%20da%20Fonte.%20Qual%20o%20valor%20e%20o%20prazo%3F" target="_blank" rel="noopener" data-magnetic>
             <span class="btn-big__fill"></span>
-            <span class="btn-big__text">Pedir esse manto no Zap</span>
+            <span class="btn-big__text">Pedir essa camisa no Zap</span>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
           <p class="manto__note">Prévia ilustrativa. Modelo, tamanho e acabamento você fecha direto com a gente no WhatsApp. Com foto ou logo, o botão já manda a prévia montada (no computador ela é baixada pra você anexar na conversa).</p>

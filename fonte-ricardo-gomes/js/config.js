@@ -11,15 +11,22 @@ export function waLink(msg) {
   return `https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(msg)}`;
 }
 
-// Modelos do personalizador: fotos em img/camisas (frente e costas, fundo transparente).
-// gold: estampa em dourado metálico; num: cor da estampa; stroke: contorno; crest: textos pequenos.
+// Modelos do personalizador: camisas lisas, como as que a loja personaliza.
+// Fotos em img/camisas (frente e costas, fundo transparente). tinta: cor da estampa que vem de padrão.
+// Ordem: claras primeiro, escuras no fim, preto por último.
 const CAM = (id) => ({ front: `img/camisas/${id}-front.webp`, back: `img/camisas/${id}-back.webp` });
+export const TINTAS = [
+  { id: 'branco', nome: 'Branco', cor: '#fbfaf6', swatch: '#fbfaf6' },
+  { id: 'preto', nome: 'Preto', cor: '#141414', swatch: '#141414' },
+  { id: 'dourado', nome: 'Dourado', cor: '#c9a24f', gold: true, swatch: 'linear-gradient(135deg, #f3dc9a, #c9993d 50%, #9a6e22)' },
+  { id: 'verde', nome: 'Verde', cor: '#0e6b36', swatch: '#0e6b36' },
+];
 export const MODELOS = [
-  { id: 'marmore', nome: 'Mármore', ...CAM('marmore'), gold: true, stroke: '#5a4114', crest: '#a07a2c', sponsor: '#9b8a66', swatch: 'linear-gradient(135deg, #f7f4ee 0 55%, #c9a24f 55% 100%)' },
-  { id: 'azulreal', nome: 'Azul Real', ...CAM('azulreal'), num: '#efe3c4', crest: '#efe3c4', sponsor: '#efe3c4', swatch: 'linear-gradient(135deg, #1f2f73 0 55%, #efe3c4 55% 100%)' },
-  { id: 'canarinho', nome: 'Canarinho', ...CAM('canarinho'), num: '#0d7a3c', crest: '#0d7a3c', sponsor: '#0d7a3c', swatch: 'linear-gradient(135deg, #f7d117 0 55%, #11883f 55% 100%)' },
-  { id: 'rubronegro', nome: 'Rubro-negro', ...CAM('rubronegro'), num: '#ffffff', stroke: '#141414', crest: '#ffffff', sponsor: '#ffffff', swatch: 'repeating-linear-gradient(180deg, #d01b25 0 9px, #141414 9px 18px)' },
-  { id: 'street', nome: 'Preto Street', ...CAM('street'), num: '#f2f2f2', crest: '#f2f2f2', sponsor: '#f2f2f2', swatch: 'linear-gradient(135deg, #1b1b1b 0 55%, #f2f2f2 55% 100%)' },
+  { id: 'branco', nome: 'Branco', ...CAM('branco'), tinta: 'preto', swatch: '#ece9e2' },
+  { id: 'amarelo', nome: 'Amarelo', ...CAM('canarinho'), tinta: 'verde', swatch: '#f5cf10' },
+  { id: 'marinho', nome: 'Azul marinho', ...CAM('marinho'), tinta: 'branco', swatch: '#1b2654' },
+  { id: 'vinho', nome: 'Vinho', ...CAM('vinho'), tinta: 'preto', swatch: '#68182f' },
+  { id: 'preto', nome: 'Preto', ...CAM('preto'), tinta: 'branco', swatch: '#18181b' },
 ];
 
 // Vitrine: produtos reais da loja (fotos do Instagram em img/produtos).
@@ -75,15 +82,11 @@ export const VITRINE = {
   ],
 };
 
-// Camisas de time (linha padrão da loja). Fotos em img/times, quadradas.
+// Camisas de time (linha padrão da loja, sem nome e número do cliente). Fotos em img/times, quadradas.
 // pedidos: um botão por camisa da foto, [rótulo do botão, como aparece na mensagem do Zap].
 // pergunta: o que a loja precisa saber do cliente (padrão: tamanho).
 const T = (f) => `img/times/${f}.webp`;
 export const TIMES = [
-  { nome: 'Seleção Brasileira', sub: 'Frente e costas, com nome e número', tag: 'Seleção', foto: T('brasil-vitor-hugo'), alt: 'Camisa amarela da Seleção Brasileira, frente e costas com nome e número 77',
-    pedidos: [['', 'a camisa da Seleção Brasileira com nome e número']], pergunta: 'Nome, número e tamanho: ' },
-  { nome: 'Seleção Brasileira', sub: 'Nome e número nas costas', tag: 'Seleção', foto: T('brasil-vilmar'), alt: 'Camisa amarela da Seleção Brasileira, costas com nome e número 77 e frente ao lado',
-    pedidos: [['', 'a camisa da Seleção Brasileira com nome e número']], pergunta: 'Nome, número e tamanho: ' },
   { nome: 'Argentina', sub: 'Conjunto camisa e short', tag: 'Seleção', foto: T('argentina-conjunto'), alt: 'Conjunto da Argentina, camisa branca e azul com short azul-marinho',
     pedidos: [['', 'o conjunto da Argentina (camisa e short)']] },
   { nome: 'Flamengo', sub: 'Listrada e preta', tag: 'Clube', foto: T('flamengo'), alt: 'Duas camisas do Flamengo, uma listrada de vermelho e preto e outra toda preta',
@@ -106,17 +109,20 @@ export const TIMES = [
     pedidos: [['Tottenham', 'a camisa do Tottenham'], ['PSG', 'a camisa vermelha do PSG']] },
 ];
 
-// Camisas com frase (linha à parte, feita com a frase, o nome e o número do cliente). Fotos em img/frases, 4:5.
-const F = (f) => `img/frases/${f}.webp`;
-export const FRASES = [
-  { nome: 'Fé em Deus', sub: 'Camisa preta com frase, número e nome', tag: 'Camisa', peca: 'uma camisa', foto: F('fe-em-deus'), alt: 'Costas de camisa preta com a frase Fé em Deus, número 10 e nome em branco' },
-  { nome: 'Livrai-me do mal amado', sub: 'Conjunto com a frase atrás', tag: 'Conjunto', peca: 'um conjunto', foto: F('livrai-me'), alt: 'Costas de camisa branca com a frase Livrai-me do mal amado, ao lado de um short preto e vermelho' },
-  { nome: 'Vida eterna aos nossos inimigos', sub: 'Camisa azul, frase, número e nome', tag: 'Camisa', peca: 'uma camisa', foto: F('vida-eterna'), alt: 'Costas de camisa azul e preta com frase, número 77 e nome em branco' },
-  { nome: 'Eu por você, você por mim', sub: 'Par de camisas pra casal', tag: 'Casal', peca: 'um par de camisas de casal', foto: F('casal'), alt: 'Duas camisas azuis e pretas de casal, cada uma com frase, número e nome nas costas' },
-  { nome: 'A sorte está comigo', sub: 'Duas camisas pretas, nome e número', tag: 'Camisa', peca: 'uma camisa', foto: F('a-sorte'), alt: 'Costas de duas camisas pretas com frases sobre sorte, número 00 e nome em branco' },
-  { nome: 'Nóis tá ciente', sub: 'Conjunto branco e preto, frase e número', tag: 'Conjunto', peca: 'um conjunto', foto: F('nois-ta-ciente'), alt: 'Costas de camisa branca e preta com frase e número 100, ao lado de short branco e preto' },
-  { nome: 'A subida é difícil', sub: 'Regata e short, frase nas costas', tag: 'Regata', peca: 'uma regata com short', foto: F('a-subida'), alt: 'Costas de regata vinho com a frase A subida é difícil, ao lado de um short preto' },
-  { nome: 'Ninguém viveu minha vida', sub: 'Conjunto preto, frase nas costas', tag: 'Conjunto', peca: 'um conjunto', foto: F('ninguem-viveu'), alt: 'Costas de camisa preta com frase longa em branco, ao lado de um short preto' },
+// Camisas personalizadas (linha à parte, separada dos times): frase, nome e número do cliente.
+// Sem título nos cards, só a foto. Fotos em img/personalizadas, 4:5. peca: como a peça entra na mensagem do Zap.
+const P = (f) => `img/personalizadas/${f}.webp`;
+export const PERSONALIZADAS = [
+  { foto: P('fe-em-deus'), peca: 'uma camisa personalizada', alt: 'Costas de camisa preta personalizada com frase, número 10 e nome em branco' },
+  { foto: P('brasil-vitor-hugo'), peca: 'uma camisa da Seleção personalizada com nome e número', alt: 'Camisa amarela da Seleção Brasileira personalizada com nome e número 77, frente e costas' },
+  { foto: P('vida-eterna'), peca: 'uma camisa personalizada', alt: 'Costas de camisa azul e preta personalizada com frase, número 77 e nome em branco' },
+  { foto: P('casal'), peca: 'um par de camisas personalizadas pra casal', alt: 'Duas camisas azuis e pretas personalizadas pra casal, cada uma com frase, número e nome nas costas' },
+  { foto: P('livrai-me'), peca: 'um conjunto personalizado', alt: 'Costas de camisa branca personalizada com frase, ao lado de um short preto e vermelho' },
+  { foto: P('brasil-vilmar'), peca: 'uma camisa da Seleção personalizada com nome e número', alt: 'Camisa amarela da Seleção Brasileira com nome e número 77 nas costas e a frente ao lado' },
+  { foto: P('a-sorte'), peca: 'uma camisa personalizada', alt: 'Costas de duas camisas pretas personalizadas com frase, número 00 e nome em branco' },
+  { foto: P('nois-ta-ciente'), peca: 'um conjunto personalizado', alt: 'Costas de camisa branca e preta personalizada com frase e número 100, ao lado de short branco e preto' },
+  { foto: P('a-subida'), peca: 'uma regata personalizada com short', alt: 'Costas de regata vinho personalizada com frase, ao lado de um short preto' },
+  { foto: P('ninguem-viveu'), peca: 'um conjunto personalizado', alt: 'Costas de camisa preta personalizada com frase longa em branco, ao lado de um short preto' },
 ];
 
 // Categorias do scroll horizontal. Para usar foto real, preencha "foto" com o caminho (ex: 'img/kits.jpg').
@@ -125,6 +131,6 @@ export const CATEGORIAS = [
   { id: 'tenis', tag: 'No pé', titulo: 'Tênis', texto: 'Os pares que tão no pé de todo mundo. E os que ainda vão estar.', icone: 'tenis', foto: '', cor: '#efe6e0' },
   { id: 'moletons', tag: 'Noite fria', titulo: 'Moletons', texto: 'Pra noite de Brasília, que esfria sem avisar.', icone: 'moletom', foto: '', cor: '#e6e7e6' },
   { id: 'mantos', tag: 'Camisas de time', titulo: 'Mantos', texto: 'Seleção, clubes e temporada nova. Se quiser, com seu nome e número.', icone: 'manto', foto: '', cor: '#ebe8df' },
-  { id: 'fe', tag: 'Fé', titulo: 'Frases', texto: 'Camisas com a Palavra estampada. Fé que se veste.', icone: 'frase', foto: '', cor: '#f3e8d2' },
+  { id: 'fe', tag: 'Sob medida', titulo: 'Personalizadas', texto: 'Frase, nome e número do seu jeito.', icone: 'frase', foto: '', cor: '#f3e8d2' },
   { id: 'infantil', tag: 'Pai e filho', titulo: 'Infantil', texto: 'O kit do seu filho igualzinho ao seu.', icone: 'infantil', foto: '', cor: '#e8ebe6' },
 ];
