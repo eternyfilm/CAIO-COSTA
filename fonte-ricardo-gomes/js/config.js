@@ -24,6 +24,8 @@ export const MODELOS = [
 
 // Vitrine: produtos reais da loja (fotos do Instagram em img/produtos).
 // Pra adicionar: salve a foto quadrada em img/produtos e acrescente uma cor ou um produto aqui.
+// A ordem das cores é a ordem dos botões: neutros primeiro (preto e branco), depois tons terrosos,
+// azuis (do escuro pro claro) e por último as cores fortes. Cada cor e o seu inverso ficam lado a lado.
 const FOTO = (f) => `img/produtos/${f}.webp`;
 export const VITRINE = {
   destaque: { foto: 'img/produtos/vitrine-brasil.webp', titulo: 'Na vitrine', texto: 'Camisa do Brasil, boné e TN. Montou o kit inteiro? Aqui na Fonte.' },
@@ -33,6 +35,10 @@ export const VITRINE = {
       { nome: 'Branco e preto', a: '#f4f4f4', b: '#151515', foto: FOTO('dry-branco') },
       { nome: 'Preto e areia', a: '#151515', b: '#d9b48f', foto: FOTO('dry-preto-areia') },
       { nome: 'Areia e preto', a: '#d9b48f', b: '#151515', foto: FOTO('dry-areia') },
+      { nome: 'Azul marinho e celeste', a: '#1b2a55', b: '#6fb2e8', foto: FOTO('dry-marinho') },
+      { nome: 'Celeste e azul marinho', a: '#6fb2e8', b: '#1b2a55', foto: FOTO('dry-celeste') },
+      { nome: 'Preto e vermelho', a: '#151515', b: '#d9262e', foto: FOTO('dry-preto-vermelho') },
+      { nome: 'Vermelho e preto', a: '#d9262e', b: '#151515', foto: FOTO('dry-vermelho') },
     ] },
     { id: 'conjunto-piquet', nome: 'Conjunto Piquet', cat: 'Kits', tag: 'Promoção', medida: 'tamanho', cores: [
       { nome: 'Creme', a: '#f3eed2', b: '#1d2b4f', foto: FOTO('piquet-creme') },
@@ -43,6 +49,8 @@ export const VITRINE = {
     { id: 'conjunto-grafite', nome: 'Conjunto Grafite', cat: 'Kits', tag: 'Da gringa', medida: 'tamanho', cores: [
       { nome: 'Preto e cinza', a: '#151515', b: '#7d8a90', foto: FOTO('grafite-cinza') },
       { nome: 'Preto e turquesa', a: '#151515', b: '#2fb4cf', foto: FOTO('grafite-turquesa') },
+      { nome: 'Preto e verde', a: '#151515', b: '#39d63a', foto: FOTO('grafite-verde') },
+      { nome: 'Preto e laranja', a: '#151515', b: '#f28a1e', foto: FOTO('grafite-laranja') },
     ] },
     { id: 'tenis-tn', nome: 'Tênis TN', cat: 'Tênis', tag: '7 cores', medida: 'número', cores: [
       { nome: 'Azul royal', a: '#2246c9', b: '#151515', foto: FOTO('tn-royal') },

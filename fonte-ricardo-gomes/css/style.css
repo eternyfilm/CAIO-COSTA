@@ -923,7 +923,7 @@ img, svg, canvas { display: block; }
 }
 @media (max-width: 720px) {
   .prod__dots { gap: 6px; flex-wrap: nowrap; }
-  .prod__dot { width: 26px; height: 26px; flex-shrink: 0; }
+  .prod__dot { width: 26px; height: auto; aspect-ratio: 1; flex: 0 1 26px; min-width: 18px; } /* 8 cores cabem até no iPhone SE */
 }
 @media (max-width: 720px) and (max-height: 720px) {
   .drops__track { padding-top: calc(var(--header-h) + 128px); }
