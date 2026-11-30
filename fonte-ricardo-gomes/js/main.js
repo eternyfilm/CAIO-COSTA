@@ -620,32 +620,50 @@ const FOTO_OK = /^img\/[\w-]+\.(jpe?g|png|webp|avif)$/;
 
   const head = $('.drops__head');
   const bar = $('#dropsBar');
-  const distance = () => track.scrollWidth - window.innerWidth;
-  const st = gsap.to(track, {
-    x: () => -distance(),
-    ease: 'none',
-    scrollTrigger: {
-      trigger: '.drops',
-      pin: '.drops__pin',
-      start: 'top top',
-      end: () => '+=' + distance(),
-      scrub: 0.8,
-      invalidateOnRefresh: true,
-      onUpdate: (self) => {
-        bar.style.transform = `scaleX(${self.progress})`;
-        head.style.opacity = mqMobile.matches ? '1' : String(Math.max(0, 1 - self.progress * 12));
-      },
-    },
-  }).scrollTrigger;
+  const mm = gsap.matchMedia();
 
-  // teclado: focar um card leva o scroll até ele, sem deslocar o pin
-  track.addEventListener('focusin', (e) => {
-    const card = e.target.closest('.prod');
-    if (!card || !st) return;
-    $('.drops__pin').scrollLeft = 0;
-    const p = Math.min(1, Math.max(0, (card.offsetLeft - window.innerWidth * 0.3) / distance()));
-    const y = st.start + (st.end - st.start) * p;
-    if (lenis) lenis.scrollTo(y, { immediate: true }); else window.scrollTo(0, y);
+  // computador: a seção trava e o scroll pra baixo move os cards pro lado
+  mm.add('(min-width: 721px)', () => {
+    const distance = () => track.scrollWidth - window.innerWidth;
+    const st = gsap.to(track, {
+      x: () => -distance(),
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.drops',
+        pin: '.drops__pin',
+        start: 'top top',
+        end: () => '+=' + distance(),
+        scrub: 0.8,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          bar.style.transform = `scaleX(${self.progress})`;
+          head.style.opacity = String(Math.max(0, 1 - self.progress * 12));
+        },
+      },
+    }).scrollTrigger;
+
+    // teclado: focar um card leva o scroll até ele, sem deslocar o pin
+    const onFocus = (e) => {
+      const card = e.target.closest('.prod');
+      if (!card || !st) return;
+      $('.drops__pin').scrollLeft = 0;
+      const p = Math.min(1, Math.max(0, (card.offsetLeft - window.innerWidth * 0.3) / distance()));
+      const y = st.start + (st.end - st.start) * p;
+      if (lenis) lenis.scrollTo(y, { immediate: true }); else window.scrollTo(0, y);
+    };
+    track.addEventListener('focusin', onFocus);
+    return () => { track.removeEventListener('focusin', onFocus); head.style.opacity = ''; bar.style.transform = ''; };
+  });
+
+  // celular: sem trava. Os cards passam arrastando o dedo pro lado
+  mm.add('(max-width: 720px)', () => {
+    const onScroll = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      bar.style.transform = `scaleX(${max > 0 ? Math.min(1, track.scrollLeft / max) : 0})`;
+    };
+    track.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => { track.removeEventListener('scroll', onScroll); bar.style.transform = ''; };
   });
 
   if (finePointer && !reduced) {

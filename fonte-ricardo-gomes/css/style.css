@@ -940,3 +940,23 @@ img, svg, canvas { display: block; }
   .drops__track { padding-top: calc(var(--header-h) + 128px); }
   .prod__media { aspect-ratio: 1 / .7; }
 }
+
+/* vitrine no celular: sem trava de scroll, os cards passam arrastando pro lado */
+@media (max-width: 720px) {
+  .drops__pin { height: auto; overflow: visible; display: block; padding: calc(var(--header-h) + 36px) 0 34px; }
+  .drops__head { position: static; padding: 0 var(--gutter); margin-bottom: 20px; max-width: none; pointer-events: auto; }
+  .drops__head .section-title { font-size: 15vw; }
+  .drops__lead { display: block; }
+  .drops__track {
+    height: auto; align-items: stretch; padding: 0 var(--gutter) 8px; overflow-x: auto;
+    scroll-snap-type: x mandatory; scroll-padding-left: var(--gutter);
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .drops__track::-webkit-scrollbar { display: none; }
+  .drops__track > * { scroll-snap-align: start; }
+  .prod__media { aspect-ratio: 1; }
+  .prod--feature { height: auto; min-height: 360px; position: relative; }
+  .prod--feature img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+  .drops__pin .shelf__hint { display: block; margin: 12px var(--gutter) 0; }
+  .drops__progress { position: relative; left: auto; right: auto; bottom: auto; margin: 12px var(--gutter) 0; }
+}
