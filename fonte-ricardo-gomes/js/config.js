@@ -24,47 +24,47 @@ export const MODELOS = [
 
 // Vitrine: produtos reais da loja (fotos do Instagram em img/produtos).
 // Pra adicionar: salve a foto quadrada em img/produtos e acrescente uma cor ou um produto aqui.
-// A ordem das cores é a ordem dos botões: neutros primeiro (preto e branco), depois tons terrosos,
-// azuis (do escuro pro claro) e por último as cores fortes. Cada cor e o seu inverso ficam lado a lado.
+// A ordem das cores é a ordem dos botões. Regra da vitrine: claras primeiro, escuras no fim e preto sempre
+// por último (azuis do claro pro escuro, cores fortes no meio). Cada cor e o seu inverso ficam lado a lado.
 const FOTO = (f) => `img/produtos/${f}.webp`;
 export const VITRINE = {
   destaque: { foto: 'img/produtos/vitrine-brasil.webp', titulo: 'Na vitrine', texto: 'Camisa do Brasil, boné e TN. Montou o kit inteiro? Aqui na Fonte.' },
   produtos: [
-    { id: 'conjunto-dry', nome: 'Conjunto Dry', cat: 'Kits', tag: 'Reposição', medida: 'tamanho', cores: [
-      { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('dry-preto') },
+    { id: 'conjunto-dry', nome: 'Conjunto Dry', cat: 'Kits', tag: 'Nike', medida: 'tamanho', cores: [
       { nome: 'Branco e preto', a: '#f4f4f4', b: '#151515', foto: FOTO('dry-branco') },
-      { nome: 'Preto e areia', a: '#151515', b: '#d9b48f', foto: FOTO('dry-preto-areia') },
+      { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('dry-preto') },
       { nome: 'Areia e preto', a: '#d9b48f', b: '#151515', foto: FOTO('dry-areia') },
-      { nome: 'Azul marinho e celeste', a: '#1b2a55', b: '#6fb2e8', foto: FOTO('dry-marinho') },
+      { nome: 'Preto e areia', a: '#151515', b: '#d9b48f', foto: FOTO('dry-preto-areia') },
       { nome: 'Celeste e azul marinho', a: '#6fb2e8', b: '#1b2a55', foto: FOTO('dry-celeste') },
-      { nome: 'Preto e vermelho', a: '#151515', b: '#d9262e', foto: FOTO('dry-preto-vermelho') },
+      { nome: 'Azul marinho e celeste', a: '#1b2a55', b: '#6fb2e8', foto: FOTO('dry-marinho') },
       { nome: 'Vermelho e preto', a: '#d9262e', b: '#151515', foto: FOTO('dry-vermelho') },
+      { nome: 'Preto e vermelho', a: '#151515', b: '#d9262e', foto: FOTO('dry-preto-vermelho') },
     ] },
     { id: 'conjunto-piquet', nome: 'Conjunto Piquet', cat: 'Kits', tag: 'Lacoste', medida: 'tamanho', cores: [
       { nome: 'Creme', a: '#f3eed2', b: '#1d2b4f', foto: FOTO('piquet-creme') },
-      { nome: 'Marinho', a: '#1d2b5c', b: '#ffffff', foto: FOTO('piquet-marinho') },
       { nome: 'Celeste', a: '#6db3ea', b: '#ffffff', foto: FOTO('piquet-celeste') },
+      { nome: 'Marinho', a: '#1d2b5c', b: '#ffffff', foto: FOTO('piquet-marinho') },
       { nome: 'Preto', a: '#151515', b: '#8cc4ef', foto: FOTO('piquet-preto') },
     ] },
-    { id: 'conjunto-grafite', nome: 'Conjunto Grafite', cat: 'Kits', tag: 'Da gringa', medida: 'tamanho', cores: [
+    { id: 'conjunto-grafite', nome: 'Conjunto Grafite', cat: 'Kits', tag: 'Syna', medida: 'tamanho', cores: [
       { nome: 'Preto e cinza', a: '#151515', b: '#7d8a90', foto: FOTO('grafite-cinza') },
       { nome: 'Preto e turquesa', a: '#151515', b: '#2fb4cf', foto: FOTO('grafite-turquesa') },
       { nome: 'Preto e verde', a: '#151515', b: '#39d63a', foto: FOTO('grafite-verde') },
       { nome: 'Preto e laranja', a: '#151515', b: '#f28a1e', foto: FOTO('grafite-laranja') },
     ] },
-    { id: 'tenis-tn', nome: 'Tênis TN', cat: 'Tênis', tag: '7 cores', medida: 'número', cores: [
-      { nome: 'Azul royal', a: '#2246c9', b: '#151515', foto: FOTO('tn-royal') },
-      { nome: 'Preto e vermelho', a: '#151515', b: '#e8402a', foto: FOTO('tn-vermelho') },
+    { id: 'tenis-tn', nome: 'Tênis TN', cat: 'Tênis', tag: 'Nike', medida: 'número', cores: [
       { nome: 'Branco e dourado', a: '#f4f4f4', b: '#c79a2a', foto: FOTO('tn-dourado') },
-      { nome: 'Preto e azul', a: '#151515', b: '#2fa6e0', foto: FOTO('tn-azul-preto') },
       { nome: 'Branco e azul', a: '#f4f4f4', b: '#2a48c9', foto: FOTO('tn-branco-azul') },
       { nome: 'Azul degradê', a: '#7ea8ef', b: '#1f44c6', foto: FOTO('tn-azul') },
+      { nome: 'Azul royal', a: '#2246c9', b: '#151515', foto: FOTO('tn-royal') },
+      { nome: 'Preto e azul', a: '#151515', b: '#2fa6e0', foto: FOTO('tn-azul-preto') },
+      { nome: 'Preto e vermelho', a: '#151515', b: '#e8402a', foto: FOTO('tn-vermelho') },
       { nome: 'Preto total', a: '#151515', b: '#9aa3ab', foto: FOTO('tn-preto') },
     ] },
-    { id: 'tenis-wave', nome: 'Tênis Wave', cat: 'Tênis', tag: 'Preto e dourado', medida: 'número', cores: [
+    { id: 'tenis-wave', nome: 'Tênis Wave', cat: 'Tênis', tag: 'Mizuno', medida: 'número', cores: [
       { nome: 'Preto e dourado', a: '#151515', b: '#c9a24a', foto: FOTO('wave-preto-dourado') },
     ] },
-    { id: 'tenis-plataforma', nome: 'Tênis Plataforma', cat: 'Tênis', tag: '6 cores', medida: 'número', cores: [
+    { id: 'tenis-plataforma', nome: 'Tênis Plataforma', cat: 'Tênis', tag: 'Nike', medida: 'número', cores: [
       { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('plataforma-preto') },
       { nome: 'Branco total', a: '#f6f6f4', b: '#d9d9d6', foto: FOTO('plataforma-branco') },
       { nome: 'Azul claro', a: '#9db9e6', b: '#f4f1ea', foto: FOTO('plataforma-azul') },
