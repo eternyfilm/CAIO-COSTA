@@ -755,6 +755,55 @@ if (!reduced) {
     return { media, img };
   };
 
+  // fileira que passa pro lado: arrastar com o mouse, setas e toque no celular
+  const rail = (grid) => {
+    grid.setAttribute('role', 'region');
+    grid.setAttribute('aria-label', grid.closest('.shelf').querySelector('.section-title').textContent.replace(/\s+/g, ' ').trim() + ', passa pro lado');
+    const nav = el('div', 'shelf__nav');
+    const mk = (dir, label, d) => {
+      const b = el('button', 'shelf__btn');
+      b.type = 'button'; b.setAttribute('aria-label', label); b.dataset.hover = '';
+      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      b.addEventListener('click', () => grid.scrollBy({ left: dir * grid.clientWidth * 0.8, behavior: reduced ? 'auto' : 'smooth' }));
+      return b;
+    };
+    const prev = mk(-1, 'Anteriores', 'M19 12H5M11 6l-6 6 6 6');
+    const next = mk(1, 'Próximas', 'M5 12h14M13 6l6 6-6 6');
+    nav.append(prev, next);
+    grid.closest('.shelf').querySelector('.shelf__head').appendChild(nav);
+    const upd = () => {
+      const max = grid.scrollWidth - grid.clientWidth;
+      prev.disabled = grid.scrollLeft < 4;
+      next.disabled = grid.scrollLeft > max - 4;
+    };
+    grid.addEventListener('scroll', upd, { passive: true });
+    window.addEventListener('resize', upd);
+    upd();
+    // mouse: arrasta o card pro lado (no toque o próprio navegador já faz)
+    let down = null, moved = false;
+    grid.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      down = { x: e.clientX, left: grid.scrollLeft }; moved = false;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dx = e.clientX - down.x;
+      if (!moved && Math.abs(dx) < 6) return;
+      moved = true; grid.classList.add('is-drag');
+      grid.scrollLeft = down.left - dx;
+    });
+    const endDrag = () => {
+      if (!down) return;
+      down = null; grid.classList.remove('is-drag');
+      upd();
+    };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    grid.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    grid.addEventListener('dragstart', (e) => e.preventDefault());
+    setTimeout(upd, 400);
+  };
+
   // camisas de time (linha padrão)
   const gt = $('#timesGrid');
   TIMES.forEach((t) => {
@@ -776,6 +825,7 @@ if (!reduced) {
     c.append(media, body);
     gt.appendChild(c);
   });
+  rail(gt);
 
   // camisas personalizadas (linha à parte): só a foto e o botão, sem título
   const gp = $('#persGrid');
@@ -788,6 +838,7 @@ if (!reduced) {
     c.append(media, body);
     gp.appendChild(c);
   });
+  rail(gp);
 })();
 
 // ---------------- reveals genéricos ----------------
