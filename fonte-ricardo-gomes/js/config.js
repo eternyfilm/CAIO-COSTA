@@ -59,6 +59,12 @@ export const VITRINE = {
       { nome: 'Preto e verde', a: '#151515', b: '#39d63a', foto: FOTO('grafite-verde') },
       { nome: 'Preto e laranja', a: '#151515', b: '#f28a1e', foto: FOTO('grafite-laranja') },
     ] },
+    { id: 'conjunto-polo', nome: 'Conjunto Polo', cat: 'Kits', tag: 'Nike', medida: 'tamanho', cores: [
+      { nome: 'Branco e preto', a: '#f4f4f4', b: '#151515', foto: FOTO('polo-branco') },
+      { nome: 'Azul e preto', a: '#4f9be0', b: '#151515', foto: FOTO('polo-azul') },
+      { nome: 'Vermelho e branco', a: '#d9262e', b: '#f4f4f4', foto: FOTO('polo-vermelho') },
+      { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('polo-preto') },
+    ] },
     { id: 'tenis-tn', nome: 'Tênis TN', cat: 'Tênis', tag: 'Nike', medida: 'número', cores: [
       { nome: 'Branco e dourado', a: '#f4f4f4', b: '#c79a2a', foto: FOTO('tn-dourado') },
       { nome: 'Branco e azul', a: '#f4f4f4', b: '#2a48c9', foto: FOTO('tn-branco-azul') },
