@@ -68,8 +68,14 @@ export const VITRINE = {
       { nome: 'Preto e vermelho', a: '#151515', b: '#e8402a', foto: FOTO('tn-vermelho') },
       { nome: 'Preto total', a: '#151515', b: '#9aa3ab', foto: FOTO('tn-preto') },
     ] },
-    { id: 'tenis-wave', nome: 'Tênis Wave', cat: 'Tênis', tag: 'Mizuno', medida: 'número', cores: [
+    { id: 'tenis-wave', nome: 'Tênis Mizuno', cat: 'Tênis', tag: 'Wave', medida: 'número', cores: [
+      { nome: 'Bege', a: '#e9dcc0', b: '#b9a98a', foto: FOTO('mizuno-bege') },
+      { nome: 'Roxo', a: '#a98be0', b: '#d9d4e6', foto: FOTO('mizuno-roxo') },
+      { nome: 'Azul e roxo', a: '#5b6595', b: '#a94fc4', foto: FOTO('mizuno-azul-roxo') },
+      { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('mizuno-preto-branco') },
       { nome: 'Preto e dourado', a: '#151515', b: '#c9a24a', foto: FOTO('wave-preto-dourado') },
+      { nome: 'Preto e cinza', a: '#151515', b: '#8a9097', foto: FOTO('mizuno-preto-cinza') },
+      { nome: 'Preto total', a: '#151515', b: '#3a3a3d', foto: FOTO('mizuno-preto-total') },
     ] },
     { id: 'tenis-plataforma', nome: 'Tênis Plataforma', cat: 'Tênis', tag: 'Nike', medida: 'número', cores: [
       { nome: 'Preto e branco', a: '#151515', b: '#f4f4f4', foto: FOTO('plataforma-preto') },
