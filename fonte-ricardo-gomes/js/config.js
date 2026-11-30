@@ -40,7 +40,7 @@ export const VITRINE = {
       { nome: 'Preto e vermelho', a: '#151515', b: '#d9262e', foto: FOTO('dry-preto-vermelho') },
       { nome: 'Vermelho e preto', a: '#d9262e', b: '#151515', foto: FOTO('dry-vermelho') },
     ] },
-    { id: 'conjunto-piquet', nome: 'Conjunto Piquet', cat: 'Kits', tag: 'Promoção', medida: 'tamanho', cores: [
+    { id: 'conjunto-piquet', nome: 'Conjunto Piquet', cat: 'Kits', tag: 'Lacoste', medida: 'tamanho', cores: [
       { nome: 'Creme', a: '#f3eed2', b: '#1d2b4f', foto: FOTO('piquet-creme') },
       { nome: 'Marinho', a: '#1d2b5c', b: '#ffffff', foto: FOTO('piquet-marinho') },
       { nome: 'Celeste', a: '#6db3ea', b: '#ffffff', foto: FOTO('piquet-celeste') },
