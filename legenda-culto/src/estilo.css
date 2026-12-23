@@ -1,0 +1,56 @@
+:root { --fundo:#eef0f3; --folha:#fff; --tinta:#14181f; --meia:#5a6270; --risco:#d5d9e0; --azul:#1d3fae; --azul-claro:#e6ebfa; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0 auto; max-width:1120px; min-height:100dvh; padding:20px 16px calc(32px + env(safe-area-inset-bottom)); background:var(--fundo); color:var(--tinta); font:400 16px/1.45 Figtree,system-ui,sans-serif; }
+header { display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-bottom:20px; }
+h1 { font-size:20px; font-weight:600; margin:0; }
+h2 { font-size:18px; font-weight:600; margin:0 0 4px; }
+p { margin:0; }
+button, .botao { font:600 16px/1 Figtree,system-ui,sans-serif; color:var(--tinta); display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 20px; border:1px solid var(--risco); border-radius:10px; background:var(--folha); cursor:pointer; text-decoration:none; }
+.quieto { min-height:44px; padding:0 14px; font-size:15px; }
+.principal { background:var(--azul); border-color:var(--azul); color:#fff; width:100%; min-height:54px; }
+.principal:hover { background:#17338f; }
+button:disabled { opacity:.45; cursor:default; }
+:focus-visible, label:focus-within { outline:3px solid #7f9bf0; outline-offset:2px; }
+label > input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+#erro { background:#fdeceb; color:#8a1c14; padding:12px 14px; border-radius:10px; margin-bottom:16px; }
+
+#inicio { max-width:620px; margin:6vh auto 0; }
+.soltar { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; min-height:300px; padding:32px 24px; border-radius:18px; background:var(--azul); color:#fff; cursor:pointer; }
+.soltar strong { font-size:26px; font-weight:600; line-height:1.2; }
+.soltar span { color:#d6dffa; }
+.soltar:hover { background:#17338f; }
+.linha-logo { display:flex; align-items:center; gap:12px; margin-top:16px; padding:12px 14px; background:var(--folha); border-radius:14px; }
+.linha-logo img { width:56px; height:44px; object-fit:contain; background:#59616f; border-radius:6px; padding:4px; }
+.linha-logo img.no-claro { background:#e3e6eb; }
+.linha-logo > span { flex:1; color:var(--meia); }
+
+#editor { display:grid; gap:20px; }
+#quadro { position:relative; aspect-ratio:var(--prop,.5625); width:min(100%, calc(62dvh * var(--prop,.5625))); margin:0 auto; background:#000; border-radius:12px; overflow:hidden; }
+#quadro > * { position:absolute; inset:0; width:100%; height:100%; }
+#tocar { background:none; border:0; border-radius:0; }
+#tocar::before { content:""; width:64px; height:64px; border-radius:50%; background:rgba(0,0,0,.5) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 6.5v11l9-5.5z' fill='white'/></svg>") center/34px no-repeat; }
+.tocando #tocar::before { opacity:0; }
+#tempo { display:block; width:min(100%,420px); height:32px; margin:8px auto 0; }
+input[type=range], progress { accent-color:var(--azul); }
+.painel { min-width:0; display:flex; flex-direction:column; gap:16px; }
+progress { width:100%; height:8px; margin-top:8px; }
+.ocupado #acoes, .ocupado #ajustes, .ocupado #revisao { opacity:.45; }
+#pronto { display:grid; gap:10px; }
+details, #revisao { background:var(--folha); border-radius:14px; padding:14px 16px; }
+summary { font-weight:600; cursor:pointer; min-height:28px; }
+.campos { display:grid; gap:16px; margin-top:14px; }
+.campos label:not(.botao) { display:grid; gap:6px; font-size:15px; color:var(--meia); }
+.campos .botao { justify-self:start; }
+select { font:inherit; color:var(--tinta); min-height:44px; padding:0 10px; border:1px solid var(--risco); border-radius:10px; background:var(--folha); }
+.dica { color:var(--meia); font-size:15px; }
+#lista { list-style:none; margin:12px 0 0; padding:0; }
+#lista li { display:flex; align-items:center; border-radius:8px; }
+#lista li.atual { background:var(--azul-claro); }
+#lista button { min-height:44px; min-width:54px; padding:0 8px; border:0; background:none; color:var(--meia); font-size:14px; font-weight:400; font-variant-numeric:tabular-nums; }
+#lista input { flex:1; min-width:0; min-height:44px; font:inherit; color:inherit; border:0; background:none; padding:0 8px 0 4px; }
+@media (min-width:860px) {
+  #editor { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start; gap:32px; }
+  .palco { position:sticky; top:20px; }
+  #quadro { width:min(100%, calc(78dvh * var(--prop,.5625))); }
+}

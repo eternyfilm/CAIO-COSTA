@@ -1,0 +1,11 @@
+# Configuração do site no Render (chamada-de-culto.onrender.com)
+services:
+  - type: web
+    runtime: static
+    name: chamada-de-culto
+    repo: https://github.com/eternyfilm/CAIO-COSTA
+    branch: claude/amazing-ritchie-tjzdbn
+    rootDir: legenda-culto
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: commit
