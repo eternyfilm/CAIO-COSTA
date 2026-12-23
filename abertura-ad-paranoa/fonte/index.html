@@ -92,12 +92,26 @@ svg{overflow:visible;display:block}
 <script src="lib/gsap.min.js"></script><script src="lib/logo.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-// ---------- logo: cada pessoa e uma peca separada
-let uid=0;
-function mark(el){const u='k'+uid++;
- const m=(id,d,w)=>`<mask id="${u+id}" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="500"><path class="st" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="0" d="${d}" fill="none" stroke="#fff" stroke-width="${w}"/></mask>`;
- $(el).innerHTML=`<svg viewBox="17 11 372 467"><defs>${m('p','M262 155C190 160 130 135 80 160C15 195 30 260 60 320C90 375 110 400 120 460',92)}${m('m','M145 190C210 200 290 165 340 195C400 240 380 310 345 370C310 420 290 440 288 500',92)}${m('c','M140 336C146 296 185 300 199 326C215 285 262 295 254 345C248 385 215 400 206 418L150 378',44)}</defs>
- <g fill="currentColor"><circle class="h h1" cx="125.9" cy="66" r="52.6"/><circle class="h h2" cx="279.5" cy="102.2" r="52.6"/><g mask="url(#${u}p)"><path d="${LOGO.pai}"/></g><g mask="url(#${u}m)"><path d="${LOGO.mae}"/></g><circle class="h h3" cx="192.3" cy="261.7" r="29"/><g class="hc" mask="url(#${u}c)"><path d="${LOGO.coracao}"/></g></g></svg>`}
+// ---------- logo: cabecas saltam, corpos crescem do ombro ate fechar o abraco
+// Cada corpo vira duas bordas (da mao ao pe); em p=1 o contorno e exatamente o original.
+const NS='http://www.w3.org/2000/svg',NP=240,limbs=[];
+function sides(d,mao,pe){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);const L=p.getTotalLength(),K=2400;
+ const q=[...Array(K)].map((_,i)=>{const o=p.getPointAtLength(L*i/K);return[o.x,o.y]});
+ const near=t=>q.reduce((m,o,i)=>{const e=Math.hypot(o[0]-t[0],o[1]-t[1]);return e<m[0]?[e,i]:m},[1e9,0])[1],i0=near(mao),i1=near(pe);
+ const cut=dir=>{const n=((i1-i0)*dir+K)%K;return[...Array(NP+1)].map((_,j)=>{const f=n*j/NP,k=Math.floor(f),u=f-k,A=q[((i0+dir*k)%K+K)%K],B=q[((i0+dir*(k+1))%K+K)%K];return[A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u]})};
+ return[cut(1),cut(-1)]}
+const FORM={pai:[sides(LOGO.pai,[242,152],[116,441]),.27],mae:[sides(LOGO.mae,[163,188],[288,477]),.27]};
+function limb(o){const[[A,B],s0]=FORM[o.k],p=o.p;if(p<=.002)return'';
+ // a silhueta inteira (com as pontas originais) desliza pela propria linha central, saindo de dentro da cabeca
+ const g=Math.sin(Math.min(1,p*1.5)*Math.PI/2),dy=-46*Math.pow(1-p,2.2),l=[],r=[],lerp=(P,f)=>{const k=Math.min(NP-1,Math.floor(f)),u=f-k;return[P[k][0]+(P[k+1][0]-P[k][0])*u,P[k][1]+(P[k+1][1]-P[k][1])*u]};
+ for(let j=0;j<=NP;j++){const f=(s0+(j/NP-s0)*p)*NP,a=lerp(A,f),b=lerp(B,f),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2+dy;
+  const n=Math.hypot(a[0]-b[0],a[1]-b[1])||1,h=Math.hypot(A[j][0]-B[j][0],A[j][1]-B[j][1])/2*(p>=1?1:g),nx=(a[0]-b[0])/n*h,ny=(a[1]-b[1])/n*h;
+  l.push((x+nx).toFixed(2)+' '+(y+ny).toFixed(2));r.push((x-nx).toFixed(2)+' '+(y-ny).toFixed(2))}
+ return'M'+l.concat(r.reverse()).join('L')+'Z'}
+const drawLimbs=()=>limbs.forEach(o=>{if(o.last!==o.p){o.el.setAttribute('d',limb(o));o.last=o.p}});
+function mark(el){
+ $(el).innerHTML=`<svg viewBox="17 11 372 467"><g fill="currentColor"><path class="pai"/><path class="mae"/><circle class="h h1" cx="125.9" cy="66" r="52.6"/><circle class="h h2" cx="279.5" cy="102.2" r="52.6"/><g class="filho"><circle class="h h3" cx="192.3" cy="261.7" r="29"/><g class="hc"><path d="${LOGO.coracao}"/></g></g></g></svg>`;
+ ['pai','mae'].forEach(k=>{const o={k,p:1,m:el,el:$(el+' .'+k)};limbs.push(o)})}
 ['#m0','#m1','#m3','#m7'].forEach(mark);
 $$('.big').forEach(e=>{e.innerHTML=[...e.textContent].map(c=>`<i>${c}</i>`).join('')});
 
@@ -113,10 +127,11 @@ const fade=(s,t,d=1)=>tl.fromTo(s,{opacity:0},{opacity:1,duration:d},t);
 const gone=(s,t)=>tl.to(s,{opacity:0,duration:.55,ease:'power1.in'},t);
 const drift=(s,a,b,x)=>tl.fromTo(s,{x:-x},{x:x,duration:b-a,ease:'none'},a);
 const zoom=(s,a,b,k=1.035)=>tl.fromTo(s,{scale:1},{scale:k,duration:b-a,ease:'none',transformOrigin:'50% 50%'},a);
-function draw(m,t,k=1){const h=n=>m+' .h'+n,st=$$(m+' .st');
- [[1,0],[2,.45*k]].forEach(([n,d])=>tl.fromTo(h(n),{scale:0,transformOrigin:'50% 50%'},{scale:1,duration:.8*k,ease:'back.out(1.6)'},t+d));
- [[0,.3],[1,.75],[2,2.1]].forEach(([i,d])=>tl.fromTo(st[i],{strokeDashoffset:1.02},{strokeDashoffset:0,duration:(i==2?1:1.4)*k,ease:'power2.inOut'},t+d*k));
- tl.fromTo(h(3),{scale:0,transformOrigin:'50% 50%'},{scale:1,duration:.7*k,ease:'back.out(1.8)'},t+1.75*k);}
+function draw(m,t,k=1){const h=n=>m+' .h'+n,[P,M]=limbs.filter(o=>o.m==m),O={transformOrigin:'50% 50%'};
+ [[1,0,40],[2,.3,40]].forEach(([n,d,y])=>tl.fromTo(h(n),{scale:0,y,...O},{scale:1,y:0,duration:.8*k,ease:'back.out(1.7)'},t+d*k));
+ [[P,.5],[M,.78]].forEach(([o,d])=>tl.fromTo(o,{p:0},{p:1,duration:1.75*k,ease:'power2.inOut'},t+d*k));
+ tl.fromTo(h(3),{scale:0,y:26,...O},{scale:1,y:0,duration:.7*k,ease:'back.out(2)'},t+2.05*k);
+ tl.fromTo(m+' .hc',{scale:0,transformOrigin:'50% 24%'},{scale:1,duration:.8*k,ease:'back.out(2.2)'},t+2.35*k);}
 const pulse=(m,t)=>tl.to(m+' .hc',{scale:1.09,duration:.16,ease:'power2.out',transformOrigin:'50% 50%',yoyo:true,repeat:3},t);
 
 // 1 logo
@@ -170,7 +185,7 @@ function bg(t){const w=k=>Math.sin(t/T*6.28318*k),c=k=>Math.cos(t/T*6.28318*k);
  const v=x.createRadialGradient(960,540,520,960,540,1150);v.addColorStop(0,'rgba(0,2,10,0)');v.addColorStop(1,'rgba(0,2,10,.62)');x.fillStyle=v;x.fillRect(0,0,1920,1080);
  const f=Math.round(t*30),gr=grains[f%4],ox=(f*197)%512,oy=(f*313)%512;for(let X=-ox;X<1920;X+=512)for(let Y=-oy;Y<1080;Y+=512)x.drawImage(gr,X,Y);
 }
-window.seek=t=>{tl.seek(t,false);bg(t)};
+window.seek=t=>{tl.seek(t,false);drawLimbs();bg(t)};
 window.ready=Promise.all(['italic 400 40px ISerif','850 40px Big','600 40px Int','500 40px Int'].map(f=>document.fonts.load(f,'Paranoá çãê'))).then(()=>seek(0));
 // abrir no navegador = previa em tempo real; ?render = controlado pelo render.js
 if(!location.search.includes('render'))ready.then(()=>{const s=performance.now();(function l(){seek((performance.now()-s)/1000%T);requestAnimationFrame(l)})()});
