@@ -1,0 +1,192 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Abertura de culto · AD Paranoá</title>
+<style>
+@font-face{font-family:ISerif;font-style:italic;src:url(lib/instrument-serif-latin-400-italic.woff2)}
+@font-face{font-family:Big;font-weight:100 900;src:url(lib/big-shoulders-display-latin-wght-normal.woff2)}
+@font-face{font-family:Int;font-weight:600;src:url(lib/Inter-SemiBold.otf)}
+@font-face{font-family:Int;font-weight:500;src:url(lib/Inter-Medium.otf)}
+:root{--cream:#fffbec;--ice:#bfe6ff}
+*{box-sizing:border-box;margin:0}
+html,body{background:#000;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#01040f;color:var(--cream);font-family:Int}
+canvas,.scene{position:absolute;inset:0;width:1920px;height:1080px}
+.scene{visibility:hidden}
+.abs{position:absolute;white-space:nowrap}
+.big{font-family:Big;font-weight:850;line-height:1.24;text-transform:uppercase;overflow:hidden;letter-spacing:.002em}
+.big i{display:inline-block;font-style:normal;white-space:pre;will-change:transform}
+.ser{font-family:ISerif;font-style:italic;line-height:1.1;letter-spacing:-.025em}
+.ice{color:var(--ice);text-shadow:0 0 60px rgba(90,170,255,.4)}
+.cap{font-weight:600;font-size:19px;letter-spacing:.3em;text-transform:uppercase;color:rgba(214,230,255,.72)}
+.ghost{font-family:Big;font-weight:850;line-height:1;text-transform:uppercase;color:transparent;-webkit-text-stroke:1.5px rgba(150,190,255,.13)}
+.rule{position:absolute;height:2px;background:rgba(200,225,255,.5);transform-origin:left}
+.hud{font-weight:600;font-size:15px;letter-spacing:.26em;text-transform:uppercase;color:rgba(214,230,255,.62)}
+.c{position:absolute;width:20px;height:20px;border:solid rgba(190,215,255,.3);border-width:2px 0 0 2px}
+svg{overflow:visible;display:block}
+</style>
+<div id="stage">
+<canvas id="bg" width="1920" height="1080"></canvas>
+
+<section class="scene" id="s1">
+  <div class="abs ghost" id="g1" style="font-size:520px;top:270px;left:30px">Paranoá</div>
+  <div class="abs" id="m1" style="left:795px;top:334px;width:330px"></div>
+  <div class="abs big" id="l1a" style="left:870px;top:374px;font:600 50px/1.3 Int;letter-spacing:-.02em;text-transform:none">Assembleia de Deus</div>
+  <div class="abs big" id="l1b" style="left:862px;top:424px;font:600 172px/1.24 Int;letter-spacing:-.05em;text-transform:none">Paranoá</div>
+</section>
+
+<section class="scene" id="s2">
+  <svg class="abs" id="ring" style="left:540px;top:120px" width="840" height="840" viewBox="-420 -420 840 840"><defs><path id="cp" d="M0-385A385 385 0 1 1-.1-385"/></defs><text font-family="Int" font-weight="600" font-size="21" fill="rgba(200,222,255,.5)"><textPath href="#cp" textLength="2405">BEM-VINDO · WELCOME · BIENVENIDO · BEM-VINDO · WELCOME · BIENVENIDO · BEM-VINDO · WELCOME · BIENVENIDO · </textPath></text></svg>
+  <div class="abs big" id="l2" style="font-size:400px;top:288px;left:0;width:1920px;text-align:center">Bem-vindo</div>
+  <div class="abs ser ice" id="i2" style="font-size:270px;left:150px;top:150px">Seja</div>
+  <div class="abs ser" id="i2b" style="font-size:58px;width:1920px;text-align:center;top:775px;letter-spacing:-.01em">Que bom ter você aqui.</div>
+  <div class="rule" id="r2a" style="left:510px;top:808px;width:130px;transform-origin:right"></div><div class="rule" id="r2b" style="left:1280px;top:808px;width:130px"></div>
+</section>
+
+<section class="scene" id="s3">
+  <div class="abs ghost gg" style="font-size:330px;left:182px;top:170px">Família</div>
+  <div class="abs ghost gg" style="font-size:330px;left:138px;top:638px">Família</div>
+  <div class="abs ser ice" id="i3" style="font-size:150px;left:168px;top:160px">somos uma</div>
+  <div class="abs big" id="l3" style="font-size:350px;left:160px;top:290px">Família</div>
+  <div class="abs ser ice" id="i3b" style="font-size:250px;left:280px;top:665px">AD Paranoá</div>
+  <div class="abs" id="m3" style="left:1270px;top:225px;width:480px"></div>
+</section>
+
+<section class="scene" id="s4">
+  <div class="abs ghost" id="g4" style="font-size:420px;left:560px;top:620px">Pertencer</div>
+  <div class="rule" id="r4" style="left:172px;top:226px;width:90px"></div><div class="abs cap" id="c4" style="left:284px;top:215px">Família AD Paranoá</div>
+  <div class="abs big" id="l4" style="font-size:195px;left:165px;top:248px">Um lugar para você</div>
+  <div class="abs ser" id="i4" style="font-size:390px;left:158px;top:400px;letter-spacing:-.035em">pertencer.</div>
+  <div class="rule" id="r4b" style="left:1240px;top:800px;width:70px"></div>
+  <div class="abs" id="t4" style="left:1240px;top:822px;font:500 34px/1.4 Int;letter-spacing:-.01em">Aqui você não é visitante.<br>Você é parte da família.</div>
+</section>
+
+<section class="scene" id="s5">
+  <div class="abs ghost" id="g5" style="font-size:420px;left:-60px;top:80px">Cultuar</div>
+  <div class="abs big" id="l5" style="font-size:215px;right:170px;top:155px">Um lugar para</div>
+  <div class="abs ser" id="i5" style="font-size:420px;right:165px;top:338px;letter-spacing:-.035em">cultuar.</div>
+  <div class="rule" id="r5" style="left:172px;top:748px;width:70px"></div>
+  <div class="abs ser" id="t5" style="font-size:58px;left:168px;top:764px;letter-spacing:-.01em">“Os verdadeiros adoradores adorarão<br>o Pai em espírito e em verdade.”</div>
+  <div class="abs cap" id="c5" style="left:172px;top:906px">João 4:23</div>
+</section>
+
+<section class="scene" id="s6">
+  <div class="abs cap" id="c6" style="width:1920px;text-align:center;top:190px">Neste momento</div>
+  <div class="rule" id="r6a" style="left:710px;top:201px;width:70px;transform-origin:right"></div><div class="rule" id="r6b" style="left:1140px;top:201px;width:70px"></div>
+  <div class="abs big" id="l6" style="font-size:210px;top:225px;width:1920px;text-align:center">Foque sua atenção</div>
+  <div class="abs ser" id="i6" style="font-size:300px;top:424px;width:1920px;text-align:center;letter-spacing:-.035em">aqui, em <span class="ice">Deus.</span></div>
+  <div class="abs ser" id="t6" style="font-size:60px;top:790px;width:1920px;text-align:center;letter-spacing:-.01em">“Aquietai-vos e sabei que eu sou Deus.”</div>
+  <div class="abs cap" id="c6b" style="top:876px;width:1920px;text-align:center">Salmos 46:10</div>
+</section>
+
+<section class="scene" id="s7">
+  <div class="abs" id="m7" style="left:880px;top:250px;width:160px"></div>
+  <div class="abs cap" id="c7" style="top:500px;width:1920px;text-align:center">O culto já vai começar</div>
+  <div class="abs ser" id="i7" style="font-size:170px;top:535px;width:1920px;text-align:center">Prepare seu coração.</div>
+</section>
+
+<div id="hud">
+  <b class="c" style="left:36px;top:36px"></b><b class="c" style="right:36px;top:36px;transform:rotate(90deg)"></b><b class="c" style="right:36px;bottom:36px;transform:rotate(180deg)"></b><b class="c" style="left:36px;bottom:36px;transform:rotate(270deg)"></b>
+  <div class="abs" id="m0" style="left:80px;top:62px;width:32px"></div><div class="abs hud" style="left:128px;top:74px">Assembleia de Deus Paranoá</div>
+  <div class="abs ser" style="left:80px;bottom:62px;font-size:32px;letter-spacing:-.01em">Família AD Paranoá</div>
+  <div class="abs" style="right:80px;bottom:62px"><span class="ser" style="font-size:32px;letter-spacing:-.01em">O culto começa</span><span class="hud" style="margin-left:16px">em instantes</span></div>
+</div>
+</div>
+<script src="lib/gsap.min.js"></script><script src="lib/logo.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+// ---------- logo: cabecas saltam, corpos crescem do ombro ate fechar o abraco
+// Cada corpo vira duas bordas (da mao ao pe); em p=1 o contorno e exatamente o original.
+const NS='http://www.w3.org/2000/svg',NP=240,limbs=[];
+function sides(d,mao,pe){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);const L=p.getTotalLength(),K=2400;
+ const q=[...Array(K)].map((_,i)=>{const o=p.getPointAtLength(L*i/K);return[o.x,o.y]});
+ const near=t=>q.reduce((m,o,i)=>{const e=Math.hypot(o[0]-t[0],o[1]-t[1]);return e<m[0]?[e,i]:m},[1e9,0])[1],i0=near(mao),i1=near(pe);
+ const cut=dir=>{const n=((i1-i0)*dir+K)%K;return[...Array(NP+1)].map((_,j)=>{const f=n*j/NP,k=Math.floor(f),u=f-k,A=q[((i0+dir*k)%K+K)%K],B=q[((i0+dir*(k+1))%K+K)%K];return[A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u]})};
+ return[cut(1),cut(-1)]}
+const FORM={pai:[sides(LOGO.pai,[242,152],[116,441]),.27],mae:[sides(LOGO.mae,[163,188],[288,477]),.27]};
+function limb(o){const[[A,B],s0]=FORM[o.k],p=o.p;if(p<=.002)return'';
+ // a silhueta inteira (com as pontas originais) desliza pela propria linha central, saindo de dentro da cabeca
+ const g=Math.sin(Math.min(1,p*1.5)*Math.PI/2),dy=-46*Math.pow(1-p,2.2),l=[],r=[],lerp=(P,f)=>{const k=Math.min(NP-1,Math.floor(f)),u=f-k;return[P[k][0]+(P[k+1][0]-P[k][0])*u,P[k][1]+(P[k+1][1]-P[k][1])*u]};
+ for(let j=0;j<=NP;j++){const f=(s0+(j/NP-s0)*p)*NP,a=lerp(A,f),b=lerp(B,f),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2+dy;
+  const n=Math.hypot(a[0]-b[0],a[1]-b[1])||1,h=Math.hypot(A[j][0]-B[j][0],A[j][1]-B[j][1])/2*(p>=1?1:g),nx=(a[0]-b[0])/n*h,ny=(a[1]-b[1])/n*h;
+  l.push((x+nx).toFixed(2)+' '+(y+ny).toFixed(2));r.push((x-nx).toFixed(2)+' '+(y-ny).toFixed(2))}
+ return'M'+l.concat(r.reverse()).join('L')+'Z'}
+const drawLimbs=()=>limbs.forEach(o=>{if(o.last!==o.p){o.el.setAttribute('d',limb(o));o.last=o.p}});
+function mark(el){
+ $(el).innerHTML=`<svg viewBox="17 11 372 467"><g fill="currentColor"><path class="pai"/><path class="mae"/><circle class="h h1" cx="125.9" cy="66" r="52.6"/><circle class="h h2" cx="279.5" cy="102.2" r="52.6"/><g class="filho"><circle class="h h3" cx="192.3" cy="261.7" r="29"/><g class="hc"><path d="${LOGO.coracao}"/></g></g></g></svg>`;
+ ['pai','mae'].forEach(k=>{const o={k,p:1,m:el,el:$(el+' .'+k)};limbs.push(o)})}
+['#m0','#m1','#m3','#m7'].forEach(mark);
+$$('.big').forEach(e=>{e.innerHTML=[...e.textContent].map(c=>`<i>${c}</i>`).join('')});
+
+// ---------- linha do tempo (75 BPM, compasso = 3.2s)
+const T=64,B=.8,tl=gsap.timeline({paused:true});
+const show=(s,a,b)=>{tl.set(s,{visibility:'visible'},a).set(s,{visibility:'hidden'},b)};
+const up=(s,t)=>tl.fromTo(s+' i',{yPercent:112},{yPercent:0,duration:1.15,ease:'power4.out',stagger:{amount:.42}},t);
+const out=(s,t)=>tl.to(s+' i',{yPercent:-112,duration:.75,ease:'power3.in',stagger:{amount:.25}},t);
+const blur=(s,t,d=1.3)=>tl.fromTo(s,{opacity:0,filter:'blur(26px)',y:24},{opacity:1,filter:'blur(0px)',y:0,duration:d,ease:'power3.out'},t);
+const unblur=(s,t)=>tl.to(s,{opacity:0,filter:'blur(18px)',duration:.6,ease:'power2.in'},t);
+const rule=(s,t)=>tl.fromTo(s,{scaleX:0},{scaleX:1,duration:.9,ease:'power3.inOut'},t);
+const fade=(s,t,d=1)=>tl.fromTo(s,{opacity:0},{opacity:1,duration:d},t);
+const gone=(s,t)=>tl.to(s,{opacity:0,duration:.55,ease:'power1.in'},t);
+const drift=(s,a,b,x)=>tl.fromTo(s,{x:-x},{x:x,duration:b-a,ease:'none'},a);
+const zoom=(s,a,b,k=1.035)=>tl.fromTo(s,{scale:1},{scale:k,duration:b-a,ease:'none',transformOrigin:'50% 50%'},a);
+function draw(m,t,k=1){const h=n=>m+' .h'+n,[P,M]=limbs.filter(o=>o.m==m),O={transformOrigin:'50% 50%'};
+ [[1,0,40],[2,.3,40]].forEach(([n,d,y])=>tl.fromTo(h(n),{scale:0,y,...O},{scale:1,y:0,duration:.8*k,ease:'back.out(1.7)'},t+d*k));
+ [[P,.5],[M,.78]].forEach(([o,d])=>tl.fromTo(o,{p:0},{p:1,duration:1.75*k,ease:'power2.inOut'},t+d*k));
+ tl.fromTo(h(3),{scale:0,y:26,...O},{scale:1,y:0,duration:.7*k,ease:'back.out(2)'},t+2.05*k);
+ tl.fromTo(m+' .hc',{scale:0,transformOrigin:'50% 24%'},{scale:1,duration:.8*k,ease:'back.out(2.2)'},t+2.35*k);}
+const pulse=(m,t)=>tl.to(m+' .hc',{scale:1.09,duration:.16,ease:'power2.out',transformOrigin:'50% 50%',yoyo:true,repeat:3},t);
+
+// 1 logo
+show('#s1',.4,9.6);draw('#m1',.6);fade('#g1',1.2,2);drift('#g1',.4,9.6,45);
+tl.to('#m1',{x:-385,duration:1.3,ease:'power3.inOut'},3.75);
+up('#l1a',4.55);up('#l1b',4.7);pulse('#m1',6.4);zoom('#s1',.4,9.6);
+out('#l1a',8.5);out('#l1b',8.55);unblur('#m1',8.75);gone('#g1',8.6);
+// 2 bem-vindo
+show('#s2',9.6,19.2);up('#l2',9.6);blur('#i2',10.4);blur('#i2b',11.6);rule('#r2a',12);rule('#r2b',12);fade('#ring',9.6,1.6);
+tl.fromTo('#ring',{rotation:-14},{rotation:22,duration:9.6,ease:'none',transformOrigin:'50% 50%'},9.6);zoom('#s2',9.6,19.2);
+unblur('#i2',18);unblur('#i2b',18);gone('.rule[id^=r2]',18);out('#l2',18.15);gone('#ring',18.4);
+// 3 familia
+show('#s3',19.2,28.8);up('#l3',19.2);fade('.gg',19.6,1.6);blur('#i3',20);blur('#i3b',20.8);draw('#m3',20,.9);pulse('#m3',24);pulse('#m3',25.6);
+drift('.gg',19.2,28.8,22);zoom('#s3',19.2,28.8,1.025);
+unblur('#i3',27.6);unblur('#i3b',27.6);out('#l3',27.75);unblur('#m3',27.8);gone('.gg',27.8);
+// 4 pertencer
+show('#s4',28.8,38.4);rule('#r4',28.8);fade('#c4',29);up('#l4',28.8);blur('#i4',29.8,1.5);fade('#g4',29.6,2);drift('#g4',28.8,38.4,-50);rule('#r4b',32);blur('#t4',32.1);zoom('#s4',28.8,38.4,1.025);
+unblur('#i4',37.2);unblur('#t4',37.1);gone('#r4,#r4b,#c4,#g4',37.2);out('#l4',37.35);
+// 5 cultuar
+show('#s5',38.4,48);up('#l5',38.4);blur('#i5',39.4,1.5);fade('#g5',39.2,2);drift('#g5',38.4,48,50);rule('#r5',41.6);blur('#t5',41.7);fade('#c5',42.4);zoom('#s5',38.4,48,1.025);
+unblur('#i5',46.8);unblur('#t5',46.7);gone('#r5,#c5,#g5',46.8);out('#l5',46.95);
+// 6 foque
+show('#s6',48,57.6);fade('#c6',48);rule('#r6a',48.1);rule('#r6b',48.1);up('#l6',48.2);blur('#i6',49.6,1.6);blur('#t6',51.4);fade('#c6b',52.2);zoom('#s6',48,57.6,1.03);
+unblur('#i6',56.4);unblur('#t6',56.3);gone('#c6,#c6b,#r6a,#r6b',56.3);out('#l6',56.55);
+// 7 prepare
+show('#s7',57.6,63.8);draw('#m7',57.6,.6);fade('#c7',58.8);blur('#i7',59.2,1.4);unblur('#m7,#c7,#i7',62.7);
+tl.set({}, {}, T);
+
+// ---------- fundo: tudo periodico em 64s, entao o loop fecha sem emenda
+const cv=$('#bg'),x=cv.getContext('2d'),lo=document.createElement('canvas');lo.width=480;lo.height=270;const g=lo.getContext('2d');
+let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const P=[...Array(70)].map(()=>({x:R(),y:R(),n:1+(R()*2|0),r:.7+R()*1.9,a:.12+R()*.4,p:R()*6.28,w:3+(R()*5|0)}));
+const grains=[...Array(4)].map(()=>{const c=document.createElement('canvas');c.width=c.height=512;const q=c.getContext('2d'),d=q.createImageData(512,512);for(let i=0;i<d.data.length;i+=4){const v=R()+R()>1?255:0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=R()*9}q.putImageData(d,0,0);return c});
+const CUTS=[9.6,19.2,28.8,38.4,48,57.6];
+function bg(t){const w=k=>Math.sin(t/T*6.28318*k),c=k=>Math.cos(t/T*6.28318*k);
+ g.globalCompositeOperation='source-over';g.fillStyle='#01040f';g.fillRect(0,0,480,270);g.globalCompositeOperation='lighter';
+ const blob=(X,Y,r,col,a)=>{const q=g.createRadialGradient(X,Y,0,X,Y,r);for(let i=0;i<=8;i++){const u=i/8;q.addColorStop(u,`rgba(${col},${a*Math.pow(Math.cos(u*Math.PI/2),2)})`)}g.fillStyle=q;g.fillRect(0,0,480,270)};
+ let hit=0;CUTS.forEach(k=>{const d=t-k;if(d>-.4)hit=Math.max(hit,d<0?(d+.4)/.4:Math.exp(-d*1.1))});
+ blob(120+34*w(2),215+18*c(3),165,'12,46,190',.62+.08*w(4)+.14*hit);
+ blob(400+26*c(2),55+18*w(3),140,'26,110,170',.5+.08*c(3)+.14*hit);
+ blob(370+30*w(1),235,130,'62,22,140',.34);
+ blob(215+30*w(1),30,150,'60,84,130',.26+.05*w(3));
+ blob(240,135,250,'6,20,70',.55);
+ // feixe de luz que atravessa em cada troca
+ CUTS.forEach(k=>{const p=(t-k+1)/2.4;if(p>0&&p<1){g.save();g.translate(-90+p*660,135);g.rotate(.17);const q=g.createLinearGradient(-60,0,60,0),a=.24*Math.sin(p*Math.PI);q.addColorStop(0,'rgba(130,180,255,0)');q.addColorStop(.5,`rgba(130,180,255,${a})`);q.addColorStop(1,'rgba(130,180,255,0)');g.fillStyle=q;g.fillRect(-60,-260,120,520);g.restore()}});
+ x.globalCompositeOperation='source-over';x.imageSmoothingQuality='high';x.drawImage(lo,0,0,1920,1080);
+ x.globalCompositeOperation='lighter';x.lineWidth=1.5;
+ for(let i=0;i<4;i++){x.strokeStyle=`rgba(110,160,255,${.13-.02*i})`;x.beginPath();for(let X=120;X<=1800;X+=12){const e=Math.sin((X-120)/1680*Math.PI),y=850+i*30+e*(20*Math.sin(X/210+i*.7+t/T*6.28318*(5+i))+9*Math.sin(X/95-t/T*6.28318*4));X==120?x.moveTo(X,y):x.lineTo(X,y)}x.stroke()}
+ P.forEach(p=>{const Y=((p.y-t/T*p.n)%1+1)%1,X=p.x*1920+24*Math.sin(t/T*6.28318*p.w+p.p);x.fillStyle=`rgba(190,220,255,${p.a*(.55+.45*Math.sin(t/T*6.28318*p.w*2+p.p))*Math.sin(Y*Math.PI)})`;x.beginPath();x.arc(X,Y*1080,p.r,0,7);x.fill()});
+ x.globalCompositeOperation='source-over';
+ const v=x.createRadialGradient(960,540,520,960,540,1150);v.addColorStop(0,'rgba(0,2,10,0)');v.addColorStop(1,'rgba(0,2,10,.62)');x.fillStyle=v;x.fillRect(0,0,1920,1080);
+ const f=Math.round(t*30),gr=grains[f%4],ox=(f*197)%512,oy=(f*313)%512;for(let X=-ox;X<1920;X+=512)for(let Y=-oy;Y<1080;Y+=512)x.drawImage(gr,X,Y);
+}
+window.seek=t=>{tl.seek(t,false);drawLimbs();bg(t)};
+window.ready=Promise.all(['italic 400 40px ISerif','850 40px Big','600 40px Int','500 40px Int'].map(f=>document.fonts.load(f,'Paranoá çãê'))).then(()=>seek(0));
+// abrir no navegador = previa em tempo real; ?render = controlado pelo render.js
+if(!location.search.includes('render'))ready.then(()=>{const s=performance.now();(function l(){seek((performance.now()-s)/1000%T);requestAnimationFrame(l)})()});
+</script></html>
