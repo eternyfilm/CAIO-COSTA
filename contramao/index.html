@@ -122,7 +122,7 @@
 <script>
   (function () {
     var b = document.getElementById('boot'), say = function (t) { b.style.display = 'block'; b.textContent = t; };
-    window.addEventListener('error', function (e) { if (!window.__game) say('O jogo não iniciou: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'erro ao carregar um arquivo')); }, true);
+    window.addEventListener('error', function (e) { var t = e.target && e.target.tagName; if (t === 'LINK' || t === 'IMG') return; if (!window.__game) say('O jogo não iniciou: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'erro ao carregar um arquivo')); }, true);
     window.addEventListener('unhandledrejection', function (e) { if (!window.__game) say('O jogo não iniciou: ' + (e.reason && e.reason.message || e.reason)); });
     setTimeout(function () { if (!window.__game && b.style.display === 'none') say('O jogo está demorando para carregar. Se continuar assim, recarregue a página.'); }, 12000);
   })();

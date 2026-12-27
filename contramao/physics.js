@@ -18,7 +18,7 @@ export function makeVehicle(def, stats) {
     mass, iz: mass * 1.75, a, b, L, track: def.W * .92, h: .47, rw: def.rw, drive: def.drive || 'rwd',
     mu: 1.12 * stats.grip / 3.7, peak, brakeF: mass * G * 1.2 * stats.brake / 34, cda: 2 * power / (RHO * stats.vmax ** 3),
     // estado
-    u: 0, v: 0, w: 0, ax: 0, ay: 0, gear: 1, rpm: IDLE, shiftT: 0, steer: 0, acc: 0,
+    u: 0, v: 0, w: 0, ax: 0, ay: 0, stopT: 0, gear: 1, rpm: IDLE, shiftT: 0, steer: 0, acc: 0,
     roll: 0, rollV: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0,
     spin: [0, 0, 0, 0], slipAmt: [0, 0, 0, 0], load: [0, 0, 0, 0], skid: 0, wheelspin: 0, abs: false, tcs: false,
   };
@@ -37,15 +37,16 @@ function sub(c, p, inp) {
   const speed = Math.hypot(u, v);
 
   // direção sensível à velocidade, com tempo de resposta do volante
-  const dMax = .56 / (1 + Math.abs(u) * .05 + u * u * .0006), target = -inp.steer * dMax;
-  c.steer += clamp(target - c.steer, -2.6 * H, 2.6 * H); const d = c.steer, sd = Math.sin(d), cd = Math.cos(d);
+  const dMax = .56 / (1 + Math.abs(u) * .05 + u * u * .0006), aF = u > 4 ? Math.atan2(v + w * c.a, u) * Math.min(1, (u - 4) / 6) : 0, target = clamp(aF * .75 - inp.steer * Math.min(dMax, .5), -.62, .62);
+  c.steer += clamp(target - c.steer, -4.5 * H, 4.5 * H); const d = c.steer, sd = Math.sin(d), cd = Math.cos(d);
 
   // câmbio
   let reverse = false, gas = inp.gas ? 1 : 0, brake = inp.brake ? 1 : 0;
-  if (inp.manual) { if (inp.gear < 0) reverse = true; else c.gear = inp.gear; }
+  if (inp.manual) { if (inp.gear < 0 && u < 2) reverse = true; else if (inp.gear > 0) c.gear = inp.gear; }
   else {
     // automático: freio com o carro parado engata a ré
-    if (brake && u < .6 && !gas && !inp.hold) { reverse = true; gas = 1; brake = 0; } else if (u < -.5 && gas) { brake = 1; gas = 0; }
+    c.stopT = brake && Math.abs(u) < .6 ? (c.stopT || 0) + H : u < -.6 && brake ? c.stopT : 0;
+    if (brake && u < .6 && !gas && !inp.hold && c.stopT > .45) { reverse = true; gas = 1; brake = 0; } else if (u < -.5 && gas) { brake = 1; gas = 0; }
   }
   const ratio = reverse ? REV : GEARS[c.gear - 1], total = ratio * FINAL, wheelRpm = Math.abs(u) / c.rw * total * 30 / Math.PI;
   if (!inp.manual && !reverse && c.shiftT <= 0) {
@@ -100,7 +101,7 @@ function sub(c, p, inp) {
   }
   // controle de estabilidade: quando a traseira passa do ponto, um momento corretivo ajuda a alinhar.
   // No modo drift ele só entra em ângulos grandes, para o carro não rodar sozinho.
-  if (speed > 6 && u > 0) { const beta = Math.atan2(v, u), lim = inp.driftMode ? .62 : inp.hb ? .5 : .1, ex = Math.abs(beta) - lim; if (ex > 0) MZ += Math.sign(beta) * ex * c.iz * (inp.driftMode ? 9 : 7) - w * c.iz * (inp.driftMode ? 1.2 : 1.6); }
+  if (speed > 2 && u > 0) { const ramp = Math.min(1, (speed - 2) / 4), beta = Math.atan2(v, u), idle = inp.driftMode && !inp.gas && Math.abs(inp.steer) < .15, lim = idle ? .08 : inp.driftMode ? .62 : inp.hb ? .5 : .1, ex = Math.abs(beta) - lim; if (ex > 0) MZ += ramp * (Math.sign(beta) * ex * c.iz * (inp.driftMode ? 9 : 7) - w * c.iz * (inp.driftMode ? 1.2 : 1.6)); }
   // arrasto do ar e resistência de rolagem (maior na grama)
   FX -= .5 * RHO * c.cda * u * Math.abs(u) + (Math.abs(u) > .2 ? Math.sign(u) : u * 5) * c.mass * G * (.014 + inp.drag);
   FY -= v * c.mass * inp.drag * 6;
@@ -112,7 +113,7 @@ function sub(c, p, inp) {
   // carroceria sobre molas e amortecedores: rola na curva, mergulha na freada, senta na arrancada
   const sp = (x, vel, tgt, k, cdamp) => { const acc = (tgt - x) * k - vel * cdamp; return acc; };
   c.rollV += sp(c.roll, c.rollV, c.ay * .0068, 95, 9.5) * H; c.roll += c.rollV * H;
-  c.pitchV += sp(c.pitch, c.pitchV, -c.ax * .0042, 80, 8.5) * H; c.pitch += c.pitchV * H;
+  c.pitchV += sp(c.pitch, c.pitchV, c.ax * .0042, 80, 8.5) * H; c.pitch += c.pitchV * H;
   c.heaveV += sp(c.heave, c.heaveV, -Math.min(.03, u * u * .000006), 120, 11) * H; c.heave += c.heaveV * H;
 
   c.u = u; c.v = v; c.w = w;
