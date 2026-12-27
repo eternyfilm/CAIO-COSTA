@@ -699,6 +699,7 @@ function renderGarage() {
   if (gTab === 'extras') { group('wing', [[true, 'Com aerofólio'], [false, 'Sem aerofólio']]); group('neon', NEONS.map((c) => [c, c ? '' : '✕', null, c ? hex(c) : null]), 'chip sw'); }
   const s = carStats(cfg), d = CARS[cfg.type], g = $('gStats'); g.textContent = '';
   const nm = document.createElement('b'); nm.textContent = d.name; g.appendChild(nm);
+  if (d.credit) { const cr = document.createElement('div'); cr.style.cssText = 'font-size:9px;opacity:.6;margin:-2px 0 4px'; cr.textContent = d.credit; g.appendChild(cr); }
   [['Velocidade', s.vmax / 84, Math.round(s.vmax * 3.6) + ' km/h'], ['Aceleração', s.acc / 27], ['Aderência', s.grip / 6], ['Freio', s.brake / 48]].forEach(([n, v, txt]) => { const r = document.createElement('div'), a = document.createElement('span'), u = document.createElement('u'), i = document.createElement('i'); a.textContent = n; i.style.width = clamp(v, 0, 1) * 100 + '%'; u.appendChild(i); r.append(a, u); if (txt) { const e = document.createElement('em'); e.style.fontStyle = 'normal'; e.textContent = txt; r.appendChild(e); } g.appendChild(r); });
 }
 function refreshOpts() {
@@ -758,9 +759,9 @@ canvas.addEventListener('pointerdown', (e) => { if (state === 'home' || state ==
 addEventListener('pointermove', (e) => { if (!gDrag || e.pointerId !== gDrag.id) return; const x = rotated ? e.clientY : e.clientX; gAng -= (x - gDrag.x) * .008; gDrag.x = x; gAuto = 0; });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { gDrag = null; });
 function garageCam(dt) {
-  gAuto = Math.min(1, gAuto + dt * .25); gAng += dt * .16 * gAuto; const g = state === 'garage', r = g ? 6.6 : 7.4;
+  gAuto = Math.min(1, gAuto + dt * .25); gAng += dt * .16 * gAuto; const g = state === 'garage', r = g ? 7.3 : 7.6;
   camera.position.set(Math.sin(gAng) * r, g ? 1.55 : 1.3, Math.cos(gAng) * r); camera.lookAt(0, .62, 0); camera.fov = 34;
-  if (g) camera.setViewOffset(fw, fh, 0, fh * .06, fw, fh); else camera.setViewOffset(fw, fh, -fw * .14, fh * .16, fw, fh);
+  if (g) camera.setViewOffset(fw, fh, 0, -fh * .02, fw, fh); else camera.setViewOffset(fw, fh, -fw * .14, fh * .16, fw, fh);
   sun.target.position.set(0, 0, 0); sun.position.set(18, 60, 26);
 }
 

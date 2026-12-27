@@ -1,6 +1,8 @@
 // Carros do Contramão: carroceria modelada por seções, peças fundidas por material
 // (poucas chamadas de desenho por carro) e opções de garagem.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 export function radialTexture(stops) {
@@ -11,6 +13,7 @@ export function radialTexture(stops) {
 export const SOFT = radialTexture([[0, 'rgba(255,255,255,1)'], [.4, 'rgba(255,255,255,.5)'], [1, 'rgba(255,255,255,0)']]);
 
 export const CARS = {
+  supra: { name: 'Supra DKZ', cls: 'Modelo 3D real', glb: 'models/supra.glb', paintMat: ['PAINTMAIN'], drop: ['chao'], credit: 'Modelo 3D: TRINIKZ, CC BY-NC 4.0', L: 4.5, W: 1.95, y0: .12, hood: .72, belt: .86, roof: 1.2, deck: .9, fA: .4, fB: .88, slope: .2, rw: .34, vmax: 71, acc: 20, grip: 3.7, brake: 34 },
   falcao: { name: 'Falcão RS', cls: 'Motor traseiro', L: 4.5, W: 1.94, y0: .17, hood: .68, belt: .84, roof: 1.2, deck: .8, fA: .33, fB: .93, slope: .36, rw: .36, vmax: 70, acc: 20, grip: 4.0, brake: 36, round: 1, bigWing: 1 },
   ronin: { name: 'Ronin', cls: 'Cupê widebody', L: 4.4, W: 2.0, y0: .17, hood: .74, belt: .88, roof: 1.2, deck: .92, fA: .42, fB: .88, slope: .22, rw: .36, vmax: 68, acc: 19, grip: 3.6, brake: 33, bigWing: 1 },
   vetor: { name: 'Vetor GT', cls: 'Hiper', L: 4.55, W: 2.02, y0: .16, hood: .6, belt: .79, roof: 1.11, deck: .88, fA: .3, fB: .84, slope: .3, rw: .36, vmax: 74, acc: 21, grip: 3.5, brake: 36 },
@@ -29,7 +32,7 @@ export const STRIPES = [0, 0x15171a, 0xf4f5f7, 0xff6a00, 0x1456d8, 0x4a4d52];
 export const RIM_COLORS = [0x15171a, 0xc0c6d0, 0xb08d3c, 0xc8102e, 0x6a1fd0, 0xf4f5f7];
 export const RIM_NAMES = ['5 raios', 'Multirraio', 'Disco'];
 export const NEONS = [0, 0x3a7bff, 0xff2a6a, 0x38ff9a, 0xb24bff, 0xffb020];
-export const defaultCfg = () => ({ type: 'falcao', paint: 0x2a9df4, stripe: 0, finish: 'metal', rim: 0, rimColor: 0x15171a, wing: true, height: 0, neon: 0, eng: 0, tires: 0, brk: 0 });
+export const defaultCfg = () => ({ type: 'supra', paint: 0xf4b6c8, stripe: 0, finish: 'metal', rim: 0, rimColor: 0x15171a, wing: true, height: 0, neon: 0, eng: 0, tires: 0, brk: 0 });
 export function carStats(cfg) {
   const d = CARS[cfg.type];
   return { vmax: d.vmax * (1 + .04 * cfg.eng), acc: d.acc * (1 + .08 * cfg.eng), grip: d.grip * (1 + .07 * cfg.tires) * (1 - cfg.height * .03), brake: d.brake * (1 + .1 * cfg.brk) };
@@ -82,7 +85,41 @@ const beamMat = new THREE.ShaderMaterial({
 const BEAM = new THREE.ConeGeometry(2.4, 15, 14, 1, true), BLOB = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const SHARED = new Set([BEAM, BLOB]);
 
+// Modelos .glb: carregados uma vez, clonados por carro, com a pintura trocada pela cor escolhida.
+const glbCache = new Map();
+function loadGlb(d) {
+  if (!glbCache.has(d.glb)) glbCache.set(d.glb, new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(new URL(d.glb, import.meta.url).href, (g) => {
+    const root = g.scene, kill = [];
+    root.traverse((m) => { if (m.isMesh) { if (d.drop.includes(m.material.name.toLowerCase())) kill.push(m); else m.castShadow = true; } }); kill.forEach((m) => m.removeFromParent());
+    root.updateMatrixWorld(true); let box = new THREE.Box3().setFromObject(root), sz = box.getSize(new THREE.Vector3());
+    const wrap = new THREE.Group(); wrap.add(root);
+    if (sz.x > sz.z) { root.rotation.y = Math.PI / 2; } if (d.flip) root.rotation.y += Math.PI;
+    wrap.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(wrap); sz = box.getSize(new THREE.Vector3());
+    const k = d.L / sz.z, c = box.getCenter(new THREE.Vector3()); wrap.scale.setScalar(k); wrap.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+    const out = new THREE.Group(); out.add(wrap); res(out);
+  }, undefined, rej)));
+  return glbCache.get(d.glb);
+}
+function buildGlbCar(cfg, d) {
+  const car = new THREE.Group(), body = new THREE.Group(); car.add(body);
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0xff1408, emissiveIntensity: 1.6 }), own = [tailMat], { L, W } = d, o = { alive: true };
+  loadGlb(d).then((src) => {
+    if (!o.alive) return; const m = src.clone(true), mats = new Map();
+    m.traverse((x) => { if (x.isMesh && d.paintMat.includes(x.material.name)) { if (!mats.has(x.material)) { const p = x.material.clone(); p.map = null; p.color.set(cfg.paint); Object.assign(p, { roughness: FINISHES[cfg.finish][1].roughness, metalness: FINISHES[cfg.finish][1].metalness }); mats.set(x.material, p); own.push(p); } x.material = mats.get(x.material); } });
+    body.add(m);
+  }).catch(() => {});
+  body.position.y = -cfg.height * .03;
+  const beams = [];
+  for (const sx of [-1, 1]) {
+    const beam = new THREE.Mesh(BEAM, beamMat); beam.rotation.x = Math.PI / 2; beam.position.set(sx * W * .3, d.hood - .13, -L / 2 - 7.5); body.add(beam); beams.push(beam);
+  }
+  const shadow = new THREE.Mesh(BLOB, new THREE.MeshBasicMaterial({ map: SOFT, color: 0x000000, transparent: true, opacity: .6, depthWrite: false })); shadow.scale.set(W * 1.7, 1, L * 1.35); shadow.position.y = .03; car.add(shadow); own.push(shadow.material);
+  if (cfg.neon) { const neon = new THREE.Mesh(BLOB, new THREE.MeshBasicMaterial({ map: SOFT, color: new THREE.Color(cfg.neon).multiplyScalar(2.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); neon.scale.set(W * 2.5, 1, L * 1.5); neon.position.y = .05; car.add(neon); own.push(neon.material); }
+  return Object.assign(o, { car, body, wheels: [], def: d, stats: carStats(cfg), tailMat, beams, bar: null, spin: 0, own, bodyY: body.position.y, glb: true });
+}
+
 export function buildCar(cfg, police = false) {
+  if (CARS[cfg.type].glb && !police) return buildGlbCar(cfg, CARS[cfg.type]);
   const d = CARS[cfg.type], car = new THREE.Group(), body = new THREE.Group(); car.add(body);
   const paint = new THREE.MeshPhysicalMaterial({ color: police ? 0xf2f3f5 : cfg.paint, side: THREE.DoubleSide, ...FINISHES[police ? 'metal' : cfg.finish][1] });
   const rimMat = new THREE.MeshStandardMaterial({ color: police ? 0x15171a : cfg.rimColor, roughness: .28, metalness: .9 });
@@ -166,5 +203,5 @@ export function buildCar(cfg, police = false) {
   return { car, body, wheels, def: d, stats: carStats(cfg), tailMat, beams, bar, spin: 0, own, bodyY: body.position.y };
 }
 export function disposeCar(o) {
-  o.car.removeFromParent(); o.car.traverse((m) => { if (m.geometry && !SHARED.has(m.geometry)) m.geometry.dispose(); }); o.own.forEach((m) => m.dispose());
+  o.alive = false; o.car.removeFromParent(); if (!o.glb) o.car.traverse((m) => { if (m.geometry && !SHARED.has(m.geometry)) m.geometry.dispose(); }); o.own.forEach((m) => m.dispose());
 }
