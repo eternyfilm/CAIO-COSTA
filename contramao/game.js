@@ -545,7 +545,7 @@ let roomNS = null, net = null, netT = 0, netCount = 0;
 const SB_URL = 'https://yrsipntxmtuzsgcflrfe.supabase.co', SB_KEY = 'sb_publishable_QEOcNajUvDDPR7va0NHS8w_yPt2iT9N';
 let sbClient = null;
 async function sbRoom() {
-  if (!sbClient) { const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'); sbClient = createClient(SB_URL, SB_KEY, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 10 } } }); }
+  if (!sbClient) { if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = asset('vendor/supabase.js'); s.onload = ok; s.onerror = no; document.head.appendChild(s); }); const { createClient } = window.supabase; sbClient = createClient(SB_URL, SB_KEY, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 10 } } }); }
   const id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
   return { join: (name) => new Promise((ok, no) => {
     const seen = new Map(), ch = sbClient.channel('costarun-' + name, { config: { broadcast: { self: false } } });
