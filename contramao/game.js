@@ -27,7 +27,7 @@ function safeCfg(c) {
   return o;
 }
 let cfg = safeCfg(store.get('cfg', null));
-const opt = Object.assign({ vol: .8, sfx: true, eng: true, ctrl: 'volante', inv: false, gear: 'auto' }, store.get('opt', {}));
+const opt = Object.assign({ vol: .8, sfx: true, eng: true, ctrl: 'volante', inv: false, gear: 'auto', gfx: 'auto' }, store.get('opt', {}));
 
 // ---------------------------------------------------------------- mapas
 const MAPS = {
@@ -663,7 +663,11 @@ const rainMat = new THREE.ShaderMaterial({
 const rain = (() => { const N = 1400, p = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) p[i] = Math.random() * 40; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const pts = new THREE.Points(g, rainMat); pts.frustumCulled = false; pts.renderOrder = 4; pts.visible = false; scene.add(pts); return pts; })();
 
 // ---------------------------------------------------------------- passe final com brilho
-let rt = null, rtA = null, rtB = null, renderScale = Math.min(window.devicePixelRatio || 1, 2), fw = 1, fh = 1;
+let rt = null, rtA = null, rtB = null, renderScale = 1, fw = 1, fh = 1;
+const MOBILE = matchMedia('(pointer: coarse)').matches, GFX = { baixa: { s: 1, aa: 0, sh: 1024 }, media: { s: 1.5, aa: 2, sh: 2048 }, alta: { s: 2, aa: 4, sh: 2048 }, ultra: { s: 2.5, aa: 4, sh: 4096 } };
+const gfx = () => GFX[opt.gfx] || GFX[MOBILE ? 'media' : 'alta'];
+function applyGfx() { const q = gfx(); renderScale = Math.min(window.devicePixelRatio || 1, q.s); if (sun.shadow.mapSize.x !== q.sh) { sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } resize(); }
+renderScale = Math.min(window.devicePixelRatio || 1, gfx().s); sun.shadow.mapSize.set(gfx().sh, gfx().sh);
 const QUAD_VS = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const bright = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, uThr: { value: 1.2 }, uPx: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS,
   fragmentShader: `uniform sampler2D t; uniform float uThr; uniform vec2 uPx; varying vec2 vUv; void main(){ vec3 c=(texture2D(t,vUv+uPx*vec2(1.,1.)).rgb+texture2D(t,vUv+uPx*vec2(-1.,1.)).rgb+texture2D(t,vUv+uPx*vec2(1.,-1.)).rgb+texture2D(t,vUv-uPx).rgb)*.25; c=min(c,vec3(30.)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*max(l-uThr,0.)/max(l,.001),1.); }` });
@@ -705,7 +709,7 @@ function resize() {
   const Wp = Math.round(fw * renderScale), Hp = Math.round(fh * renderScale), bw = Math.max(2, Wp >> 2), bh = Math.max(2, Hp >> 2);
   renderer.setPixelRatio(1); renderer.setSize(Wp, Hp, false);
   for (const r of [rt, rtA, rtB]) if (r) r.dispose();
-  rt = new THREE.WebGLRenderTarget(Wp, Hp, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true });
+  rt = new THREE.WebGLRenderTarget(Wp, Hp, { type: THREE.HalfFloatType, samples: gfx().aa, depthBuffer: true });
   rtA = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, depthBuffer: false }); rtB = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, depthBuffer: false });
   U.tScene.value = rt.texture; U.uAspect.value = fw / fh; bright.uniforms.uPx.value.set(1 / Wp, 1 / Hp); bpx.x = 1 / bw; bpx.y = 1 / bh;
   camera.aspect = fw / fh; camera.updateProjectionMatrix();
@@ -714,7 +718,7 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---------------------------------------------------------------- controles
-const keys = {}, pedal = { gas: false, brake: false, hand: false, left: false, right: false }; let wheelAng = 0, wheelDrag = null, tilt = 0, tiltSeen = 0, camMode = 0;
+const keys = {}, pedal = { gasAmt: 1, gas: false, brake: false, hand: false, left: false, right: false }; let wheelAng = 0, wheelDrag = null, tilt = 0, tiltSeen = 0, camMode = 0;
 addEventListener('keydown', (e) => {
   keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (state === 'play' || state === 'count') { if (e.code === 'KeyC') nextCam(); if (e.code === 'KeyL') { lightsOn = !lightsOn; setLights(); } if (e.code === 'KeyH') horn(); if (e.code === 'KeyE') shift(1); if (e.code === 'KeyQ') shift(-1); if (e.code === 'Escape') setPause(!paused); }
@@ -726,7 +730,7 @@ wheelEl.addEventListener('pointerdown', (e) => { e.preventDefault(); wheelDrag =
 wheelEl.addEventListener('pointermove', (e) => { if (!wheelDrag || e.pointerId !== wheelDrag.id) return; const a = angAt(e), d = angDiff(a, wheelDrag.a); wheelDrag.a = a; wheelAng = clamp(wheelAng + d, -WMAX, WMAX); });
 for (const ev of ['pointerup', 'pointercancel']) wheelEl.addEventListener(ev, (e) => { if (wheelDrag && e.pointerId === wheelDrag.id) wheelDrag = null; });
 function hold(id, k) { const el = $(id), set = (v) => (e) => { e.preventDefault(); pedal[k] = v; el.classList.toggle('hit', v); }; el.addEventListener('pointerdown', set(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, set(false)); }
-hold('bGas', 'gas'); hold('bBrake', 'brake'); hold('bHand', 'hand'); hold('aL', 'left'); hold('aR', 'right');
+hold('bGas', 'gas'); { const el = $('bGas'), amt = (e) => { const r = el.getBoundingClientRect(), a = rotated ? (e.clientX - r.left) / r.width : (r.bottom - e.clientY) / r.height; pedal.gasAmt = clamp(.3 + a * 1.1, .3, 1); }; el.addEventListener('pointerdown', (e) => { amt(e); try { el.setPointerCapture(e.pointerId); } catch (x) {} }); el.addEventListener('pointermove', (e) => { if (pedal.gas) amt(e); }); } hold('bBrake', 'brake'); hold('bHand', 'hand'); hold('aL', 'left'); hold('aR', 'right');
 function onTilt(e) { if (e.beta == null) return; tiltSeen = performance.now(); const side = Math.abs(e.gamma) > 40 || rotated || window.innerWidth > window.innerHeight, a = side ? e.beta * (e.gamma < 0 ? 1 : -1) : e.gamma; tilt = clamp(a / 26, -1, 1) * (opt.inv ? -1 : 1); }
 let tiltOn = false;
 function enableTilt() {
@@ -803,6 +807,7 @@ function renderGarage() {
 function refreshOpts() {
   const save = (k) => (v) => { opt[k] = v; store.set('opt', opt); refreshOpts(); };
   chips($('oCtrl'), [['volante', 'Volante', 'Gira com o dedo'], ['setas', 'Setas', 'Dois botões'], ['inclinar', 'Inclinar', 'Mexe o celular']], opt.ctrl, (k) => { $('oNote').textContent = ''; setCtrl(k); if (k === 'inclinar') enableTilt(); });
+  chips($('oGfx'), [['auto', 'Automático', 'Ajusta ao aparelho'], ['baixa', 'Baixo', 'Mais fluido'], ['media', 'Médio'], ['alta', 'Alto'], ['ultra', 'Ultra', 'Só aparelho forte']], opt.gfx, (v) => { save('gfx')(v); applyGfx(); });
   chips($('oGear'), [['auto', 'Automático', 'Em todos os modos'], ['manual', 'Manual', 'Só no Livre e no Online']], opt.gear, (v) => { save('gear')(v); showGear(); });
   chips($('oSfx'), [[true, 'Efeitos ligados'], [false, 'Efeitos desligados']], opt.sfx, save('sfx'));
   chips($('oEng'), [[true, 'Motor ligado'], [false, 'Motor mudo']], opt.eng, save('eng'));
@@ -848,17 +853,20 @@ function endRun(big, title, text) { state = 'done'; gate.visible = false; $('pad
 
 // ---------------------------------------------------------------- câmera
 let camDist = 5, camSide = 0;
+const blob = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), g2 = x.createRadialGradient(32, 64, 4, 32, 64, 62); g2.addColorStop(0, 'rgba(0,0,0,.85)'); g2.addColorStop(.55, 'rgba(0,0,0,.55)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); x.setTransform(1, 0, 0, 2, 0, -64); x.fillStyle = g2; x.fillRect(0, 0, 64, 128); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.renderOrder = 2; scene.add(m); return m; })();
+function placeBlob() { const p = player, d = p.def; blob.visible = state !== 'home' && state !== 'garage' && !!p.car; if (!blob.visible) return; blob.position.set(p.x, groundY(p.x, p.z) + .03, p.z); blob.rotation.set(p.car.rotation.x, p.yaw, 0, 'YXZ'); blob.scale.set(d.W * 1.25, 1, d.L * 1.15); }
 function chaseCam(dt, snap) {
+  placeBlob();
   const p = player, sp = p.speed, d = p.def, c = p.veh, gy = groundY(p.x, p.z), fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
   if (camMode >= 2) { // capô e cockpit: presas ao carro, inclinam junto com a carroceria
     const cock = camMode === 3, f = cock ? -.02 : d.L * .13, r = cock ? .36 : 0, y = gy + (cock ? d.roof - .2 : d.belt + .3) + c.heave;
     camera.position.set(p.x + fx * f + rx * r, y, p.z + fz * f + rz * r); camLook.set(p.x + fx * 30 + rx * r, y - (cock ? .6 : 1.2) + c.pitch * 30, p.z + fz * 30 + rz * r); camera.lookAt(camLook); camera.rotateZ(-c.roll * .7); camPos.copy(camera.position);
   } else {
     // a câmera segue em parte a direção em que o carro realmente vai: no drift ela mostra a lateral
-    const vyaw = sp > 4 && p.fwd > 0 ? Math.atan2(-p.vx, -p.vz) : p.yaw, cyaw = p.yaw + clamp(angDiff(vyaw, p.yaw), -.6, .6) * .55, far = camMode === 1, k = snap ? 1 : 1 - Math.exp(-5 * dt);
+    const vyaw = sp > 4 && p.fwd > 0 ? Math.atan2(-p.vx, -p.vz) : p.yaw, cyaw = p.yaw + clamp(angDiff(vyaw, p.yaw), -.9, .9) * .7, far = camMode === 1, k = snap ? 1 : 1 - Math.exp(-5 * dt);
     camDist = lerp(camDist, (far ? 6.8 : 3.5) + d.L * .2 + sp * .012 + clamp(c.ax, -12, 8) * .045, k); camSide = lerp(camSide, clamp(-c.ay * .035, -.5, .5), snap ? 1 : 1 - Math.exp(-3 * dt));
     tmp.set(p.x + Math.sin(cyaw) * camDist + rx * camSide, gy + (far ? 2.2 : .95) + d.roof * .35, p.z + Math.cos(cyaw) * camDist + rz * camSide); camPos.lerp(tmp, snap ? 1 : 1 - Math.exp(-11 * dt));
-    const sh = (sp / 70) ** 3 * .02; camera.position.copy(camPos).add(tmp2.set((Math.random() - .5) * sh, (Math.random() - .5) * sh, 0));
+    const sh = (sp / 70) ** 3 * .03 + Math.min(.25, (p.hitV || 0) * .02), tt = performance.now() * .001; camera.position.copy(camPos).add(tmp2.set((Math.sin(tt * 31) + Math.sin(tt * 47.3)) * .5 * sh, (Math.sin(tt * 37.7) + Math.sin(tt * 53.1)) * .5 * sh, 0));
     tmp.set(p.x + fx * 5 - rx * camSide * 2, gy + .75, p.z + fz * 5 - rz * camSide * 2); camLook.lerp(tmp, snap ? 1 : 1 - Math.exp(-12 * dt)); camera.lookAt(camLook);
   }
   camera.fov = lerp(camera.fov, (camMode === 3 ? 68 : camMode === 2 ? 60 : 50) + 17 * Math.min(1, sp / 70) ** 1.6, 1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix();
@@ -922,7 +930,7 @@ function tick(now) {
       if (!wheelDrag) wheelAng = kS ? clamp(wheelAng - kS * 6 * dt, -WMAX * .8, WMAX * .8) : wheelAng * Math.exp(-7 * dt);
       let steer = clamp(-wheelAng / (WMAX * .8), -1, 1); if (opt.ctrl === 'inclinar' && !kS) { steer = -tilt; wheelAng = tilt * WMAX * .8; }
       gas = pedal.gas || keys.ArrowUp || keys.KeyW;
-      if (netRace && !netRace.go) { p.vx = p.vz = 0; p.veh.w = 0; drivePlayer(dt, steer, false, false, true, true); } else drivePlayer(dt, steer, gas, pedal.brake || keys.ArrowDown || keys.KeyS, pedal.hand || keys.Space);
+      if (netRace && !netRace.go) { p.vx = p.vz = 0; p.veh.w = 0; drivePlayer(dt, steer, false, false, true, true); } else drivePlayer(dt, steer, gas ? (keys.ArrowUp || keys.KeyW ? 1 : pedal.gasAmt) : 0, pedal.brake || keys.ArrowDown || keys.KeyS, pedal.hand || keys.Space);
       raceTime += dt; dist += p.speed * dt;
     } else { drivePlayer(dt, 0, false, state === 'done', false, true); wheelAng *= Math.exp(-7 * dt); }
     updateTraffic(dt, track ? 0 : mode === 'vida' ? 14 : mode === 'livre' ? 10 : 0);
@@ -957,7 +965,7 @@ function tick(now) {
 
   hudT += dt; if (hudT > .09 && !menu) { hudT = 0; updateHud(); }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
-  fpsT += dt; fpsN++; if (fpsT > 1.5) { const fps = fpsN / fpsT; fpsT = fpsN = 0; const floor = Math.min(window.devicePixelRatio || 1, 1.15); lowN = fps < 40 ? lowN + 1 : 0; if (lowN >= 2 && renderScale > floor) { lowN = 0; renderScale = Math.max(floor, renderScale - .2); resize(); } }
+  fpsT += dt; fpsN++; if (fpsT > 1.5) { const fps = fpsN / fpsT; fpsT = fpsN = 0; const floor = Math.min(window.devicePixelRatio || 1, 1.15); const top = Math.min(window.devicePixelRatio || 1, gfx().s); lowN = fps < 40 ? Math.max(1, lowN + 1) : fps > 57 ? Math.min(-1, lowN - 1) : 0; if (lowN >= 2 && renderScale > floor) { lowN = 0; renderScale = Math.max(floor, renderScale - .2); resize(); } else if (lowN <= -4 && renderScale < top) { lowN = 0; renderScale = Math.min(top, renderScale + .1); resize(); } }
 }
 resize(); setPlayerCar(); loadMap(mapKey); setCtrl(opt.ctrl === 'inclinar' ? 'volante' : opt.ctrl); goHome();
 window.__game = {

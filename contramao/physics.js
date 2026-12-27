@@ -41,7 +41,7 @@ function sub(c, p, inp) {
   c.steer += clamp(target - c.steer, -4.5 * H, 4.5 * H); const d = c.steer, sd = Math.sin(d), cd = Math.cos(d);
 
   // câmbio
-  let reverse = false, gas = inp.gas ? 1 : 0, brake = inp.brake ? 1 : 0;
+  let reverse = false, gas = typeof inp.gas === 'number' ? inp.gas : inp.gas ? 1 : 0, brake = inp.brake ? 1 : 0;
   if (inp.manual) { if (inp.gear < 0 && u < 2) reverse = true; else if (inp.gear > 0) c.gear = inp.gear; }
   else {
     // automático: freio com o carro parado engata a ré
@@ -58,7 +58,7 @@ function sub(c, p, inp) {
   const rpm = clamp(Math.max(wheelRpm, IDLE + gas * 2300 * clamp(1 - wheelRpm / 3200, 0, 1)), IDLE, 7600);
   c.rpm += (rpm - c.rpm) * Math.min(1, 14 * H);
   let engT = 0;
-  if (c.shiftT <= 0) { if (gas && wheelRpm < REDLINE) engT = c.peak * torqueAt(rpm); else engT = -c.peak * .06 * rpm / REDLINE * (Math.abs(u) > 1 ? 1 : 0); }
+  if (c.shiftT <= 0) { if (gas && wheelRpm < REDLINE) engT = c.peak * torqueAt(rpm) * gas; else engT = -c.peak * .06 * rpm / REDLINE * (Math.abs(u) > 1 ? 1 : 0); }
   if (reverse && u < -9) engT = 0;
   let drive = engT * total * .9 / c.rw * (reverse ? -1 : 1); if (!gas && u < 0 && !reverse) drive = -drive; if (!gas && reverse) drive = Math.abs(drive) * (u < 0 ? 1 : 0);
 
