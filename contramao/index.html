@@ -18,10 +18,14 @@
 
   /* painel */
   #hud { position: absolute; inset: 0; pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); transition: opacity .4s; }
-  #mini { position: absolute; left: 14px; top: 12px; width: 118px; height: 118px; border-radius: 50%; background: rgba(10, 14, 22, .55); border: 1.5px solid rgba(255, 255, 255, .35); }
-  .rb { position: absolute; pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .4); background: rgba(10, 14, 22, .5); backdrop-filter: blur(6px); font-size: 9px; font-weight: 800; letter-spacing: .04em; padding: 0; cursor: pointer; touch-action: none; }
+  #mini { position: absolute; left: 14px; top: 10px; width: 122px; height: 122px; border-radius: 50%; background: rgba(10, 14, 22, .6); border: 1.5px solid rgba(255, 255, 255, .7); }
+  .rb { position: absolute; pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .8); background: rgba(255, 255, 255, .1); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; letter-spacing: .04em; padding: 0; cursor: pointer; touch-action: none; }
   .rb.on { background: rgba(255, 210, 74, .35); border-color: #ffd24a; }
-  #bPause { left: 142px; top: 12px; } #bCam { left: 148px; top: 56px; } #bLight { left: 138px; top: 100px; } #bHorn { left: 14px; top: 140px; }
+  #bPause { left: 140px; top: 10px; } #bCam { left: 150px; top: 56px; } #bLight { left: 140px; top: 102px; }
+  .rb svg, #pedals svg, #bHorn svg { width: 56%; height: 56%; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+  #sig { position: absolute; left: 16px; top: 142px; display: flex; gap: 8px; } #sig .rb { position: static; }
+  #sig .rb.blink { animation: blink .7s steps(2, jump-none) infinite; } @keyframes blink { 50% { background: rgba(255, 170, 30, .75); border-color: #ffb020; } }
+  #wheel { position: relative; } #bHorn { position: absolute; left: 36%; top: 36%; width: 28%; height: 28%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .12); color: #fff; padding: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; cursor: pointer; }
   #center { position: absolute; left: 200px; right: 170px; top: 12px; text-align: center; }
   #status { font-size: 15px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
   #status .st { color: #ffd24a; letter-spacing: .08em; } #status .st i { font-style: normal; opacity: .25; color: #fff; }
@@ -47,12 +51,17 @@
   /* controles */
   #pad { position: absolute; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; align-items: flex-end; padding: 0 22px 14px; pointer-events: none; }
   #pad.on { display: flex; }
-  #wheel { width: 146px; height: 146px; pointer-events: auto; touch-action: none; cursor: grab; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .5)); }
+  #wheel { width: 150px; height: 150px; pointer-events: auto; touch-action: none; cursor: grab; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .5)); }
   #wheel svg { width: 100%; height: 100%; display: block; }
-  #pedals { display: flex; gap: 12px; align-items: flex-end; }
-  #pedals button { pointer-events: auto; touch-action: none; border: 1.5px solid rgba(255, 255, 255, .45); background: rgba(10, 14, 22, .5); backdrop-filter: blur(6px); font-weight: 800; font-size: 10px; letter-spacing: .1em; border-radius: 14px; width: 74px; cursor: pointer; }
-  #bHand { height: 54px; width: 54px !important; border-radius: 50% !important; font-size: 8px !important; margin-bottom: 70px; }
-  #bBrake { height: 82px; } #bGas { height: 128px; }
+  #pedals { display: flex; gap: 10px; align-items: flex-end; }
+  #pcolA, #pcolB { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #pcolA { align-self: flex-start; margin-right: 2px; }
+  #gear { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1.5px solid rgba(255, 255, 255, .8); border-radius: 20px; padding: 3px; background: rgba(255, 255, 255, .08); align-self: flex-end; }
+  #gear button { width: 30px !important; height: 26px; border: 0 !important; background: none !important; border-radius: 50% !important; } #gSel { font-size: 13px; color: #5dff7a; }
+  #bDrift { width: 62px !important; height: 34px; border-radius: 17px !important; font-size: 10px; letter-spacing: .06em; } #bDrift.on { background: rgba(255, 210, 74, .45) !important; border-color: #ffd24a !important; }
+  #pedals button { pointer-events: auto; touch-action: none; border: 1.5px solid rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .1); color: #fff; padding: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 10px; letter-spacing: .1em; border-radius: 14px; width: 74px; cursor: pointer; }
+  #bHand { height: 42px; width: 42px !important; border-radius: 50% !important; align-self: flex-start; }
+  #bBrake { height: 80px; } #bGas { height: 150px; } #bGas svg, #bBrake svg { width: 44%; height: auto; }
   #pedals button.hit { background: rgba(255, 210, 74, .4); transform: translateY(3px); }
 
   /* telas */
@@ -93,7 +102,7 @@
   #oVol { width: 260px; accent-color: #ffd24a; pointer-events: auto; }
   #steer { pointer-events: none; }
   #arrows { display: flex; gap: 12px; padding-bottom: 6px; }
-  #arrows button { pointer-events: auto; touch-action: none; width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .45); background: rgba(10, 14, 22, .5); backdrop-filter: blur(6px); font-size: 22px; cursor: pointer; }
+  #arrows button { pointer-events: auto; touch-action: none; width: 76px; height: 76px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .1); color: #fff; font-size: 22px; cursor: pointer; }
   #arrows button.hit { background: rgba(255, 210, 74, .4); }
   #tiltHint { font-size: 11px; opacity: .7; padding: 0 0 18px 4px; line-height: 1.4; }
   .mode { min-width: 0; }
@@ -112,7 +121,7 @@
 
   <div id="hud" class="hide">
     <canvas id="mini" width="236" height="236"></canvas>
-    <button class="rb" id="bPause">II</button><button class="rb" id="bCam">CAM</button><button class="rb" id="bLight">FAROL</button><button class="rb" id="bHorn">BUZ</button>
+    <button class="rb" id="bPause" aria-label="Pausa e opções"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button><button class="rb" id="bCam" aria-label="Câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/></svg></button><button class="rb" id="bLight" aria-label="Farol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a7 7 0 0 0 0 14c2.5 0 3-3 3-7s-.5-7-3-7z"/><path d="M16 7h5M16 12h5M16 17h5"/></svg></button><div id="sig"><button class="rb" id="sL" aria-label="Seta esquerda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><button class="rb" id="sH" aria-label="Pisca-alerta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4L3 20h18z" stroke="#ff4a3a"/></svg></button><button class="rb" id="sR" aria-label="Seta direita"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
     <div id="center"><div id="status"></div><div id="sub"></div><div id="ebar"><b></b></div><div id="toast"><b></b><span></span></div></div>
     <svg id="arrow" viewBox="0 0 40 40"><path d="M20 4 L34 32 L20 25 L6 32 Z" fill="#ffd24a" stroke="rgba(0,0,0,.5)" stroke-width="1.5"/></svg>
     <div id="limit">80</div>
@@ -124,8 +133,8 @@
   <div id="count"></div>
 
   <div id="pad">
-    <div id="steer"><div id="arrows" class="gone"><button id="aL">◀</button><button id="aR">▶</button></div><div id="tiltHint" class="gone">Incline o celular<br>para virar</div><div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#14171d" stroke-width="11"/><circle cx="50" cy="50" r="43" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/><path d="M9 46 H38 M62 46 H91 M50 62 V91" stroke="#1d2129" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="50" r="13" fill="#1d2129" stroke="rgba(255,255,255,.3)"/><rect x="47" y="2" width="6" height="10" rx="2" fill="#ffd24a"/></svg></div></div>
-    <div id="pedals"><button id="bHand">FREIO<br>DE MÃO</button><button id="bBrake">FREIO</button><button id="bGas">ACELERA</button></div>
+    <div id="steer"><div id="arrows" class="gone"><button id="aL">◀</button><button id="aR">▶</button></div><div id="tiltHint" class="gone">Incline o celular<br>para virar</div><div id="wheel"><svg viewBox="0 0 100 100"><g fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.85)" stroke-width="1.6"><path fill-rule="evenodd" d="M50 3a47 47 0 1 0 0 94a47 47 0 1 0 0-94z M50 12a38 38 0 0 1 36 26H62a14 14 0 0 0-24 0H14a38 38 0 0 1 36-26z M12.500 47H34a16 16 0 0 0 9 18l-6 20a38 38 0 0 1-24.500-38z M87.500 47H66a16 16 0 0 1-9 18l6 20a38 38 0 0 0 24.500-38z"/></g><rect x="47.500" y="1" width="5" height="9" rx="2" fill="#ffd24a"/></svg><button id="bHorn" aria-label="Buzina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6l-5 4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/></svg></button></div></div>
+    <div id="pedals"><div id="pcolA"><button id="bDrift">DRIFT</button></div><div id="pcolB"><div id="gear"><button id="gUp" aria-label="Marcha à frente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button><b id="gSel">D</b><button id="gDn" aria-label="Ré"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div><button id="bHand" aria-label="Freio de mão"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h9M6 18l9-9 4 2-7 7M15 9l2-4"/></svg></button><button id="bBrake" aria-label="Freio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8l6 6 6-6M6 14l6 6 6-6"/></svg></button></div><button id="bGas" aria-label="Acelerador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20l6-6 6 6M6 14l6-6 6 6M6 8l6-6 6 6" transform="translate(0 1)"/></svg></button></div>
   </div>
 
   <div class="screen shade" id="home">
@@ -151,6 +160,7 @@
     <div class="lbl">Volume geral <span id="oVolTxt"></span></div><input id="oVol" type="range" min="0" max="100" step="5">
     <div class="lbl">Som</div><div class="row"><div class="row" id="oSfx"></div><div class="row" id="oEng"></div></div>
     <div class="lbl">Como dirigir</div><div class="row"><div class="row" id="oCtrl"></div><div class="row" id="oInv"></div></div>
+    <div class="lbl">Câmbio</div><div class="row" id="oGear"></div>
     <div class="tag" id="oNote"></div>
     <div class="bar"><button class="btn" id="oBack">Pronto</button></div>
   </div>

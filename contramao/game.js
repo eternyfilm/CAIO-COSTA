@@ -24,7 +24,7 @@ function safeCfg(c) {
   return o;
 }
 let cfg = safeCfg(store.get('cfg', null));
-const opt = Object.assign({ vol: .8, sfx: true, eng: true, ctrl: 'volante', inv: false }, store.get('opt', {}));
+const opt = Object.assign({ vol: .8, sfx: true, eng: true, ctrl: 'volante', inv: false, gear: 'auto' }, store.get('opt', {}));
 
 // ---------------------------------------------------------------- mapas
 const MAPS = {
@@ -372,18 +372,26 @@ function seek(o, tx, tz, vT, dt, accel = 9) {
 }
 
 // ---------------------------------------------------------------- física do jogador
-let braking = false;
+let braking = false, mGear = 1;
+// Câmbio manual só existe nos modos de passeio; corrida e polícia são sempre automáticos.
+const isManual = () => opt.gear === 'manual' && (mode === 'livre' || mode === 'online');
 function drivePlayer(dt, steerIn, gas, brake, hb) {
   const p = player, st = p.stats; p.steer = lerp(p.steer, steerIn, 1 - Math.exp(-10 * dt));
   const sp = Math.hypot(p.vx, p.vz), fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); let fwd = p.vx * fx + p.vz * fz, lx = p.vx - fx * fwd, lz = p.vz - fz * fwd;
   p.yaw += p.steer * 2.2 * clamp(sp / 8, 0, 1) / (1 + sp * .019) * Math.sign(fwd || 1) * (hb ? 1.3 : 1) * dt;
-  if (brake) fwd = fwd > .5 ? Math.max(0, fwd - st.brake * dt) : Math.max(-9, fwd - 7 * dt);
+  if (isManual()) {
+    const per = st.vmax / 6, top = mGear < 0 ? 12 : per * mGear * 1.04;
+    if (brake) fwd = fwd > 0 ? Math.max(0, fwd - st.brake * dt) : Math.min(0, fwd + st.brake * dt);
+    else if (gas) { if (mGear < 0) fwd = fwd > .5 ? Math.max(0, fwd - st.brake * dt) : Math.max(-12, fwd - 8 * dt); else fwd += st.acc * (1.5 - mGear * .13) * (fwd < per * (mGear - 1) * .55 ? .3 : 1) * Math.max(0, 1 - Math.max(fwd, 0) / top) * dt + (fwd < 0 ? 14 * dt : 0); }
+    else fwd -= fwd * .3 * dt;
+    if (mGear > 0 && fwd > top) fwd -= (fwd - top) * 2.5 * dt;
+  } else if (brake) fwd = fwd > .5 ? Math.max(0, fwd - st.brake * dt) : Math.max(-9, fwd - 7 * dt);
   else if (gas) fwd += st.acc * Math.max(0, 1 - Math.max(fwd, 0) / st.vmax) * dt + (fwd < 0 ? 14 * dt : 0);
   else fwd -= fwd * .3 * dt;
   fwd -= fwd * (.012 + Math.abs(p.steer) * .05 + (hb ? .45 : 0)) * dt;
   const i = Math.floor(p.x / P), j = Math.floor(p.z / P), grass = isPark(i, j) && Math.max(Math.abs(p.x - (i + .5) * P), Math.abs(p.z - (j + .5) * P)) < HB;
   if (grass) fwd -= fwd * .7 * dt;
-  const grip = st.grip * (1 - M.wet * .2) * (hb ? .22 : 1) * (grass ? .7 : 1) + (brake ? .6 : 0), k = Math.exp(-grip * dt); lx *= k; lz *= k;
+  const grip = st.grip * (1 - M.wet * .2) * (hb ? .22 : 1) * (driftOn ? .5 : 1) * (grass ? .7 : 1) + (brake ? .6 : 0), k = Math.exp(-grip * dt); lx *= k; lz *= k;
   p.vx = fx * fwd + lx; p.vz = fz * fwd + lz; p.x += p.vx * dt; p.z += p.vz * dt;
   const n = collide(p, 1.05);
   if (n) { const vn = p.vx * n[0] + p.vz * n[1]; if (vn < 0) { p.vx -= vn * n[0] * 1.25; p.vz -= vn * n[1] * 1.25; p.hitV = Math.max(p.hitV, -vn); } p.vx *= .985; p.vz *= .985; }
@@ -619,7 +627,7 @@ addEventListener('resize', resize);
 const keys = {}, pedal = { gas: false, brake: false, hand: false, left: false, right: false }; let wheelAng = 0, wheelDrag = null, tilt = 0, tiltSeen = 0, camMode = 0;
 addEventListener('keydown', (e) => {
   keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-  if (state === 'play' || state === 'count') { if (e.code === 'KeyC') nextCam(); if (e.code === 'KeyL') { lightsOn = !lightsOn; setLights(); } if (e.code === 'KeyH') horn(); if (e.code === 'Escape') setPause(!paused); }
+  if (state === 'play' || state === 'count') { if (e.code === 'KeyC') nextCam(); if (e.code === 'KeyL') { lightsOn = !lightsOn; setLights(); } if (e.code === 'KeyH') horn(); if (e.code === 'KeyE') shift(1); if (e.code === 'KeyQ') shift(-1); if (e.code === 'Escape') setPause(!paused); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 const wheelEl = $('wheel'), WMAX = 2.0;
@@ -705,6 +713,7 @@ function renderGarage() {
 function refreshOpts() {
   const save = (k) => (v) => { opt[k] = v; store.set('opt', opt); refreshOpts(); };
   chips($('oCtrl'), [['volante', 'Volante', 'Gira com o dedo'], ['setas', 'Setas', 'Dois botões'], ['inclinar', 'Inclinar', 'Mexe o celular']], opt.ctrl, (k) => { $('oNote').textContent = ''; setCtrl(k); if (k === 'inclinar') enableTilt(); });
+  chips($('oGear'), [['auto', 'Automático', 'Em todos os modos'], ['manual', 'Manual', 'Só no Livre e no Online']], opt.gear, (v) => { save('gear')(v); showGear(); });
   chips($('oSfx'), [[true, 'Efeitos ligados'], [false, 'Efeitos desligados']], opt.sfx, save('sfx'));
   chips($('oEng'), [[true, 'Motor ligado'], [false, 'Motor mudo']], opt.eng, save('eng'));
   chips($('oInv'), opt.ctrl === 'inclinar' ? [[false, 'Inclinação normal'], [true, 'Inclinação invertida']] : [], opt.inv, save('inv'));
@@ -720,10 +729,17 @@ $('gBack').addEventListener('click', () => { if (backTo === 'setup') openSetup(m
 $('sGo').addEventListener('click', () => startRun()); $('rAgain').addEventListener('click', () => startRun()); $('rHome').addEventListener('click', goHome);
 function setPause(v) { if (state !== 'play' && state !== 'count') return; paused = v; show(v ? 'pause' : ''); }
 $('bPause').addEventListener('click', () => setPause(true)); $('pResume').addEventListener('click', () => setPause(false)); $('pExit').addEventListener('click', goHome); $('pOpts').addEventListener('click', () => openOpts('pause'));
-$('bCam').addEventListener('click', nextCam); $('bLight').addEventListener('click', () => { lightsOn = !lightsOn; setLights(); }); $('bHorn').addEventListener('pointerdown', horn);
+$('bCam').addEventListener('click', nextCam); $('bLight').addEventListener('click', () => { lightsOn = !lightsOn; setLights(); }); $('bHorn').addEventListener('pointerdown', (e) => { e.stopPropagation(); horn(); });
+let driftOn = false, blink = '';
+function showGear() { $('gear').style.display = isManual() ? 'flex' : 'none'; $('gSel').textContent = mGear < 0 ? 'R' : mGear; $('gSel').style.color = mGear < 0 ? '#ff6a5a' : '#5dff7a'; }
+function shift(d) { if (!isManual()) return; mGear = d > 0 ? (mGear < 0 ? 1 : Math.min(6, mGear + 1)) : (mGear <= 1 ? -1 : mGear - 1); showGear(); }
+$('gUp').addEventListener('click', () => shift(1)); $('gDn').addEventListener('click', () => shift(-1));
+$('bDrift').addEventListener('click', () => { driftOn = !driftOn; $('bDrift').classList.toggle('on', driftOn); });
+function setBlink(k) { blink = blink === k ? '' : k; $('sL').classList.toggle('blink', blink === 'L' || blink === 'H'); $('sR').classList.toggle('blink', blink === 'R' || blink === 'H'); $('sH').classList.toggle('blink', blink === 'H'); }
+for (const k of ['L', 'H', 'R']) $('s' + k).addEventListener('click', () => setBlink(k));
 
 const camPos = V3(0, 3, 9), camLook = V3(0, 1, -10), tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0);
-function resetCarAt(x, z, yaw) { Object.assign(player, { x, z, yaw, vx: 0, vz: 0, steer: 0, speed: 0, fwd: 0, slip: 0, hitV: 0, cp: 1 }); player.body.rotation.set(0, 0, 0); wheelAng = 0; spray.life.fill(0); }
+function resetCarAt(x, z, yaw) { Object.assign(player, { x, z, yaw, vx: 0, vz: 0, steer: 0, speed: 0, fwd: 0, slip: 0, hitV: 0, cp: 1 }); player.body.rotation.set(0, 0, 0); wheelAng = 0; spray.life.fill(0); mGear = 1; showGear(); }
 function startRun() {
   initAudio(); if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
   netLeave(); if (!city || city.key !== mapKey) loadMap(mapKey);
@@ -782,7 +798,7 @@ function drawMini() {
 }
 function updateHud() {
   const p = player, per = p.stats.vmax / 6, sp = Math.abs(p.fwd), gear = Math.min(5, Math.floor(sp / per)), rpm = clamp((sp - gear * per) / per * .8 + .15, 0, 1);
-  $('gSpd').textContent = Math.round(p.speed * 3.6); $('gGear').textContent = p.fwd < -.5 ? 'R' : p.speed < .5 ? 'N' : gear + 1; $('gArc').setAttribute('stroke-dasharray', `${(209.44 * rpm).toFixed(1)} 314.16`);
+  $('gSpd').textContent = Math.round(p.speed * 3.6); $('gGear').textContent = isManual() ? (mGear < 0 ? 'R' : mGear) : p.fwd < -.5 ? 'R' : p.speed < .5 ? 'N' : gear + 1; $('gArc').setAttribute('stroke-dasharray', `${(209.44 * rpm).toFixed(1)} 314.16`);
   const st = $('status'), sub = $('sub'), eb = $('ebar'); let arrow = false;
   if (mode === 'corrida') { st.textContent = `${state === 'done' ? finishPos : lastPos}º de 5  ·  ${fmt(raceTime)}`; sub.textContent = p.cp < ROUTE.length ? `Checkpoint ${Math.max(0, p.cp - 1)} de ${ROUTE.length - 1}` : ''; arrow = p.cp < ROUTE.length; }
   else if (mode === 'vida') { st.textContent = ''; const s = document.createElement('span'); s.className = 'st'; s.textContent = '★'.repeat(wanted); const o = document.createElement('i'); o.textContent = '★'.repeat(5 - wanted); s.appendChild(o); st.appendChild(s); sub.textContent = wanted ? `Procurado  ·  Multas ${money(fines)}` : fines ? `Ficha limpa  ·  Multas ${money(fines)}` : 'Ficha limpa'; }
