@@ -928,3 +928,9 @@ window.__game = {
   warp(x, z, yaw = 0, v = 0) { Object.assign(player, { x, z, yaw, vx: -Math.sin(yaw) * v, vz: -Math.cos(yaw) * v }); },
 };
 requestAnimationFrame(tick);
+
+// Trava o zoom do navegador: pinça, toque duplo e gesto do Safari. Sem isso um toque duplo amplia a página e a interface fica gigante.
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+let lastTap = 0; document.addEventListener('touchend', (e) => { const now = performance.now(); if (now - lastTap < 320 && !e.target.closest('button, .chip, .card, input')) e.preventDefault(); lastTap = now; }, { passive: false });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => dispatchEvent(new Event('resize')));
