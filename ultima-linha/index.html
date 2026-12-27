@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Última Linha</title>
+<meta name="claude:search" content="Jogo de luta 3D um contra um no navegador, com heróis originais. O jogador escolhe entre Vértice, Áurea e Nimbo e luta num terraço sob uma fenda no céu, usando botões de soco, chute, defesa e especial contra três adversários em sequência, terminando no chefão Arauto. Tem defesa perfeita, barra de vida, barra de especial e rounds melhor de três. Fighting game de super-herói, luta estilo arcade.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; font-family: Manrope, system-ui, sans-serif; color: #fff; }
+  #stage { position: fixed; inset: 0; display: flex; justify-content: center; }
+  #frame { position: relative; height: 100%; width: 100%; max-width: calc(100vh * 0.75); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  @media (min-aspect-ratio: 1/1) { #frame { max-width: none; } }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #hud { position: absolute; top: 0; left: 0; right: 0; padding: 16px 14px 0; pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); transition: opacity .5s; }
+  #bars { display: flex; align-items: flex-start; gap: 8px; }
+  .side { flex: 1; min-width: 0; }
+  .side .nm { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+  .side.r .nm { flex-direction: row-reverse; }
+  .pips i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #fff; margin: 0 1.5px; }
+  .pips i.on { background: #ffd24a; border-color: #ffd24a; box-shadow: 0 0 8px #ffd24a; }
+  .hp { margin-top: 5px; height: 9px; border-radius: 3px; background: rgba(255, 255, 255, .16); overflow: hidden; display: flex; }
+  .side.l .hp { justify-content: flex-end; }
+  .hp b { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffd24a, #7dff8a); transition: width .18s; }
+  .side.r .hp b { background: linear-gradient(270deg, #ffd24a, #ff5a7a); }
+  .mt { margin-top: 4px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .14); overflow: hidden; display: flex; }
+  .side.l .mt { justify-content: flex-end; }
+  .mt b { display: block; height: 100%; width: 0; background: #5ff2ff; transition: width .18s; }
+  #timer { width: 40px; text-align: center; font-size: 22px; font-weight: 800; line-height: 1; padding-top: 12px; font-variant-numeric: tabular-nums; }
+  #mute { position: absolute; left: 50%; transform: translateX(-50%); top: 56px; pointer-events: auto; cursor: pointer; background: none; border: 0; color: #fff; opacity: .5; font-size: 10px; font-family: inherit; }
+  #toast { position: absolute; left: 0; right: 0; top: 26vh; text-align: center; opacity: 0; transform: scale(1.25); transition: opacity .25s, transform .25s; pointer-events: none; text-shadow: 0 4px 30px rgba(0, 0, 0, .7); }
+  #toast.on { opacity: 1; transform: none; }
+  #toast b { display: block; font-size: clamp(40px, 13vw, 76px); font-weight: 800; letter-spacing: -.04em; line-height: .95; text-transform: uppercase; font-style: italic; }
+  #toast span { display: block; font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; margin-top: 8px; opacity: .9; }
+
+  #pad { position: absolute; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; align-items: flex-end; padding: 0 12px max(16px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #pad.on { display: flex; }
+  #pad button { pointer-events: auto; border: 1.5px solid rgba(255, 255, 255, .45); background: rgba(10, 14, 24, .5); backdrop-filter: blur(6px); color: #fff; font: 800 10px Manrope, system-ui, sans-serif; letter-spacing: .08em; border-radius: 50%; width: 62px; height: 62px; padding: 0; touch-action: none; }
+  #pad button.hit { background: rgba(95, 242, 255, .4); transform: scale(.94); }
+  #mv { display: flex; gap: 10px; }
+  #mv button { font-size: 22px; }
+  #act { display: grid; grid-template-columns: repeat(2, 62px); gap: 10px; }
+  #bS { border-color: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .4); }
+  #bS.ready { border-color: #5ff2ff; color: #5ff2ff; box-shadow: 0 0 22px #5ff2ff; animation: breathe .8s infinite alternate; }
+  @keyframes breathe { to { transform: scale(1.08); } }
+
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 24px 10vh; text-align: center; transition: opacity .6s; background: linear-gradient(to top, rgba(3, 4, 10, .92), rgba(3, 4, 10, 0) 62%); }
+  .overlay.hide { opacity: 0; pointer-events: none; }
+  .overlay h1 { margin: 0; font-size: clamp(38px, 11vw, 62px); font-weight: 800; letter-spacing: -.04em; line-height: .92; text-transform: uppercase; }
+  .overlay h1 em { font-style: normal; color: #5ff2ff; text-shadow: 0 0 30px rgba(95, 242, 255, .6); }
+  .overlay p { margin: 14px 0 0; font-size: 14px; opacity: .85; max-width: 320px; line-height: 1.45; }
+  #pick { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
+  #pick button { cursor: pointer; border: 1.5px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .06); color: #fff; border-radius: 999px; padding: 9px 16px; font: 600 12px Manrope, system-ui, sans-serif; }
+  #pick button.on { border-color: #5ff2ff; background: rgba(95, 242, 255, .18); }
+  .btn { margin-top: 20px; cursor: pointer; border: 0; border-radius: 999px; padding: 15px 34px; font: 800 15px Manrope, system-ui, sans-serif; color: #021418; background: #5ff2ff; box-shadow: 0 8px 34px rgba(95, 242, 255, .4); }
+  .btn:active { transform: scale(.97); }
+  .keys { margin-top: 14px; font-size: 11px; opacity: .6; max-width: 310px; line-height: 1.5; }
+  #err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 14px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="stage"><div id="frame">
+  <canvas id="c"></canvas>
+
+  <div id="hud" style="opacity:0">
+    <div id="bars">
+      <div class="side l"><div class="nm"><span id="n0"></span><span class="pips" id="p0"><i></i><i></i></span></div><div class="hp"><b id="h0"></b></div><div class="mt"><b id="m0"></b></div></div>
+      <div id="timer">60</div>
+      <div class="side r"><div class="nm"><span id="n1"></span><span class="pips" id="p1"><i></i><i></i></span></div><div class="hp"><b id="h1"></b></div><div class="mt"><b id="m1"></b></div></div>
+    </div>
+    <button id="mute">som: on</button>
+  </div>
+  <div id="toast"><b></b><span></span></div>
+
+  <div id="pad">
+    <div id="mv"><button id="bL">◀</button><button id="bR">▶</button></div>
+    <div id="act"><button id="bS">ESPECIAL</button><button id="bB">DEFESA</button><button id="bP">SOCO</button><button id="bK">CHUTE</button></div>
+  </div>
+
+  <div class="overlay" id="title">
+    <h1>Última<br><em>Linha</em></h1>
+    <p>Três lutas num terraço sob a fenda. A última é contra quem abriu ela.</p>
+    <div id="pick"><button data-h="vertice" class="on">Vértice</button><button data-h="aurea">Áurea</button><button data-h="nimbo">Nimbo</button></div>
+    <button class="btn" id="go">Lutar</button>
+    <div class="keys">Defender no instante do golpe é defesa perfeita e deixa o rival aberto.<br>Teclado: A/D andam, J soco, K chute, L defesa, espaço especial.</div>
+  </div>
+
+  <div class="overlay hide" id="result">
+    <h1 id="rtitle"></h1>
+    <p id="rtext"></p>
+    <button class="btn" id="again">De novo</button>
+  </div>
+
+  <div id="err"></div>
+</div></div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
