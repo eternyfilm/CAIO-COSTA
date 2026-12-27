@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Contramão</title>
+<meta name="claude:search" content="Jogo de corrida de carros em 3D no navegador, jogado na horizontal. O jogador gira um volante na tela, usa pedais de acelerador e freio e disputa contra quatro rivais em avenidas de cidade. Dá para escolher entre quatro mapas (centro à noite, orla ao pôr do sol, viaduto ao amanhecer e porto na chuva), três carros e várias cores. Corrida arcade urbana, racing game, jogo de carro.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #06080c; overflow: hidden; font-family: Manrope, system-ui, sans-serif; color: #fff; }
+  #frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #hud { position: absolute; inset: 0; padding: 14px 20px; pointer-events: none; text-shadow: 0 1px 10px rgba(0, 0, 0, .7); transition: opacity .5s; }
+  #top { display: flex; align-items: center; gap: 14px; font-weight: 800; }
+  #pos { font-size: 30px; letter-spacing: -.04em; line-height: 1; }
+  #pos small { font-size: 13px; opacity: .7; margin-left: 2px; }
+  #prog { flex: 1; max-width: 340px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+  #prog b { display: block; height: 100%; width: 0; background: #ffd24a; }
+  #timer { font-size: 13px; opacity: .8; font-variant-numeric: tabular-nums; }
+  #mute { margin-left: auto; pointer-events: auto; cursor: pointer; background: none; border: 0; color: #fff; opacity: .6; font: 600 11px Manrope, system-ui, sans-serif; }
+  #spd { position: absolute; right: 22px; top: 44px; text-align: right; font-weight: 800; font-size: 44px; letter-spacing: -.05em; line-height: .9; font-variant-numeric: tabular-nums; }
+  #spd small { display: block; font-size: 10px; letter-spacing: .2em; opacity: .7; margin-top: 4px; }
+  #toast { position: absolute; left: 0; right: 0; top: 18%; text-align: center; opacity: 0; transform: translateY(-6px); transition: opacity .4s, transform .4s; }
+  #toast.on { opacity: 1; transform: none; }
+  #toast b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+  #toast span { display: block; font-size: 13px; opacity: .9; margin-top: 2px; }
+  #count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 110px; font-weight: 800; pointer-events: none; opacity: 0; text-shadow: 0 4px 40px rgba(0, 0, 0, .5); }
+  #count.pop { animation: pop .9s ease-out; }
+  @keyframes pop { 0% { opacity: 0; transform: scale(1.6); } 20% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
+
+  #pad { position: absolute; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; align-items: flex-end; padding: 0 26px 16px; pointer-events: none; }
+  #pad.on { display: flex; }
+  #wheel { width: 150px; height: 150px; pointer-events: auto; touch-action: none; cursor: grab; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .5)); }
+  #wheel svg { width: 100%; height: 100%; display: block; }
+  #pedals { display: flex; gap: 14px; align-items: flex-end; }
+  #pedals button { pointer-events: auto; touch-action: none; border: 1.5px solid rgba(255, 255, 255, .45); background: rgba(10, 14, 22, .55); backdrop-filter: blur(6px); color: #fff; font: 800 10px Manrope, system-ui, sans-serif; letter-spacing: .1em; border-radius: 14px; width: 78px; }
+  #bBrake { height: 84px; }
+  #bGas { height: 124px; }
+  #pedals button.hit { background: rgba(255, 210, 74, .4); transform: translateY(3px); }
+
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 10px 28px; transition: opacity .6s; background: linear-gradient(90deg, rgba(4, 6, 10, .92), rgba(4, 6, 10, .7) 42%, rgba(4, 6, 10, 0) 72%); }
+  .overlay.hide { opacity: 0; pointer-events: none; }
+  .overlay h1 { margin: 0; font-size: clamp(22px, 8vh, 54px); font-weight: 800; letter-spacing: -.045em; line-height: .95; text-transform: uppercase; font-style: italic; }
+  .overlay h1 em { font-style: italic; color: #ffd24a; }
+  .lbl { margin: 1.6vh 0 4px; font-size: 10px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; opacity: .6; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; max-width: 620px; }
+  .row button { cursor: pointer; border: 1.5px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .06); color: #fff; border-radius: 10px; padding: 5px 11px; font: 600 12px Manrope, system-ui, sans-serif; text-align: left; line-height: 1.25; }
+  .row button small { display: block; font-size: 10px; opacity: .65; font-weight: 400; }
+  .row button.on { border-color: #ffd24a; background: rgba(255, 210, 74, .16); }
+  #colors button { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+  #colors button.on { box-shadow: 0 0 0 2px #06080c, 0 0 0 4px #ffd24a; border-color: transparent; }
+  .btn { margin-top: 2.2vh; align-self: flex-start; cursor: pointer; border: 0; border-radius: 999px; padding: 11px 34px; font: 800 15px Manrope, system-ui, sans-serif; color: #1a1200; background: #ffd24a; box-shadow: 0 8px 30px rgba(255, 200, 60, .35); }
+  .btn:active { transform: scale(.97); }
+  @media (max-height: 460px) { .keys { display: none; } #colors button { width: 26px; height: 26px; } }
+  .keys { margin-top: 10px; font-size: 11px; opacity: .55; max-width: 430px; line-height: 1.5; }
+  #result { background: linear-gradient(90deg, rgba(4, 6, 10, .92), rgba(4, 6, 10, .55) 50%, rgba(4, 6, 10, 0) 80%); }
+  #result .big { font-size: 80px; font-weight: 800; letter-spacing: -.05em; line-height: 1; color: #ffd24a; font-style: italic; }
+  #result p { margin: 8px 0 0; font-size: 14px; opacity: .85; max-width: 380px; line-height: 1.45; }
+  #result .btn + .btn { margin-top: 10px; background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
+  #err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 14px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="frame">
+  <canvas id="c"></canvas>
+
+  <div id="hud" style="opacity:0">
+    <div id="top"><span id="pos">5<small>/5</small></span><span id="prog"><b></b></span><span id="timer">0:00.0</span><button id="mute">som: on</button></div>
+    <div id="spd">0<small>KM/H</small></div>
+    <div id="toast"><b></b><span></span></div>
+  </div>
+  <div id="count"></div>
+
+  <div id="pad">
+    <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#14171d" stroke-width="11"/><circle cx="50" cy="50" r="43" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/><path d="M9 46 H38 M62 46 H91 M50 62 V91" stroke="#1d2129" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="50" r="13" fill="#1d2129" stroke="rgba(255,255,255,.3)"/><rect x="47" y="2" width="6" height="10" rx="2" fill="#ffd24a"/></svg></div>
+    <div id="pedals"><button id="bBrake">FREIO</button><button id="bGas">ACELERA</button></div>
+  </div>
+
+  <div class="overlay" id="title">
+    <h1>Contra<em>mão</em></h1>
+    <div class="lbl">Mapa</div><div class="row" id="maps"></div>
+    <div class="lbl">Carro</div><div class="row" id="cars"></div>
+    <div class="lbl">Cor</div><div class="row" id="colors"></div>
+    <button class="btn" id="go">Correr</button>
+    <div class="keys">Gire o volante com o dedo, pedais na direita. Teclado: setas ou WASD. No celular, vire o aparelho de lado.</div>
+  </div>
+
+  <div class="overlay hide" id="result">
+    <div class="big" id="rpos">1º</div>
+    <h1 id="rtitle">Venceu</h1>
+    <p id="rtext"></p>
+    <button class="btn" id="again">Correr de novo</button>
+    <button class="btn" id="menu">Trocar mapa ou carro</button>
+  </div>
+
+  <div id="err"></div>
+</div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
