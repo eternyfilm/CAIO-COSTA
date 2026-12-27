@@ -13,7 +13,7 @@ export function radialTexture(stops) {
 export const SOFT = radialTexture([[0, 'rgba(255,255,255,1)'], [.4, 'rgba(255,255,255,.5)'], [1, 'rgba(255,255,255,0)']]);
 
 export const CARS = {
-  supra: { name: 'Supra DKZ', cls: 'Modelo 3D real', glb: 'models/supra.glb', paintMat: ['PAINTMAIN'], drop: ['chao'], credit: 'Modelo 3D: TRINIKZ, CC BY-NC 4.0', L: 4.5, W: 1.95, y0: .12, hood: .72, belt: .86, roof: 1.2, deck: .9, fA: .4, fB: .88, slope: .2, rw: .34, vmax: 71, acc: 20, grip: 3.7, brake: 34 },
+  supra: { name: 'Supra DKZ', cls: 'Modelo 3D real', glb: 'models/supra.glb', paintMat: ['PAINTMAIN'], credit: 'Modelo 3D: TRINIKZ, CC BY-NC 4.0', L: 4.5, W: 1.95, y0: .12, hood: .72, belt: .86, roof: 1.2, deck: .9, fA: .4, fB: .88, slope: .2, rw: .34, vmax: 71, acc: 20, grip: 3.7, brake: 34 },
   falcao: { name: 'Falcão RS', cls: 'Motor traseiro', L: 4.5, W: 1.94, y0: .17, hood: .68, belt: .84, roof: 1.2, deck: .8, fA: .33, fB: .93, slope: .36, rw: .36, vmax: 70, acc: 20, grip: 4.0, brake: 36, round: 1, bigWing: 1 },
   ronin: { name: 'Ronin', cls: 'Cupê widebody', L: 4.4, W: 2.0, y0: .17, hood: .74, belt: .88, roof: 1.2, deck: .92, fA: .42, fB: .88, slope: .22, rw: .36, vmax: 68, acc: 19, grip: 3.6, brake: 33, bigWing: 1 },
   vetor: { name: 'Vetor GT', cls: 'Hiper', L: 4.55, W: 2.02, y0: .16, hood: .6, belt: .79, roof: 1.11, deck: .88, fA: .3, fB: .84, slope: .3, rw: .36, vmax: 74, acc: 21, grip: 3.5, brake: 36 },
@@ -89,13 +89,9 @@ const SHARED = new Set([BEAM, BLOB]);
 const glbCache = new Map();
 function loadGlb(d) {
   if (!glbCache.has(d.glb)) glbCache.set(d.glb, new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(new URL(d.glb, import.meta.url).href, (g) => {
-    const root = g.scene, kill = [];
-    root.traverse((m) => { if (m.isMesh) { if (d.drop.includes(m.material.name.toLowerCase())) kill.push(m); else m.castShadow = true; } }); kill.forEach((m) => m.removeFromParent());
-    root.updateMatrixWorld(true); let box = new THREE.Box3().setFromObject(root), sz = box.getSize(new THREE.Vector3());
-    const wrap = new THREE.Group(); wrap.add(root);
-    if (sz.x > sz.z) { root.rotation.y = Math.PI / 2; } if (d.flip) root.rotation.y += Math.PI;
-    wrap.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(wrap); sz = box.getSize(new THREE.Vector3());
-    const k = d.L / sz.z, c = box.getCenter(new THREE.Vector3()); wrap.scale.setScalar(k); wrap.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+    // O arquivo já vem limpo, em metros, centrado, com os pneus no chão e a frente para -z.
+    const root = g.scene, wrap = new THREE.Group(); wrap.add(root); root.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+    if (d.flip) root.rotation.y = Math.PI; wrap.scale.setScalar(d.scale || 1);
     const out = new THREE.Group(); out.add(wrap); res(out);
   }, undefined, rej)));
   return glbCache.get(d.glb);

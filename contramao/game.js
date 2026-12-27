@@ -573,7 +573,7 @@ const rainMat = new THREE.ShaderMaterial({
 const rain = (() => { const N = 1400, p = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) p[i] = Math.random() * 40; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const pts = new THREE.Points(g, rainMat); pts.frustumCulled = false; pts.renderOrder = 4; pts.visible = false; scene.add(pts); return pts; })();
 
 // ---------------------------------------------------------------- passe final com brilho
-let rt = null, rtA = null, rtB = null, renderScale = Math.min(window.devicePixelRatio || 1, 1.75), fw = 1, fh = 1;
+let rt = null, rtA = null, rtB = null, renderScale = Math.min(window.devicePixelRatio || 1, 2), fw = 1, fh = 1;
 const QUAD_VS = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const bright = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, uThr: { value: 1.2 }, uPx: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS,
   fragmentShader: `uniform sampler2D t; uniform float uThr; uniform vec2 uPx; varying vec2 vUv; void main(){ vec3 c=(texture2D(t,vUv+uPx*vec2(1.,1.)).rgb+texture2D(t,vUv+uPx*vec2(-1.,1.)).rgb+texture2D(t,vUv+uPx*vec2(1.,-1.)).rgb+texture2D(t,vUv-uPx).rgb)*.25; c=min(c,vec3(30.)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*max(l-uThr,0.)/max(l,.001),1.); }` });
@@ -811,7 +811,7 @@ function updateHud() {
 }
 
 // ---------------------------------------------------------------- laço
-let last = performance.now(), fpsT = 0, fpsN = 0, hudT = 0;
+let last = performance.now(), fpsT = 0, fpsN = 0, hudT = 0, lowN = 0;
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(.05, (now - last) / 1000); last = now; if (dt <= 0) return; const p = player; let gas = false, siren = 1e9;
@@ -857,7 +857,7 @@ function tick(now) {
 
   hudT += dt; if (hudT > .09 && !menu) { hudT = 0; updateHud(); }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
-  fpsT += dt; fpsN++; if (fpsT > 1.5) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (fps < 42 && renderScale > .7) { renderScale = Math.max(.7, renderScale - .2); resize(); } }
+  fpsT += dt; fpsN++; if (fpsT > 1.5) { const fps = fpsN / fpsT; fpsT = fpsN = 0; const floor = Math.min(window.devicePixelRatio || 1, 1.15); lowN = fps < 40 ? lowN + 1 : 0; if (lowN >= 2 && renderScale > floor) { lowN = 0; renderScale = Math.max(floor, renderScale - .2); resize(); } }
 }
 resize(); setPlayerCar(); loadMap(mapKey); setCtrl(opt.ctrl === 'inclinar' ? 'volante' : opt.ctrl); goHome();
 window.__game = {
