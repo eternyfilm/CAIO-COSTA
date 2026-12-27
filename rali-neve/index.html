@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rali na Neve</title>
+<meta name="claude:search" content="Jogo de rali na neve em 3D que roda no navegador. O jogador pilota um carro verde por uma estrada de floresta nevada ao pôr do sol, atravessa um lago congelado e ultrapassa três rivais para sair de P4 até P1. Visual cinematográfico com sombras longas, reflexo no gelo, partículas de neve, faróis e desfoque de movimento. Corrida arcade, rally game, snow rally.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #0b0f16; overflow: hidden; font-family: Manrope, system-ui, sans-serif; color: #fff; }
+  #stage { position: fixed; inset: 0; display: flex; justify-content: center; background: #0b0f16; }
+  #frame { position: relative; height: 100%; width: 100%; max-width: calc(100vh * 0.75); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  @media (min-aspect-ratio: 1/1) { #frame { max-width: none; } }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #hud { position: absolute; top: 0; left: 0; right: 0; padding: 18px 20px 0; pointer-events: none; text-shadow: 0 1px 10px rgba(10, 20, 40, .55); transition: opacity .5s; }
+  #hudrow { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13px; letter-spacing: .02em; }
+  #pos { min-width: 22px; font-weight: 800; }
+  #bar { flex: 1; display: flex; gap: 3px; }
+  #bar i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .28); transition: background .3s; }
+  #spd { min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+  #spd small { font-size: 8px; opacity: .8; margin-left: 2px; }
+  #toast { margin-top: 12px; text-align: center; opacity: 0; transform: translateY(-6px); transition: opacity .45s, transform .45s; }
+  #toast.on { opacity: 1; transform: none; }
+  #toast b { display: block; font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  #toast span { display: block; font-size: 13px; opacity: .9; margin-top: 2px; }
+  #timer { position: absolute; top: 44px; left: 20px; font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
+
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 24px 12vh; text-align: center; transition: opacity .6s; background: linear-gradient(to top, rgba(8, 12, 22, .78), rgba(8, 12, 22, 0) 55%); }
+  .overlay.hide { opacity: 0; pointer-events: none; }
+  .overlay h1 { margin: 0; font-size: clamp(34px, 9vw, 54px); font-weight: 800; letter-spacing: -.035em; line-height: .95; }
+  .overlay h1 em { font-style: normal; color: #7dff8a; }
+  .overlay p { margin: 12px 0 0; font-size: 14px; opacity: .85; max-width: 320px; line-height: 1.45; }
+  .btn { margin-top: 22px; pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px; padding: 15px 34px; font: 800 15px Manrope, system-ui, sans-serif; color: #08120a; background: #7dff8a; box-shadow: 0 8px 30px rgba(80, 255, 120, .35); }
+  .btn:active { transform: scale(.97); }
+  .keys { margin-top: 14px; font-size: 11px; opacity: .6; }
+  #result .big { font-size: 84px; font-weight: 800; letter-spacing: -.05em; line-height: 1; color: #7dff8a; }
+  #count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; font-weight: 800; pointer-events: none; opacity: 0; text-shadow: 0 4px 40px rgba(0, 0, 0, .5); }
+  #count.pop { animation: pop .9s ease-out; }
+  @keyframes pop { 0% { opacity: 0; transform: scale(1.6); } 20% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
+
+  #touch { position: absolute; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; align-items: flex-end; padding: 0 16px max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #touch.on { display: flex; }
+  #touch div { width: 74px; height: 74px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .1); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; font-size: 26px; pointer-events: auto; }
+  #touch div.hit { background: rgba(125, 255, 138, .35); }
+  #touch #tb { width: 60px; height: 60px; font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+  #mute { position: absolute; right: 14px; top: 44px; pointer-events: auto; cursor: pointer; background: none; border: 0; color: #fff; opacity: .7; font-size: 11px; font-family: inherit; }
+  #err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 14px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage"><div id="frame">
+  <canvas id="c"></canvas>
+
+  <div id="hud" style="opacity:0">
+    <div id="hudrow"><span id="pos">P4</span><span id="bar"></span><span id="spd">0<small>km/h</small></span></div>
+    <div id="timer">0:00.0</div>
+    <button id="mute">som: on</button>
+    <div id="toast"><b></b><span></span></div>
+  </div>
+
+  <div id="count"></div>
+
+  <div id="touch">
+    <div id="tl">◀</div><div id="tb">FREIO</div><div id="tr">▶</div>
+  </div>
+
+  <div class="overlay" id="title">
+    <h1>Rali<br>na <em>Neve</em></h1>
+    <p>Você larga em P4. São 4 km de floresta, gelo e um lago congelado pra chegar em P1.</p>
+    <button class="btn" id="go">Largar</button>
+    <div class="keys">Teclado: ← → viram, ↓ ou espaço freia. Celular: botões na tela. O carro acelera sozinho.</div>
+  </div>
+
+  <div class="overlay hide" id="result">
+    <div class="big" id="rpos">P1</div>
+    <h1 id="rtitle">Venceu.</h1>
+    <p id="rtext"></p>
+    <button class="btn" id="again">Correr de novo</button>
+  </div>
+
+  <div id="err"></div>
+</div></div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
