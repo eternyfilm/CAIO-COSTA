@@ -1,4 +1,4 @@
-// Contramão: cidade aberta em three.js, sem build.
+// Costa Run: cidade aberta em three.js, sem build.
 // Quarteirões infinitos gerados por hash, semáforos, trânsito, polícia, corrida por checkpoints,
 // modo livre, modo online (presença em sala) e garagem.
 import * as THREE from 'three';
@@ -541,11 +541,28 @@ function updateRace(dt, go) {
 
 // Online: presença em sala, uma sala por mapa.
 let roomNS = null, net = null, netT = 0, netCount = 0;
+// Fora do Claude o online usa um canal em tempo real do Supabase (só mensagens, nada é gravado).
+const SB_URL = 'https://yrsipntxmtuzsgcflrfe.supabase.co', SB_KEY = 'sb_publishable_QEOcNajUvDDPR7va0NHS8w_yPt2iT9N';
+let sbClient = null;
+async function sbRoom() {
+  if (!sbClient) { const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'); sbClient = createClient(SB_URL, SB_KEY, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 10 } } }); }
+  const id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+  return { join: (name) => new Promise((ok, no) => {
+    const seen = new Map(), ch = sbClient.channel('costarun-' + name, { config: { broadcast: { self: false } } });
+    const api = {
+      presence: (s) => ch.send({ type: 'broadcast', event: 'p', payload: { id, s } }),
+      peers: () => { const now = performance.now(), out = [{ peer: id, isMe: true, kind: 'viewer' }]; for (const [k, v] of seen) { if (now - v.t > 4000) seen.delete(k); else out.push({ peer: k, isMe: false, kind: 'viewer', presence: v.s }); } return out; },
+      leave: () => sbClient.removeChannel(ch),
+    };
+    ch.on('broadcast', { event: 'p' }, ({ payload }) => { if (payload && typeof payload.id === 'string' && payload.s && typeof payload.s === 'object' && (seen.size < 12 || seen.has(payload.id))) seen.set(payload.id.slice(0, 40), { t: performance.now(), s: payload.s }); });
+    ch.subscribe((st) => { if (st === 'SUBSCRIBED') ok(api); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') no(new Error(st)); });
+  }) };
+}
 async function netJoin() {
   try {
     if (!roomNS) roomNS = await Promise.race([window.claude && window.claude.use ? window.claude.use('room') : null, new Promise((r) => setTimeout(() => r(null), 9000))]);
-    if (!roomNS) { if (mode === 'online' && state === 'play') toast('Online indisponível aqui', 'Abra a página logado no Claude. Por enquanto você dirige sozinho.', 5); return; }
-    const r = await roomNS.join('mapa-' + mapKey); if (mode === 'online' && state === 'play') { net = r; toast('Você está online', 'Quem abrir esta página no mesmo mapa aparece aqui.', 4); } else r.leave().catch(() => {});
+    if (!roomNS) roomNS = await sbRoom();
+    const r = await roomNS.join('mapa-' + mapKey); if (mode === 'online' && state === 'play') { net = r; toast('Você está online', 'Mande o link pra galera. Quem entrar neste mapa aparece aqui.', 4); } else r.leave().catch(() => {});
   } catch (e) { net = null; if (mode === 'online' && state === 'play') toast('Não deu pra conectar', 'Você dirige sozinho por enquanto.', 4); }
 }
 // Corrida online: quem aperta o botão marca um horário de largada na própria presença; os outros veem e entram no grid.
@@ -569,7 +586,7 @@ $('bRace').addEventListener('click', () => { if (net && !netRace) beginNetRace(D
 function netLeave() { netRace = null; myRs = myFt = 0; if (net) { net.leave().catch(() => {}); net = null; } for (const g of ghosts.values()) disposeCar(g); ghosts.clear(); netCount = 0; }
 function netTick(dt) {
   if (!net) return; const p = player; netT += dt;
-  if (netT > .1) { netT = 0; net.presence({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.yaw.toFixed(3), v: +p.fwd.toFixed(1), rs: myRs, cp: p.cp, ft: myFt, c: { type: cfg.type, paint: cfg.paint, stripe: cfg.stripe, finish: cfg.finish, rim: cfg.rim, rimColor: cfg.rimColor, wing: cfg.wing, neon: cfg.neon, height: cfg.height } }).catch(() => {}); }
+  if (netT > .125) { netT = 0; net.presence({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.yaw.toFixed(3), v: +p.fwd.toFixed(1), rs: myRs, cp: p.cp, ft: myFt, c: { type: cfg.type, paint: cfg.paint, stripe: cfg.stripe, finish: cfg.finish, rim: cfg.rim, rimColor: cfg.rimColor, wing: cfg.wing, neon: cfg.neon, height: cfg.height } }).catch(() => {}); }
   const seen = new Set(); let n = 0;
   for (const peer of net.peers()) {
     if (peer.isMe || peer.kind !== 'viewer' || n >= 7) continue; const s = peer.presence;
