@@ -132,7 +132,7 @@ groundMat.onBeforeCompile = (sh) => {
       float aU_=abs(vU);
       float road=1.-smoothstep(4.6,6.4,aU_);
       float uu=vU+(vn(vec2(vWP.z*.05,3.))-.5)*.7;
-      float rut=exp(-pow((abs(uu-1.7)-.85)/.36,2.))+exp(-pow((abs(uu+1.7)-.85)/.36,2.));
+      float ra=(abs(uu-1.7)-.85)/.36, rb=(abs(uu+1.7)-.85)/.36; float rut=exp(-ra*ra)+exp(-rb*rb);
       rut*=road*(.5+.5*vn(vec2(vU*2.,vWP.z*.09)));
       float streak=fbm(vec2(vU*2.6,vWP.z*.11));
       float fine=fbm(vWP.xz*1.9), big=fbm(vWP.xz*.13);
@@ -282,7 +282,7 @@ function labelTexture(text, w, h, bg, fg, font) {
 const beamMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
   vertexShader: `varying float vT; varying vec3 vN; varying vec3 vV; void main(){ vT=uv.y; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalMatrix*normal; vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
-  fragmentShader: `varying float vT; varying vec3 vN; varying vec3 vV; void main(){ float rim=abs(dot(normalize(vN),normalize(vV))); float a=pow(vT,2.2)*pow(rim,1.5)*.5; gl_FragColor=vec4(vec3(1.,.86,.6)*a,a); }`,
+  fragmentShader: `varying float vT; varying vec3 vN; varying vec3 vV; void main(){ float rim=abs(dot(normalize(vN),normalize(vV))); float t=clamp(vT,0.,1.); float a=t*t*rim*sqrt(rim)*.5; gl_FragColor=vec4(vec3(1.,.86,.6)*a,a); }`,
 });
 const glowMat = (color) => new THREE.SpriteMaterial({ map: SOFT, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
 const tireMat = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: .85 });
