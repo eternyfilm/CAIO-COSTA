@@ -102,6 +102,9 @@ function buildGlbCar(cfg, d) {
   loadGlb(d).then((src) => {
     if (!o.alive) return; const m = src.clone(true), mats = new Map();
     m.traverse((x) => { if (x.isMesh && d.paintMat.includes(x.material.name)) { if (!mats.has(x.material)) { const p = x.material.clone(); p.map = null; p.color.set(cfg.paint); Object.assign(p, { roughness: FINISHES[cfg.finish][1].roughness, metalness: FINISHES[cfg.finish][1].metalness }); mats.set(x.material, p); own.push(p); } x.material = mats.get(x.material); } });
+    // Rodas: o nó WHEEL_* é o pivô de esterço; um grupo interno gira no eixo.
+    m.updateMatrixWorld(true); const ws = []; m.traverse((x) => { if (x.name.startsWith('WHEEL_')) ws.push(x); });
+    for (const x of ws) { const w = new THREE.Group(); [...x.children].forEach((ch) => w.add(ch)); x.add(w); car.add(x); o.wheels.push({ pivot: x, w, front: x.name[6] === 'F' }); }
     body.add(m);
   }).catch(() => {});
   body.position.y = -cfg.height * .03;
