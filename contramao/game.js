@@ -2,6 +2,7 @@
 // Quarteirões infinitos gerados por hash, semáforos, trânsito, polícia, corrida por checkpoints,
 // modo livre, modo online (presença em sala) e garagem.
 import * as THREE from 'three';
+import { makeVehicle, stepVehicle, impact } from './physics.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { CARS, FINISHES, PAINTS, RIM_COLORS, RIM_NAMES, NEONS, STRIPES, SOFT, buildCar, disposeCar, carStats, defaultCfg } from './car.js';
 
@@ -360,7 +361,7 @@ const ghosts = new Map();
 function setLights() { headLight.intensity = lightsOn ? 320 : 0; if (player.beams) player.beams.forEach((b) => { b.visible = lightsOn; }); for (const c of [...traffic, ...police, ...rivals]) c.beams.forEach((b) => { b.visible = lightsOn && M.night; }); $('bLight').classList.toggle('on', lightsOn); }
 function setPlayerCar() {
   if (player.car) { player.car.remove(headLight, headLight.target); disposeCar(player); }
-  Object.assign(player, buildCar(cfg)); scene.add(player.car);
+  Object.assign(player, buildCar(cfg)); scene.add(player.car); player.veh = makeVehicle(player.def, player.stats);
   headLight.position.set(0, .9, -2); headLight.target.position.set(0, 0, -24); player.car.add(headLight, headLight.target); player.beams.forEach((b) => { b.visible = lightsOn; });
   store.set('cfg', cfg);
 }
@@ -369,6 +370,11 @@ function placeCar(c, steerVis, roll, pitch, dt) {
   c.car.position.set(c.x, groundY(c.x, c.z), c.z); c.car.rotation.y = c.yaw;
   c.body.rotation.z = lerp(c.body.rotation.z, roll, 1 - Math.exp(-6 * dt)); c.body.rotation.x = lerp(c.body.rotation.x, pitch, 1 - Math.exp(-5 * dt));
   c.body.position.y = c.bodyY + Math.sin(simT * 21 + c.x) * .005 * Math.min(1, Math.abs(c.speed) / 20);
+  if (c.veh && !c.menu) {
+    const v = c.veh; c.body.rotation.z = v.roll; c.body.rotation.x = v.pitch; c.body.position.y = c.bodyY + v.heave;
+    for (const w of c.wheels) { const px = w.pivot.position, i = (w.front ? 0 : 2) + (px.x > 0 ? 1 : 0); w.w.rotation.x = -(v.spin[i] % (Math.PI * 2)); if (w.front) w.pivot.rotation.y = -v.steer; }
+    return;
+  }
   c.spin -= 20 * Math.tanh((c.fwd ?? c.speed) / c.def.rw / 20) * dt; for (const w of c.wheels) { w.w.rotation.x = c.spin; if (w.front) w.pivot.rotation.y = steerVis * .45; }
 }
 // Dois círculos por carro. Empurra "a" para fora de "b".
@@ -397,27 +403,36 @@ function seek(o, tx, tz, vT, dt, accel = 9) {
 let braking = false, mGear = 1;
 // Câmbio manual só existe nos modos de passeio; corrida e polícia são sempre automáticos.
 const isManual = () => opt.gear === 'manual' && (mode === 'livre' || mode === 'online');
-function drivePlayer(dt, steerIn, gas, brake, hb) {
-  const p = player, st = p.stats; p.steer = lerp(p.steer, steerIn, 1 - Math.exp(-10 * dt));
-  const sp = Math.hypot(p.vx, p.vz), fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); let fwd = p.vx * fx + p.vz * fz, lx = p.vx - fx * fwd, lz = p.vz - fz * fwd;
-  p.yaw += p.steer * 2.2 * clamp(sp / 8, 0, 1) / (1 + sp * .019) * Math.sign(fwd || 1) * (hb ? 1.3 : 1) * dt;
-  if (isManual()) {
-    const per = st.vmax / 6, top = mGear < 0 ? 12 : per * mGear * 1.04;
-    if (brake) fwd = fwd > 0 ? Math.max(0, fwd - st.brake * dt) : Math.min(0, fwd + st.brake * dt);
-    else if (gas) { if (mGear < 0) fwd = fwd > .5 ? Math.max(0, fwd - st.brake * dt) : Math.max(-12, fwd - 8 * dt); else fwd += st.acc * (1.5 - mGear * .13) * (fwd < per * (mGear - 1) * .55 ? .3 : 1) * Math.max(0, 1 - Math.max(fwd, 0) / top) * dt + (fwd < 0 ? 14 * dt : 0); }
-    else fwd -= fwd * .3 * dt;
-    if (mGear > 0 && fwd > top) fwd -= (fwd - top) * 2.5 * dt;
-  } else if (brake) fwd = fwd > .5 ? Math.max(0, fwd - st.brake * dt) : Math.max(-9, fwd - 7 * dt);
-  else if (gas) fwd += st.acc * Math.max(0, 1 - Math.max(fwd, 0) / st.vmax) * dt + (fwd < 0 ? 14 * dt : 0);
-  else fwd -= fwd * .3 * dt;
-  fwd -= fwd * (.012 + Math.abs(p.steer) * .05 + (hb ? .45 : 0)) * dt;
+function drivePlayer(dt, steerIn, gas, brake, hb, hold) {
+  const p = player, c = p.veh; p.steer = steerIn;
   const i = Math.floor(p.x / P), j = Math.floor(p.z / P), grass = isPark(i, j) && Math.max(Math.abs(p.x - (i + .5) * P), Math.abs(p.z - (j + .5) * P)) < HB;
-  if (grass) fwd -= fwd * .7 * dt;
-  const grip = st.grip * (1 - M.wet * .2) * (hb ? .22 : 1) * (driftOn ? .5 : 1) * (grass ? .7 : 1) + (brake ? .6 : 0), k = Math.exp(-grip * dt); lx *= k; lz *= k;
-  p.vx = fx * fwd + lx; p.vz = fz * fwd + lz; p.x += p.vx * dt; p.z += p.vz * dt;
-  const n = collide(p, 1.05);
-  if (n) { const vn = p.vx * n[0] + p.vz * n[1]; if (vn < 0) { p.vx -= vn * n[0] * 1.25; p.vz -= vn * n[1] * 1.25; p.hitV = Math.max(p.hitV, -vn); } p.vx *= .985; p.vz *= .985; }
-  p.speed = Math.hypot(p.vx, p.vz); p.fwd = fwd; p.slip = lx * -fz + lz * fx; braking = !!brake;
+  stepVehicle(c, p, { steer: steerIn, gas, brake, hb, hold, manual: isManual(), gear: mGear, tcs: true, driftMode: driftOn, mu: (1 - M.wet * .22) * (grass ? .6 : 1), drag: grass ? .1 : 0 }, dt);
+  const n = collide(p, 1.05); if (n) p.hitV = Math.max(p.hitV, impact(c, p, n[0], n[1]));
+  // o resto do jogo lê estes valores
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); p.fwd = p.vx * fx + p.vz * fz; p.slip = p.vx * -fz + p.vz * fx; p.speed = Math.hypot(p.vx, p.vz);
+  // bumps de outros carros mexem em vx/vz direto; a guinada perde um pouco de energia junto
+  braking = !!brake && p.fwd > -.5 || (!isManual() && gas && p.fwd < -.5);
+}
+
+// Marcas de pneu: fita de quadriláteros no asfalto, reaproveitada em anel.
+const SK_N = 900, skPos = new Float32Array(SK_N * 12), skA = new Float32Array(SK_N * 4), skGeo = new THREE.BufferGeometry();
+skGeo.setAttribute('position', new THREE.BufferAttribute(skPos, 3)); skGeo.setAttribute('aA', new THREE.BufferAttribute(skA, 1));
+{ const ix = []; for (let k = 0; k < SK_N; k++) ix.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2); skGeo.setIndex(ix); }
+const skMesh = new THREE.Mesh(skGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide,
+  vertexShader: 'attribute float aA; varying float vA; void main(){ vA=aA; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying float vA; void main(){ gl_FragColor=vec4(.02,.02,.022,vA); }' }));
+skMesh.frustumCulled = false; skMesh.renderOrder = 1; scene.add(skMesh);
+let skNext = 0; const skLast = [null, null];
+function skidMarks() {
+  const p = player, c = p.veh, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw), y = groundY(p.x, p.z) + .03; let dirty = false;
+  for (let s = 0; s < 2; s++) {
+    const sl = c.slipAmt[2 + s], side = s ? 1 : -1, x = p.x - fx * c.b + rx * side * c.track / 2, z = p.z - fz * c.b + rz * side * c.track / 2;
+    if (sl < .22 || p.speed < 2.5) { skLast[s] = null; continue; }
+    const l = skLast[s]; if (!l) { skLast[s] = { x, z, a: 0 }; continue; }
+    const dx = x - l.x, dz = z - l.z, dl = Math.hypot(dx, dz); if (dl < .45) continue;
+    const nx = -dz / dl * .13, nz = dx / dl * .13, a = Math.min(.62, sl * .8), k = skNext = (skNext + 1) % SK_N;
+    skPos.set([l.x - nx, y, l.z - nz, l.x + nx, y, l.z + nz, x - nx, y, z - nz, x + nx, y, z + nz], k * 12); skA.set([l.a, l.a, a, a], k * 4); skLast[s] = { x, z, a }; dirty = true;
+  }
+  if (dirty) { skGeo.attributes.position.needsUpdate = true; skGeo.attributes.aA.needsUpdate = true; }
 }
 
 // ---------------------------------------------------------------- trânsito
@@ -706,7 +721,7 @@ function enableTilt() {
   const t0 = performance.now(); setTimeout(() => { if (opt.ctrl === 'inclinar' && tiltSeen < t0) { setCtrl('volante'); $('oNote').textContent = 'O sensor de inclinação não respondeu neste aparelho ou app. Voltei para o volante.'; } }, 2500);
 }
 function setCtrl(c) { opt.ctrl = c; store.set('opt', opt); wheelEl.classList.toggle('gone', c !== 'volante'); $('arrows').classList.toggle('gone', c !== 'setas'); $('tiltHint').classList.toggle('gone', c !== 'inclinar'); refreshOpts(); }
-function nextCam() { camMode = (camMode + 1) % 3; }
+function nextCam() { camMode = (camMode + 1) % 4; }
 
 // ---------------------------------------------------------------- som
 let audio = null;
@@ -719,16 +734,16 @@ function initAudio() {
     const n = ctx.createBufferSource(); n.buffer = buf; n.loop = true; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2; const ng = ctx.createGain(); ng.gain.value = 0; n.connect(bp); bp.connect(ng); ng.connect(master); n.start();
     const so = ctx.createOscillator(); so.type = 'square'; const sg = ctx.createGain(); sg.gain.value = 0; const sl = ctx.createBiquadFilter(); sl.type = 'lowpass'; sl.frequency.value = 1800; so.connect(sl); sl.connect(sg); sg.connect(master); so.start();
     const ho = ctx.createOscillator(), ho2 = ctx.createOscillator(); ho.type = ho2.type = 'sawtooth'; ho.frequency.value = 415; ho2.frequency.value = 520; const hg = ctx.createGain(); hg.gain.value = 0; ho.connect(hg); ho2.connect(hg); hg.connect(master); ho.start(); ho2.start();
-    audio = { ctx, master, eng, o1, o2, lp, ng, so, sg, hg };
+    audio = { ctx, master, eng, o1, o2, lp, ng, bp, so, sg, hg };
   } catch (e) { audio = null; }
 }
 function horn() { if (!audio || !opt.sfx) return; const t = audio.ctx.currentTime; audio.hg.gain.cancelScheduledValues(t); audio.hg.gain.setValueAtTime(.12, t); audio.hg.gain.setTargetAtTime(0, t + .35, .05); }
 function updateAudio(on, gas, sirenDist) {
-  if (!audio) return; const t = audio.ctx.currentTime, p = player, sp = Math.abs(p.fwd), per = p.stats.vmax / 6, gear = Math.min(5, Math.floor(sp / per)), rpm = (sp - gear * per) / per, f = 58 + gear * 7 + rpm * 72;
+  if (!audio) return; const t = audio.ctx.currentTime, p = player, sp = Math.abs(p.fwd), rpmN = p.veh.rpm / 7600, f = p.veh.rpm / 60 * 1.5;
   audio.master.gain.setTargetAtTime(opt.vol, t, .1);
-  audio.o1.frequency.setTargetAtTime(f, t, .05); audio.o2.frequency.setTargetAtTime(f * .5, t, .05); audio.lp.frequency.setTargetAtTime(380 + sp * 18 + (gas ? 500 : 0), t, .1);
-  audio.eng.gain.setTargetAtTime(on && opt.eng ? .12 : 0, t, .15);
-  audio.ng.gain.setTargetAtTime(on && opt.sfx ? Math.min(.07, Math.max(0, Math.abs(p.slip) - 3) * .012 + sp * .0003) : 0, t, .08);
+  audio.o1.frequency.setTargetAtTime(f, t, .05); audio.o2.frequency.setTargetAtTime(f * .5, t, .05); audio.lp.frequency.setTargetAtTime(260 + rpmN * 1500 + (gas ? 1100 : 0), t, .08);
+  audio.eng.gain.setTargetAtTime(on && opt.eng ? .07 + (gas ? .07 : 0) + rpmN * .03 : 0, t, .08);
+  audio.bp.frequency.setTargetAtTime(p.veh.skid > .2 ? 1500 : 500 + sp * 9, t, .1); audio.ng.gain.setTargetAtTime(on && opt.sfx ? Math.min(.11, p.veh.skid * .09 + (sp / 70) ** 2 * .05) : 0, t, .08);
   const sv = on && opt.sfx && sirenDist < 260 ? .05 * (1 - sirenDist / 260) : 0; audio.sg.gain.setTargetAtTime(sv, t, .1); audio.so.frequency.setTargetAtTime(simT % 1 < .5 ? 660 : 880, t, .04);
 }
 
@@ -798,7 +813,7 @@ function setBlink(k) { blink = blink === k ? '' : k; $('sL').classList.toggle('b
 for (const k of ['L', 'H', 'R']) $('s' + k).addEventListener('click', () => setBlink(k));
 
 const camPos = V3(0, 3, 9), camLook = V3(0, 1, -10), tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0);
-function resetCarAt(x, z, yaw) { Object.assign(player, { x, z, yaw, vx: 0, vz: 0, steer: 0, speed: 0, fwd: 0, slip: 0, hitV: 0, cp: 1 }); player.body.rotation.set(0, 0, 0); wheelAng = 0; spray.life.fill(0); mGear = 1; showGear(); }
+function resetCarAt(x, z, yaw) { Object.assign(player, { x, z, yaw, vx: 0, vz: 0, steer: 0, speed: 0, fwd: 0, slip: 0, hitV: 0, cp: 1 }); player.body.rotation.set(0, 0, 0); wheelAng = 0; spray.life.fill(0); if (player.veh) Object.assign(player.veh, { u: 0, v: 0, w: 0, ax: 0, ay: 0, gear: 1, rpm: 950, steer: 0, roll: 0, rollV: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0, acc: 0, skid: 0 }); skA.fill(0); skGeo.attributes.aA.needsUpdate = true; skLast[0] = skLast[1] = null; mGear = 1; showGear(); }
 function startRun() {
   initAudio(); if (audio && audio.ctx.state === 'suspended') audio.ctx.resume();
   netLeave(); if (!city || city.key !== mapKey) loadMap(mapKey);
@@ -815,19 +830,21 @@ function startRun() {
 function endRun(big, title, text) { state = 'done'; gate.visible = false; $('pad').classList.remove('on'); $('rBig').textContent = big; $('rTitle').textContent = title; $('rText').textContent = text; show('result'); }
 
 // ---------------------------------------------------------------- câmera
+let camDist = 5, camSide = 0;
 function chaseCam(dt, snap) {
-  const p = player, sp = p.speed, d = p.def;
-  if (camMode === 2) { // capô
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), y = groundY(p.x, p.z) + d.belt + .32;
-    camera.position.set(p.x + fx * d.L * .12, y, p.z + fz * d.L * .12); camLook.set(p.x + fx * 30, y - 1.2, p.z + fz * 30); camera.lookAt(camLook); camPos.copy(camera.position);
+  const p = player, sp = p.speed, d = p.def, c = p.veh, gy = groundY(p.x, p.z), fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+  if (camMode >= 2) { // capô e cockpit: presas ao carro, inclinam junto com a carroceria
+    const cock = camMode === 3, f = cock ? -.02 : d.L * .13, r = cock ? .36 : 0, y = gy + (cock ? d.roof - .2 : d.belt + .3) + c.heave;
+    camera.position.set(p.x + fx * f + rx * r, y, p.z + fz * f + rz * r); camLook.set(p.x + fx * 30 + rx * r, y - (cock ? .6 : 1.2) + c.pitch * 30, p.z + fz * 30 + rz * r); camera.lookAt(camLook); camera.rotateZ(-c.roll * .7); camPos.copy(camera.position);
   } else {
-    const vyaw = sp > 3 && p.fwd > 0 ? Math.atan2(-p.vx, -p.vz) : p.yaw, cyaw = p.yaw + angDiff(vyaw, p.yaw) * .5, far = camMode === 1;
-    const dd = (far ? 9 : 4.9) + sp * .02 + d.L * .22;
-    tmp.set(p.x + Math.sin(cyaw) * dd, (far ? 3.4 : 1.55) + d.roof * .4, p.z + Math.cos(cyaw) * dd); camPos.lerp(tmp, snap ? 1 : 1 - Math.exp(-7 * dt));
-    const k = (sp / 60) ** 2 * .04; camera.position.copy(camPos).add(tmp2.set((Math.random() - .5) * k, (Math.random() - .5) * k, 0));
-    tmp.set(p.x - Math.sin(p.yaw) * 6, .6, p.z - Math.cos(p.yaw) * 6); camLook.lerp(tmp, snap ? 1 : 1 - Math.exp(-10 * dt)); camera.lookAt(camLook);
+    // a câmera segue em parte a direção em que o carro realmente vai: no drift ela mostra a lateral
+    const vyaw = sp > 4 && p.fwd > 0 ? Math.atan2(-p.vx, -p.vz) : p.yaw, cyaw = p.yaw + clamp(angDiff(vyaw, p.yaw), -.6, .6) * .55, far = camMode === 1, k = snap ? 1 : 1 - Math.exp(-5 * dt);
+    camDist = lerp(camDist, (far ? 6.8 : 3.5) + d.L * .2 + sp * .012 + clamp(c.ax, -12, 8) * .045, k); camSide = lerp(camSide, clamp(-c.ay * .035, -.5, .5), snap ? 1 : 1 - Math.exp(-3 * dt));
+    tmp.set(p.x + Math.sin(cyaw) * camDist + rx * camSide, gy + (far ? 2.2 : .95) + d.roof * .35, p.z + Math.cos(cyaw) * camDist + rz * camSide); camPos.lerp(tmp, snap ? 1 : 1 - Math.exp(-11 * dt));
+    const sh = (sp / 70) ** 3 * .02; camera.position.copy(camPos).add(tmp2.set((Math.random() - .5) * sh, (Math.random() - .5) * sh, 0));
+    tmp.set(p.x + fx * 5 - rx * camSide * 2, gy + .75, p.z + fz * 5 - rz * camSide * 2); camLook.lerp(tmp, snap ? 1 : 1 - Math.exp(-12 * dt)); camera.lookAt(camLook);
   }
-  camera.fov = lerp(camera.fov, (camMode === 2 ? 62 : 52) + 18 * (sp / 60) ** 2, 1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix();
+  camera.fov = lerp(camera.fov, (camMode === 3 ? 68 : camMode === 2 ? 60 : 50) + 17 * Math.min(1, sp / 70) ** 1.6, 1 - Math.exp(-3 * dt)); camera.updateProjectionMatrix();
 }
 let gAng = .7, gDrag = null, gAuto = 1;
 canvas.addEventListener('pointerdown', (e) => { if (state === 'home' || state === 'setup' || state === 'garage') gDrag = { id: e.pointerId, x: rotated ? e.clientY : e.clientX }; });
@@ -856,7 +873,7 @@ function drawMini() {
   mx.restore(); mx.fillStyle = '#fff'; mx.strokeStyle = 'rgba(0,0,0,.6)'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(c, c - 11); mx.lineTo(c + 8, c + 9); mx.lineTo(c, c + 4); mx.lineTo(c - 8, c + 9); mx.closePath(); mx.fill(); mx.stroke();
 }
 function updateHud() {
-  const p = player, per = p.stats.vmax / 6, sp = Math.abs(p.fwd), gear = Math.min(5, Math.floor(sp / per)), rpm = clamp((sp - gear * per) / per * .8 + .15, 0, 1);
+  const p = player, gear = p.veh.gear - 1, rpm = clamp(p.veh.rpm / 7600, 0, 1);
   $('gSpd').textContent = Math.round(p.speed * 3.6); $('gGear').textContent = isManual() ? (mGear < 0 ? 'R' : mGear) : p.fwd < -.5 ? 'R' : p.speed < .5 ? 'N' : gear + 1; $('gArc').setAttribute('stroke-dasharray', `${(209.44 * rpm).toFixed(1)} 314.16`);
   const st = $('status'), sub = $('sub'), eb = $('ebar'); let arrow = false;
   if (mode === 'corrida') { st.textContent = `${state === 'done' ? finishPos : lastPos}º de 5  ·  ${fmt(raceTime)}`; sub.textContent = p.cp < ROUTE.length ? `Checkpoint ${Math.max(0, p.cp - 1)} de ${ROUTE.length - 1}` : ''; arrow = p.cp < ROUTE.length; }
@@ -877,6 +894,7 @@ function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(.05, (now - last) / 1000); last = now; if (dt <= 0) return; const p = player; let gas = false, siren = 1e9;
   const menu = state === 'home' || state === 'setup' || state === 'garage';
+  p.menu = menu;
   if (menu) { p.x = p.z = 0; p.yaw = 0; p.speed = p.fwd = 0; placeCar(p, .25, 0, 0, dt); garageCam(dt); }
   else if (!paused) {
     simT += dt;
@@ -886,22 +904,22 @@ function tick(now) {
       if (!wheelDrag) wheelAng = kS ? clamp(wheelAng - kS * 6 * dt, -WMAX * .8, WMAX * .8) : wheelAng * Math.exp(-7 * dt);
       let steer = clamp(-wheelAng / (WMAX * .8), -1, 1); if (opt.ctrl === 'inclinar' && !kS) { steer = -tilt; wheelAng = tilt * WMAX * .8; }
       gas = pedal.gas || keys.ArrowUp || keys.KeyW;
-      if (netRace && !netRace.go) { p.vx = p.vz = 0; drivePlayer(dt, steer, false, false, true); } else drivePlayer(dt, steer, gas, pedal.brake || keys.ArrowDown || keys.KeyS, pedal.hand || keys.Space);
+      if (netRace && !netRace.go) { p.vx = p.vz = 0; p.veh.w = 0; drivePlayer(dt, steer, false, false, true, true); } else drivePlayer(dt, steer, gas, pedal.brake || keys.ArrowDown || keys.KeyS, pedal.hand || keys.Space);
       raceTime += dt; dist += p.speed * dt;
-    } else { drivePlayer(dt, 0, false, state === 'done', false); wheelAng *= Math.exp(-7 * dt); }
+    } else { drivePlayer(dt, 0, false, state === 'done', false, true); wheelAng *= Math.exp(-7 * dt); }
     updateTraffic(dt, mode === 'vida' ? 14 : mode === 'livre' ? 10 : 0);
     let hitT = false; for (const t of traffic) if (t.on && bump(p, t)) hitT = true;
     if (mode === 'corrida') updateRace(dt, state === 'play');
     if (mode === 'vida') { if (state === 'play') { rulesVida(dt); if (hitT && p.hitV > 2) violation('hit', 'Colisão', 130, 1, 5); } siren = updatePolice(dt); }
     if (mode === 'livre' && state === 'play') {
-      if (Math.abs(p.slip) > 4 && p.speed > 10) { driftCur += Math.abs(p.slip) * p.speed * dt * .35; driftT = 1.1; } else if (driftT > 0) { driftT -= dt; if (driftT <= 0) { driftTotal += driftCur; if (driftCur > 300) toast('Drift', `+${Math.round(driftCur)} pontos`, 1.4); driftCur = 0; } }
+      if (Math.abs(p.slip) > 3.5 && p.speed > 9 && p.veh.skid > .2) { driftCur += Math.abs(p.slip) * p.speed * dt * .35; driftT = 1.1; } else if (driftT > 0) { driftT -= dt; if (driftT <= 0) { driftTotal += driftCur; if (driftCur > 300) toast('Drift', `+${Math.round(driftCur)} pontos`, 1.4); driftCur = 0; } }
       if (p.hitV > 3) driftCur = 0;
     }
     if (mode === 'online') { netTick(dt); if (netRace && state === 'play') netRaceStep(); }
     if (p.hitV > 3) flash = Math.max(flash, Math.min(.3, p.hitV * .02)); p.hitV = 0;
     p.tailMat.emissiveIntensity = braking ? 6 : 1.6;
-    placeCar(p, p.steer, clamp(-p.slip * .02 - p.steer * p.speed * .0012, -.07, .07), gas ? -.012 : braking ? .02 : .006, dt);
-    carSmoke(p, p.slip, dt); updateSpray(dt); buildCity(false); updateSignals(); chaseCam(dt, state === 'count' && countT < .1);
+    placeCar(p, p.steer, 0, 0, dt); skidMarks();
+    carSmoke(p, p.veh.skid > .25 ? 3.5 + p.veh.skid * 26 : 0, dt); updateSpray(dt); buildCity(false); updateSignals(); chaseCam(dt, state === 'count' && countT < .1);
     city.ground.position.set(p.x, 0, p.z); sky.position.copy(camera.position);
     sun.target.position.set(p.x, 0, p.z); sun.position.copy(sun.target.position).addScaledVector(skyU.uSun.value, 230);
     rainMat.uniforms.uT.value = now / 1000; rainMat.uniforms.uCam.value.copy(camera.position);
@@ -925,7 +943,7 @@ resize(); setPlayerCar(); loadMap(mapKey); setCtrl(opt.ctrl === 'inclinar' ? 'vo
 window.__game = {
   keys, player, police, rivals, traffic, get state() { return state; }, get wanted() { return wanted; }, openSetup, openGarage, openOpts, startRun, violation,
   setMode(k) { mode = k; }, setMap(k) { mapKey = k; }, setCfg(c) { cfg = safeCfg(Object.assign({}, cfg, c)); setPlayerCar(); if (state === 'garage') renderGarage(); }, setTab(t) { gTab = t; renderGarage(); },
-  warp(x, z, yaw = 0, v = 0) { Object.assign(player, { x, z, yaw, vx: -Math.sin(yaw) * v, vz: -Math.cos(yaw) * v }); },
+  warp(x, z, yaw = 0, v = 0) { Object.assign(player, { x, z, yaw, vx: -Math.sin(yaw) * v, vz: -Math.cos(yaw) * v }); player.veh.w = 0; }, pedal, set cam(v) { camMode = v; },
 };
 requestAnimationFrame(tick);
 
