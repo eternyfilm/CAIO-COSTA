@@ -2,6 +2,7 @@
 // Quarteirões infinitos gerados por hash, semáforos, trânsito, polícia, corrida por checkpoints,
 // modo livre, modo online (presença em sala) e garagem.
 import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { CARS, FINISHES, PAINTS, RIM_COLORS, RIM_NAMES, NEONS, STRIPES, SOFT, buildCar, disposeCar, carStats, defaultCfg } from './car.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,28 +29,28 @@ const opt = Object.assign({ vol: .8, sfx: true, eng: true, ctrl: 'volante', inv:
 
 // ---------------------------------------------------------------- mapas
 const MAPS = {
-  centro: {
-    name: 'Centro', sub: 'Noite, asfalto molhado', seed: 1.7, bH: [22, 150], park: .06, tree: 0, win: 1.5, wet: .8, lamp: 1.5, lot: [.07, .07, .08], bloomT: 1.5,
-    sky: { zen: [.008, .012, .035], mid: [.03, .035, .08], hor: [.22, .12, .16], sun: [.5, .6, 1], sunI: .25, cloud: .35, stars: 1 }, sunDir: V3(.4, .5, -.6),
-    fog: [0x0c0e16, .0042], hemi: [0x4c5262, 0x2a2420, .65], sunL: [0x9aa2b4, .4], env: 1, expo: 1.15, shadows: false, night: true,
-  },
   norte: {
-    name: 'Zona Norte', sub: 'Dia claro, bairro arborizado', seed: 4.2, bH: [10, 62], park: .2, tree: 0, win: .12, wet: 0, lamp: 0, lot: [.3, .29, .27], bloomT: 1.6,
-    sky: { zen: [.10, .26, .70], mid: [.36, .56, .92], hor: [.78, .86, 1.0], sun: [1.5, 1.35, 1.1], sunI: 1, cloud: .4, stars: 0 }, sunDir: V3(.45, .72, -.42),
-    fog: [0xbfd2e8, .003], hemi: [0xbcd6ff, 0x8a8478, 1.0], sunL: [0xfff2dc, 3.2], env: .9, expo: .88, shadows: true, night: false,
+    name: 'Zona Norte', sub: 'Dia claro, bairro arborizado', seed: 4.2, bH: [10, 62], park: .2, tree: 0, win: .05, wet: 0, lamp: 0, lot: [.3, .29, .27], bloomT: 1.7, bgI: 1.15,
+    sky: { zen: [.10, .26, .70], mid: [.36, .56, .92], hor: [.78, .86, 1.0], sun: [1.5, 1.35, 1.1], sunI: 1, cloud: .4, stars: 0 }, sunDir: V3(.554, .743, .376),
+    fog: [0xb4c2d6, .0022], hemi: [0xcfe0ff, 0x9a9488, .75], sunL: [0xfff1dc, 3.4], env: 1.0, expo: .82, shadows: true, night: false,
+  },
+  centro: {
+    name: 'Centro', sub: 'Fim de tarde entre os prédios', seed: 1.7, bH: [22, 150], park: .06, tree: 0, win: .1, wet: .12, lamp: 0, lot: [.26, .25, .24], bloomT: 1.6, bgI: 1.2,
+    sky: { zen: [.12, .24, .6], mid: [.4, .52, .8], hor: [.9, .8, .7], sun: [1.6, 1.2, .8], sunI: 1, cloud: .3, stars: 0 }, sunDir: V3(.777, .295, .556),
+    fog: [0xb8bcc6, .0024], hemi: [0xd6e0f4, 0xa09684, .9], sunL: [0xffe0b4, 3.2], env: 1.0, expo: .9, shadows: true, night: false,
   },
   orla: {
-    name: 'Orla', sub: 'Pôr do sol e palmeiras', seed: 9.1, bH: [8, 38], park: .22, tree: 1, win: .4, wet: .08, lamp: .3, lot: [.42, .36, .27], bloomT: 1.4,
-    sky: { zen: [.10, .18, .42], mid: [.46, .40, .60], hor: [1.05, .62, .40], sun: [1.6, .9, .45], sunI: 1, cloud: .55, stars: 0 }, sunDir: V3(-.62, .2, -.76),
-    fog: [0xd6a88e, .003], hemi: [0x88a6f0, 0xffc09a, .75], sunL: [0xffae6a, 3], env: .7, expo: .95, shadows: true, night: false,
+    name: 'Orla', sub: 'Pôr do sol e palmeiras', seed: 9.1, bH: [8, 38], park: .22, tree: 1, win: .35, wet: .06, lamp: .25, lot: [.4, .35, .28], bloomT: 1.5, bgI: 1.1,
+    sky: { zen: [.10, .18, .42], mid: [.46, .40, .60], hor: [1.05, .62, .40], sun: [1.6, .9, .45], sunI: 1, cloud: .55, stars: 0 }, sunDir: V3(.802, .17, .596),
+    fog: [0xd8a078, .0026], hemi: [0xa8b8ec, 0xffc09a, .6], sunL: [0xff9a50, 2.6], env: 1.0, expo: .85, shadows: true, night: false,
   },
   porto: {
-    name: 'Porto', sub: 'Chuva entre contêineres', seed: 6.6, bH: [10, 30], park: .04, tree: 0, win: .8, wet: 1, lamp: 1.1, lot: [.09, .09, .1], bloomT: 1.5, port: true,
-    sky: { zen: [.10, .12, .15], mid: [.20, .22, .25], hor: [.34, .36, .38], sun: [1, 1, 1], sunI: 0, cloud: 1, stars: 0 }, sunDir: V3(.3, .8, -.4),
-    fog: [0x4a5058, .0058], hemi: [0x9aa6b8, 0x4a4640, 1.0], sunL: [0xcfd8e6, .7], env: 1, expo: 1.1, shadows: false, night: true, rain: true,
+    name: 'Porto', sub: 'Chuva entre contêineres', seed: 6.6, bH: [10, 30], park: .04, tree: 0, win: .5, wet: .6, lamp: .8, lot: [.2, .2, .21], bloomT: 1.3, bgI: .8, port: true,
+    sky: { zen: [.10, .12, .15], mid: [.20, .22, .25], hor: [.34, .36, .38], sun: [1, 1, 1], sunI: 0, cloud: 1, stars: 0 }, sunDir: V3(.802, .586, -.114),
+    fog: [0x8a8e94, .0048], hemi: [0x9aa6b8, 0x4a4640, .35], sunL: [0xcfd8e6, .5], env: .8, expo: .8, shadows: false, night: true, rain: true,
   },
 };
-let mapKey = store.get('map', 'centro'); if (!MAPS[mapKey]) mapKey = 'centro';
+let mapKey = store.get('map', 'norte'); if (!MAPS[mapKey]) mapKey = 'norte';
 let M = MAPS[mapKey];
 
 // Malha da cidade: ruas em x = k*P e z = k*P; o quarteirão (i, j) fica centrado em ((i+.5)P, (j+.5)P).
@@ -96,7 +97,7 @@ const skyMat = new THREE.ShaderMaterial({
 const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMat); sky.frustumCulled = false; scene.add(sky);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 480 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .3; sun.shadow.radius = 4;
+Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 480 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .12; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 let envTex = null;
 // Ambiente de estúdio para a garagem: caixas de luz dão o reflexo na pintura.
@@ -107,6 +108,19 @@ const studioEnv = (() => {
   panel(26, 7, 0, 16, 0, 7); panel(4, 16, 22, 5, 6, 5); panel(4, 16, -22, 5, -6, 5); panel(14, 3, 0, 6, 24, 3); panel(14, 3, 0, 7, -24, 4);
   const t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
 })();
+
+// Céus e texturas fotográficos (Poly Haven, CC0). O céu em shader fica só de reserva enquanto carregam.
+const asset = (p) => new URL(p, import.meta.url).href, texLoader = new THREE.TextureLoader();
+const tile = (name, srgb) => { const t = texLoader.load(asset(`tex/${name}.jpg`)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const TEX = { asphalt: tile('asphalt', true), asphaltN: tile('asphalt_n', false), pave: tile('pave', true), wall: tile('wall', true) };
+const skyCache = {};
+function loadSky(key) {
+  if (!skyCache[key]) skyCache[key] = Promise.all([new Promise((ok, no) => texLoader.load(asset(`tex/${key}_sky.jpg`), ok, undefined, no)), new Promise((ok, no) => new HDRLoader().load(asset(`tex/${key}_env.hdr`), ok, undefined, no))]).then(([bg, hdr]) => {
+    bg.mapping = hdr.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(hdr).texture; pm.dispose(); hdr.dispose(); return { bg, env };
+  });
+  return skyCache[key];
+}
 
 // ---------------------------------------------------------------- cidade
 const world = new THREE.Group(); scene.add(world);
@@ -145,13 +159,15 @@ function makeMaterials() {
   ground.customProgramCacheKey = () => 'g' + key;
   ground.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; float gR; vec3 gE;' + NOISE_GLSL)
+    Object.assign(sh.uniforms, { tAsp: { value: TEX.asphalt }, tAspN: { value: TEX.asphaltN } });
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; float gR; vec3 gE; uniform sampler2D tAsp, tAspN;' + NOISE_GLSL)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 nt=texture2D(tAspN,vWP.xz*.21).xyz*2.-1.; normal=normalize((viewMatrix*vec4(nt.x*.7,nt.z,-nt.y*.7,0.)).xyz); }')
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
         vec2 p=vWP.xz; vec2 l=mod(p+60.,120.)-60.; vec2 q=abs(l); float W=8.;
         bool vr=q.x<W;
         float a=vr?q.x:q.y, d=vr?q.y:q.x, along=vr?p.y:p.x, across=vr?p.x:p.y;
         float n=fbm(p*1.6), big=fbm(p*.07);
-        vec3 asp=mix(vec3(.028,.03,.034),vec3(.08,.08,.085),n*.65+big*.35);
+        vec3 asp=texture2D(tAsp,p*.21).rgb*mix(.8,1.2,big)*mix(.9,1.1,texture2D(tAsp,p*.037).g*2.);
         float w1=(a-2.)/.9, w2=(a-6.)/.9; asp*=1.-.12*exp(-w1*w1)-.12*exp(-w2*w2);
         float seg=step(W+5.4,d);
         float yel=seg*step(abs(a-.17),.055);
@@ -159,11 +175,11 @@ function makeMaterials() {
         mark+=step(W+1.4,d)*step(d,W+4.2)*step(a,W-.4)*step(.5,fract(across/1.1));
         float side=vr?l.x*l.y:-l.x*l.y;
         mark+=step(W+4.7,d)*step(d,W+5.15)*step(0.,side)*step(a,W-.3);
-        asp=mix(asp,vec3(.72,.72,.68),clamp(mark,0.,1.)*(.5+.5*n));
-        asp=mix(asp,vec3(.78,.56,.08),yel*(.55+.45*n));
+        asp=mix(asp,vec3(.62,.62,.58),clamp(mark,0.,1.)*(.45+.5*n));
+        asp=mix(asp,vec3(.62,.44,.06),yel*(.5+.45*n));
         float wet=${M.wet.toFixed(2)}*smoothstep(.28,.62,big+n*.3);
-        diffuseColor.rgb*=asp*(1.-wet*.35);
-        gR=mix(.85,.07,wet);
+        diffuseColor.rgb*=asp*(1.-wet*.45);
+        gR=mix(.82,.2,wet);
         float e1=(d-45.)/10., e2=(a-(W+2.))/9.;
         gE=${lampC}*exp(-e1*e1-e2*e2)*asp*2.2;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gR;')
@@ -173,9 +189,10 @@ function makeMaterials() {
   const box = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .75, metalness: .12 });
   box.customProgramCacheKey = () => 'b' + key;
   box.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tPave: { value: TEX.pave }, tWall: { value: TEX.wall } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSize; varying vec3 vBP; varying vec3 vLN; varying vec3 vSz; varying float vSeed;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP=position*aSize.xyz; vLN=normal; vSz=aSize.xyz; vSeed=aSize.w;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP; varying vec3 vLN; varying vec3 vSz; varying float vSeed; float gWin; float gRo; vec3 gEm;' + NOISE_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP; varying vec3 vLN; varying vec3 vSz; varying float vSeed; float gWin; float gRo; vec3 gEm; uniform sampler2D tPave, tWall;' + NOISE_GLSL)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
         gWin=0.; gRo=-1.; gEm=vec3(0.);
         vec2 uv=abs(vLN.x)>.5?vBP.zy:vBP.xy;
@@ -184,8 +201,9 @@ function makeMaterials() {
             vec2 m=abs(vBP.xz); float ring=step(48.,max(m.x,m.y));
             vec2 t=abs(fract(vBP.xz/1.25)-.5); float joint=step(.47,max(t.x,t.y));
             float n=fbm(vBP.xz*1.3);
-            vec3 walk=vec3(.34,.33,.31)*(.75+.45*n)*(1.-joint*.4);
-            diffuseColor.rgb=mix(diffuseColor.rgb*(.65+.7*n),walk,ring);
+            vec3 walk=texture2D(tPave,vBP.xz*.26).rgb*(.8+.3*n)*(1.-joint*.25);
+            vec3 lotc=diffuseColor.g>diffuseColor.r*1.4?diffuseColor.rgb*(.45+.9*fbm(vBP.xz*.35))*(.7+.6*fbm(vBP.xz*4.)):texture2D(tPave,vBP.xz*.11).rgb*diffuseColor.rgb*2.2;
+            diffuseColor.rgb=mix(lotc,walk,ring);
             vec2 d1=vec2(m.x-51.,m.y-15.), d2=vec2(m.y-51.,m.x-15.);
             gEm=${lampC}*(exp(-dot(d1,d1)/50.)+exp(-dot(d2,d2)/50.))*diffuseColor.rgb*1.6; gRo=.92;
           } else diffuseColor.rgb=vec3(.42,.42,.40);
@@ -209,9 +227,11 @@ function makeMaterials() {
           gEm=(wc*gWin*lit*(.2+.9*h21(c+sd+31.))*(1.-lod)+vec3(1.,.75,.48)*.06*lod)*${M.win.toFixed(2)};
           float shop=step(uv.y,3.4)*step(.08,fract(uv.x/5.))*step(.9,uv.y);
           gEm+=mix(vec3(1.,.5,.2),vec3(.3,.8,1.),h21(vec2(floor(uv.x/5.),sd)))*shop*step(.45,h21(vec2(floor(uv.x/5.)+3.,sd)))*${(M.win * .8).toFixed(2)};
-          diffuseColor.rgb=mix(diffuseColor.rgb*(.9+.1*step(.5,fract(uv.y/3.6))),mix(vec3(.05,.07,.10),vec3(.10,.14,.19),style*.5),gWin);
+          vec3 wallc=diffuseColor.rgb*texture2D(tWall,uv*.09).rgb*1.9*(.86+.14*step(.5,fract(uv.y/3.6)))*mix(.72,1.,smoothstep(0.,7.,uv.y));
+          diffuseColor.rgb=mix(wallc,mix(vec3(.5,.56,.62),vec3(.62,.68,.74),style*.5),gWin);
         } else diffuseColor.rgb*=.5;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRo>0.?gRo:mix(roughnessFactor,.06,gWin);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRo>0.?gRo:mix(.88,.05,gWin);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=gRo>0.?metalnessFactor:mix(0.,.95,gWin);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gEm;');
   };
   return {
@@ -246,11 +266,13 @@ function applyLook(inCity) {
     sun.color.set(M.sunL[0]); sun.intensity = M.sunL[1]; sun.castShadow = M.shadows;
     if (envTex) envTex.dispose(); const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(new THREE.Mesh(sky.geometry, skyMat));
     skyU.uStars.value = 0; envTex = pm.fromScene(es, 0, .1, 2000).texture; skyU.uStars.value = k.stars; pm.dispose();
-    scene.environment = envTex; scene.environmentIntensity = M.env; rain.visible = !!M.rain; U.uExpo.value = M.expo; U.uBloom.value = .4; bright.uniforms.uThr.value = M.bloomT;
+    scene.environment = envTex; scene.environmentIntensity = M.env; scene.background = null; sky.visible = true;
+    const key = mapKey; loadSky(key).then((s) => { if (world.visible && mapKey === key) { scene.background = s.bg; scene.backgroundIntensity = M.bgI; scene.environment = s.env; sky.visible = false; } }).catch(() => {});
+    rain.visible = !!M.rain; U.uExpo.value = M.expo; U.uBloom.value = .4; bright.uniforms.uThr.value = M.bloomT;
     lightsOn = M.night; setLights();
   } else {
     scene.fog.color.set(0x0a0b0e); scene.fog.density = .012; hemi.color.set(0x8a94aa); hemi.groundColor.set(0x1c1c20); hemi.intensity = .55;
-    sun.color.set(0xffffff); sun.intensity = 1.5; sun.castShadow = true; scene.environment = studioEnv; scene.environmentIntensity = 1.15; rain.visible = false; U.uExpo.value = 1.05; U.uBloom.value = .35; bright.uniforms.uThr.value = 1.3;
+    sun.color.set(0xffffff); sun.intensity = 1.5; sun.castShadow = true; scene.background = null; scene.environment = studioEnv; scene.environmentIntensity = 1.15; rain.visible = false; U.uExpo.value = 1.05; U.uBloom.value = .35; bright.uniforms.uThr.value = 1.3;
     lightsOn = false; setLights();
   }
 }
@@ -271,7 +293,7 @@ function buildCity(force) {
       const n = hash(i, j, 3) < .45 ? 2 : 3, cell = 2 * HC / n, dn = .5 + .5 * Math.sin(i * .7 + 1.3 + M.seed) * Math.cos(j * .6 + .4);
       for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
         const h0 = hash(i * 7 + a, j * 7 + b, 4), h1 = hash(i * 7 + a, j * 7 + b, 5), hgt = h0 < .08 ? 4.5 : M.bH[0] + (M.bH[1] - M.bH[0]) * h0 * h0 * (.3 + 1.0 * dn);
-        const w = cell - 1.6 - (h1 < .3 ? 5 : 0), d = cell - 1.6 - (h1 > .75 ? 6 : 0), x = cx - HC + (a + .5) * cell, z = cz - HC + (b + .5) * cell, seed = 1 + Math.floor(h1 * 89), ch = .56 + h1 * .1, cs = .06 + h0 * .12, cl = M.night ? .13 + h1 * .15 : .42 + h1 * .3;
+        const w = cell - 1.6 - (h1 < .3 ? 5 : 0), d = cell - 1.6 - (h1 > .75 ? 6 : 0), x = cx - HC + (a + .5) * cell, z = cz - HC + (b + .5) * cell, seed = 1 + Math.floor(h1 * 89), ch = h1 < .5 ? .08 + h1 * .08 : .56 + h1 * .08, cs = .03 + h0 * .1, cl = M.night ? .3 + h1 * .2 : .5 + h1 * .3;
         box(x, .16, z, w, hgt, d, seed, ch, cs, cl, true);
         if (hgt > 55 && h1 > .35) box(x, .16 + hgt, z, w * .62, hgt * .26, d * .62, seed, ch, cs, cl, true);
       }
