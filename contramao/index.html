@@ -114,10 +114,19 @@
   #err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; font-size: 14px; }
 </style>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" } }
+{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/jsm/" } }
 </script>
 </head>
 <body>
+<div id="boot" style="position:fixed;left:12px;right:12px;bottom:12px;z-index:99;font:600 12px system-ui;color:#ffd24a;background:rgba(0,0,0,.75);border-radius:10px;padding:10px 12px;display:none"></div>
+<script>
+  (function () {
+    var b = document.getElementById('boot'), say = function (t) { b.style.display = 'block'; b.textContent = t; };
+    window.addEventListener('error', function (e) { if (!window.__game) say('O jogo não iniciou: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'erro ao carregar um arquivo')); }, true);
+    window.addEventListener('unhandledrejection', function (e) { if (!window.__game) say('O jogo não iniciou: ' + (e.reason && e.reason.message || e.reason)); });
+    setTimeout(function () { if (!window.__game && b.style.display === 'none') say('O jogo está demorando para carregar. Se continuar assim, recarregue a página.'); }, 12000);
+  })();
+</script>
 <div id="frame">
   <canvas id="c"></canvas>
 
