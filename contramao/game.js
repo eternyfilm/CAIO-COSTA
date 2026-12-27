@@ -115,9 +115,9 @@ const tile = (name, srgb) => { const t = texLoader.load(asset(`tex/${name}.jpg`)
 const TEX = { asphalt: tile('asphalt', true), asphaltN: tile('asphalt_n', false), pave: tile('pave', true), wall: tile('wall', true) };
 const skyCache = {};
 function loadSky(key) {
-  if (!skyCache[key]) skyCache[key] = Promise.all([new Promise((ok, no) => texLoader.load(asset(`tex/${key}_sky.jpg`), ok, undefined, no)), new Promise((ok, no) => new HDRLoader().load(asset(`tex/${key}_env.hdr`), ok, undefined, no))]).then(([bg, hdr]) => {
-    bg.mapping = hdr.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace;
-    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(hdr).texture; pm.dispose(); hdr.dispose(); return { bg, env };
+  if (!skyCache[key]) skyCache[key] = Promise.all([new Promise((ok, no) => texLoader.load(asset(`tex/${key}_sky.jpg`), ok, undefined, no)), new Promise((ok) => new HDRLoader().load(asset(`tex/${key}_env.hdr`), ok, undefined, () => ok(null)))]).then(([bg, hdr]) => {
+    bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace; if (hdr) hdr.mapping = bg.mapping;
+    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(hdr || bg).texture; pm.dispose(); if (hdr) hdr.dispose(); return { bg, env };
   });
   return skyCache[key];
 }
@@ -369,7 +369,7 @@ function placeCar(c, steerVis, roll, pitch, dt) {
   c.car.position.set(c.x, groundY(c.x, c.z), c.z); c.car.rotation.y = c.yaw;
   c.body.rotation.z = lerp(c.body.rotation.z, roll, 1 - Math.exp(-6 * dt)); c.body.rotation.x = lerp(c.body.rotation.x, pitch, 1 - Math.exp(-5 * dt));
   c.body.position.y = c.bodyY + Math.sin(simT * 21 + c.x) * .005 * Math.min(1, Math.abs(c.speed) / 20);
-  c.spin -= (c.fwd ?? c.speed) / c.def.rw * dt; for (const w of c.wheels) { w.w.rotation.x = c.spin; if (w.front) w.pivot.rotation.y = steerVis * .45; }
+  c.spin -= 20 * Math.tanh((c.fwd ?? c.speed) / c.def.rw / 20) * dt; for (const w of c.wheels) { w.w.rotation.x = c.spin; if (w.front) w.pivot.rotation.y = steerVis * .45; }
 }
 // Dois círculos por carro. Empurra "a" para fora de "b".
 function bump(a, b) {
@@ -453,7 +453,7 @@ const MODES = {
   vida: { name: 'Vida real', tag: 'COM REGRAS', desc: 'Cidade com trânsito, semáforo e limite de 80 km/h. Furou o vermelho, correu demais, bateu ou andou na contramão, a polícia vem atrás. Despiste ou seja detido.' },
   corrida: { name: 'Corrida', tag: 'CONTRA 4 RIVAIS', desc: 'Circuito de checkpoints pelas ruas, 3 km, largando em último. Sem trânsito e sem polícia.' },
   livre: { name: 'Livre', tag: 'SEM REGRAS', desc: 'A cidade é sua. Trânsito leve, nenhuma polícia, pontuação de drift pra quem gosta de andar de lado.' },
-  online: { name: 'Online', tag: 'ATÉ 8 JOGADORES', desc: 'Passeio livre com quem estiver com esta página aberta no mesmo mapa. Você e mais 7.' },
+  online: { name: 'Online', tag: 'ATÉ 8 JOGADORES', desc: 'Passeio livre com quem estiver com esta página aberta no mesmo mapa, você e mais 7. O botão Corrida chama todo mundo pro grid.' },
 };
 let mode = 'vida', state = 'home', paused = false, raceTime = 0, countT = 0, flash = 0, toastT = 0;
 let wanted = 0, fines = 0, evadeT = 0, bustT = 0, speedT = 0, wrongT = 0, cool = {}, inInter = false, escapes = 0;
@@ -518,7 +518,7 @@ const ROUTE = [[0, 0], [0, -3], [3, -3], [3, -1], [5, -1], [5, -5], [2, -5], [2,
 const gate = new THREE.Mesh(new THREE.TorusGeometry(8.4, .3, 8, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.6, .6), fog: false })); gate.visible = false; scene.add(gate);
 const segDir = (n) => { const a = ROUTE[n - 1], b = ROUTE[n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, l]; };
 const prog = (o) => o.cp >= ROUTE.length ? 999 : o.cp + 1 - clamp(Math.hypot(ROUTE[o.cp][0] - o.x, ROUTE[o.cp][1] - o.z) / segDir(o.cp)[2], 0, 1);
-function setGate() { const c = player.cp; gate.visible = mode === 'corrida' && (state === 'play' || state === 'count') && c < ROUTE.length; if (!gate.visible) return; gate.position.set(ROUTE[c][0], 4.6, ROUTE[c][1]); gate.rotation.y = segDir(c)[0] !== 0 ? Math.PI / 2 : 0; }
+function setGate() { const c = player.cp; gate.visible = racing() && (state === 'play' || state === 'count') && c < ROUTE.length; if (!gate.visible) return; gate.position.set(ROUTE[c][0], 4.6, ROUTE[c][1]); gate.rotation.y = segDir(c)[0] !== 0 ? Math.PI / 2 : 0; }
 function updateRace(dt, go) {
   const p = player;
   rivals.forEach((r, n) => {
@@ -548,16 +548,36 @@ async function netJoin() {
     const r = await roomNS.join('mapa-' + mapKey); if (mode === 'online' && state === 'play') { net = r; toast('Você está online', 'Quem abrir esta página no mesmo mapa aparece aqui.', 4); } else r.leave().catch(() => {});
   } catch (e) { net = null; if (mode === 'online' && state === 'play') toast('Não deu pra conectar', 'Você dirige sozinho por enquanto.', 4); }
 }
-function netLeave() { if (net) { net.leave().catch(() => {}); net = null; } for (const g of ghosts.values()) disposeCar(g); ghosts.clear(); netCount = 0; }
+// Corrida online: quem aperta o botão marca um horário de largada na própria presença; os outros veem e entram no grid.
+let netRace = null, raceSeen = 0, myRs = 0, myFt = 0;
+const racing = () => mode === 'corrida' || !!netRace;
+const popCount = (t) => { const el = $('count'); el.textContent = t; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); };
+function beginNetRace(start) {
+  raceSeen = start; const all = net.peers().filter((q) => q.kind === 'viewer'), me = all.find((q) => q.isMe), slot = Math.max(0, all.map((q) => q.peer).sort().indexOf(me ? me.peer : ''));
+  netRace = { start, go: false, last: 9, pos: 1, n: 1 }; myRs = start; myFt = 0;
+  resetCarAt(slot % 2 ? 6 : 2, -16 - Math.floor(slot / 2) * 10, 0); camPos.set(player.x, 3, player.z + 9); setGate(); toast('Corrida online', 'Todo mundo no grid. Largada em instantes.', 3);
+}
+function netRaceStep() {
+  const p = player, R = netRace, left = (R.start - Date.now()) / 1000;
+  if (left > 0) { const n = Math.ceil(left); if (n !== R.last && n <= 3) { R.last = n; popCount(n); } return; }
+  if (!R.go) { R.go = true; popCount('VAI'); }
+  if (p.cp < ROUTE.length && Math.hypot(ROUTE[p.cp][0] - p.x, ROUTE[p.cp][1] - p.z) < 17) { p.cp++; flash = .12; setGate(); }
+  const others = [...ghosts.values()].filter((o) => o.rs === R.start); R.n = others.length + 1; R.pos = 1 + others.filter((o) => o.ft > 0 || prog(o) > prog(p)).length;
+  if (p.cp >= ROUTE.length) { const t = (Date.now() - R.start) / 1000, pos = 1 + others.filter((o) => o.ft > 0 && o.ft < t).length; myFt = +t.toFixed(2); netRace = null; setGate(); toast(pos + 'º lugar', `Tempo ${fmt(t)}. A cidade é sua de novo.`, 6); }
+}
+$('bRace').addEventListener('click', () => { if (net && !netRace) beginNetRace(Date.now() + 8000); });
+function netLeave() { netRace = null; myRs = myFt = 0; if (net) { net.leave().catch(() => {}); net = null; } for (const g of ghosts.values()) disposeCar(g); ghosts.clear(); netCount = 0; }
 function netTick(dt) {
   if (!net) return; const p = player; netT += dt;
-  if (netT > .1) { netT = 0; net.presence({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.yaw.toFixed(3), v: +p.fwd.toFixed(1), c: { type: cfg.type, paint: cfg.paint, stripe: cfg.stripe, finish: cfg.finish, rim: cfg.rim, rimColor: cfg.rimColor, wing: cfg.wing, neon: cfg.neon, height: cfg.height } }).catch(() => {}); }
+  if (netT > .1) { netT = 0; net.presence({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.yaw.toFixed(3), v: +p.fwd.toFixed(1), rs: myRs, cp: p.cp, ft: myFt, c: { type: cfg.type, paint: cfg.paint, stripe: cfg.stripe, finish: cfg.finish, rim: cfg.rim, rimColor: cfg.rimColor, wing: cfg.wing, neon: cfg.neon, height: cfg.height } }).catch(() => {}); }
   const seen = new Set(); let n = 0;
   for (const peer of net.peers()) {
     if (peer.isMe || peer.kind !== 'viewer' || n >= 7) continue; const s = peer.presence;
     if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.abs(s.x) > 1e6 || Math.abs(s.z) > 1e6) continue; n++; seen.add(peer.peer);
     let g = ghosts.get(peer.peer); const key = JSON.stringify(s.c || 0).slice(0, 300);
     if (!g || g.key !== key) { if (g) disposeCar(g); g = Object.assign(buildCar(safeCfg(s.c)), { key, x: s.x, z: s.z, yaw: +s.y || 0, speed: 0, src: null }); scene.add(g.car); g.beams.forEach((b) => { b.visible = M.night; }); ghosts.set(peer.peer, g); }
+    g.rs = +s.rs || 0; g.cp = clamp(+s.cp | 0, 1, ROUTE.length); g.ft = +s.ft || 0;
+    if (!netRace && g.rs > raceSeen && g.rs - Date.now() > 1500 && g.rs - Date.now() < 20000) beginNetRace(g.rs);
     if (g.src !== s) { g.src = s; g.tx = s.x; g.tz = s.z; g.tyaw = Number.isFinite(+s.y) ? +s.y : 0; g.tv = clamp(+s.v || 0, -20, 90); }
   }
   for (const [id, g] of ghosts) {
@@ -812,7 +832,7 @@ function drawMini() {
   mx.strokeStyle = 'rgba(255,255,255,.5)'; mx.lineWidth = 16 * sc; mx.beginPath();
   for (let k = -4; k <= 4; k++) { const a = map((i0 + k) * P, p.z - 520), b = map((i0 + k) * P, p.z + 520), e = map(p.x - 520, (j0 + k) * P), f = map(p.x + 520, (j0 + k) * P); mx.moveTo(a[0], a[1]); mx.lineTo(b[0], b[1]); mx.moveTo(e[0], e[1]); mx.lineTo(f[0], f[1]); } mx.stroke();
   const dot = (x, z, col, r = 5) => { const [a, b] = map(x, z); mx.fillStyle = col; mx.beginPath(); mx.arc(a, b, r, 0, 7); mx.fill(); };
-  if (mode === 'corrida') { mx.strokeStyle = '#ffd24a'; mx.lineWidth = 5; mx.beginPath(); mx.moveTo(0, 0); for (let k = p.cp; k < ROUTE.length; k++) { const q = map(ROUTE[k][0], ROUTE[k][1]); mx.lineTo(q[0], q[1]); } mx.stroke(); rivals.forEach((r) => dot(r.x, r.z, '#ff5a4a')); if (p.cp < ROUTE.length) dot(ROUTE[p.cp][0], ROUTE[p.cp][1], '#ffd24a', 7); }
+  if (racing()) { mx.strokeStyle = '#ffd24a'; mx.lineWidth = 5; mx.beginPath(); mx.moveTo(0, 0); for (let k = p.cp; k < ROUTE.length; k++) { const q = map(ROUTE[k][0], ROUTE[k][1]); mx.lineTo(q[0], q[1]); } mx.stroke(); rivals.forEach((r) => { if (r.on) dot(r.x, r.z, '#ff5a4a'); }); if (p.cp < ROUTE.length) dot(ROUTE[p.cp][0], ROUTE[p.cp][1], '#ffd24a', 7); }
   for (const t of traffic) if (t.on) dot(t.x, t.z, 'rgba(255,255,255,.55)', 3);
   for (const c2 of police) if (c2.on) dot(c2.x, c2.z, Math.floor(simT * 5) % 2 ? '#ff3030' : '#3060ff', 6);
   for (const g of ghosts.values()) dot(g.x, g.z, '#5dffa0', 6);
@@ -825,10 +845,12 @@ function updateHud() {
   if (mode === 'corrida') { st.textContent = `${state === 'done' ? finishPos : lastPos}º de 5  ·  ${fmt(raceTime)}`; sub.textContent = p.cp < ROUTE.length ? `Checkpoint ${Math.max(0, p.cp - 1)} de ${ROUTE.length - 1}` : ''; arrow = p.cp < ROUTE.length; }
   else if (mode === 'vida') { st.textContent = ''; const s = document.createElement('span'); s.className = 'st'; s.textContent = '★'.repeat(wanted); const o = document.createElement('i'); o.textContent = '★'.repeat(5 - wanted); s.appendChild(o); st.appendChild(s); sub.textContent = wanted ? `Procurado  ·  Multas ${money(fines)}` : fines ? `Ficha limpa  ·  Multas ${money(fines)}` : 'Ficha limpa'; }
   else if (mode === 'livre') { st.textContent = `Drift ${Math.round(driftTotal).toLocaleString('pt-BR')} pts`; sub.textContent = driftCur > 0 ? `+${Math.round(driftCur)}` : `${(dist / 1000).toFixed(1)} km rodados`; }
+  else if (netRace) { st.textContent = netRace.go ? `${netRace.pos}º de ${netRace.n}  ·  ${fmt((Date.now() - netRace.start) / 1000)}` : 'Corrida online'; sub.textContent = `Checkpoint ${Math.max(0, p.cp - 1)} de ${ROUTE.length - 1}`; arrow = p.cp < ROUTE.length; }
   else { st.textContent = net ? `Online  ·  ${netCount + 1} de 8 na cidade` : 'Online  ·  sem conexão'; sub.textContent = net && !netCount ? 'Ninguém mais neste mapa agora' : ''; }
   eb.style.opacity = mode === 'vida' && wanted && evadeT > 0 ? 1 : 0; eb.firstChild.style.width = clamp(evadeT / 9, 0, 1) * 100 + '%';
   const ar = $('arrow'); ar.style.opacity = arrow ? .95 : 0;
   if (arrow) { const n = ROUTE[p.cp], want = Math.atan2(-(n[0] - p.x), -(n[1] - p.z)); ar.style.transform = `rotate(${-angDiff(want, p.yaw)}rad)`; }
+  $('bRace').style.display = mode === 'online' && net && !netRace ? '' : 'none';
   drawMini();
 }
 
@@ -847,7 +869,8 @@ function tick(now) {
       if (!wheelDrag) wheelAng = kS ? clamp(wheelAng - kS * 6 * dt, -WMAX * .8, WMAX * .8) : wheelAng * Math.exp(-7 * dt);
       let steer = clamp(-wheelAng / (WMAX * .8), -1, 1); if (opt.ctrl === 'inclinar' && !kS) { steer = -tilt; wheelAng = tilt * WMAX * .8; }
       gas = pedal.gas || keys.ArrowUp || keys.KeyW;
-      drivePlayer(dt, steer, gas, pedal.brake || keys.ArrowDown || keys.KeyS, pedal.hand || keys.Space); raceTime += dt; dist += p.speed * dt;
+      if (netRace && !netRace.go) { p.vx = p.vz = 0; drivePlayer(dt, steer, false, false, true); } else drivePlayer(dt, steer, gas, pedal.brake || keys.ArrowDown || keys.KeyS, pedal.hand || keys.Space);
+      raceTime += dt; dist += p.speed * dt;
     } else { drivePlayer(dt, 0, false, state === 'done', false); wheelAng *= Math.exp(-7 * dt); }
     updateTraffic(dt, mode === 'vida' ? 14 : mode === 'livre' ? 10 : 0);
     let hitT = false; for (const t of traffic) if (t.on && bump(p, t)) hitT = true;
@@ -857,7 +880,7 @@ function tick(now) {
       if (Math.abs(p.slip) > 4 && p.speed > 10) { driftCur += Math.abs(p.slip) * p.speed * dt * .35; driftT = 1.1; } else if (driftT > 0) { driftT -= dt; if (driftT <= 0) { driftTotal += driftCur; if (driftCur > 300) toast('Drift', `+${Math.round(driftCur)} pontos`, 1.4); driftCur = 0; } }
       if (p.hitV > 3) driftCur = 0;
     }
-    if (mode === 'online') netTick(dt);
+    if (mode === 'online') { netTick(dt); if (netRace && state === 'play') netRaceStep(); }
     if (p.hitV > 3) flash = Math.max(flash, Math.min(.3, p.hitV * .02)); p.hitV = 0;
     p.tailMat.emissiveIntensity = braking ? 6 : 1.6;
     placeCar(p, p.steer, clamp(-p.slip * .02 - p.steer * p.speed * .0012, -.07, .07), gas ? -.012 : braking ? .02 : .006, dt);
@@ -865,7 +888,7 @@ function tick(now) {
     city.ground.position.set(p.x, 0, p.z); sky.position.copy(camera.position);
     sun.target.position.set(p.x, 0, p.z); sun.position.copy(sun.target.position).addScaledVector(skyU.uSun.value, 230);
     rainMat.uniforms.uT.value = now / 1000; rainMat.uniforms.uCam.value.copy(camera.position);
-    if (mode === 'corrida') gate.rotation.z += dt * .6;
+    if (racing()) gate.rotation.z += dt * .6;
   }
   wheelEl.style.transform = `rotate(${wheelAng}rad)`;
 
