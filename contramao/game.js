@@ -18,7 +18,7 @@ const store = {
 };
 function safeCfg(c) {
   const d = defaultCfg(), o = Object.assign({}, d, c && typeof c === 'object' ? c : {});
-  if (!CARS[o.type]) o.type = d.type; if (!FINISHES[o.finish]) o.finish = d.finish;
+  if (!CARS[o.type] || !CARS[o.type].glb) o.type = d.type; if (!FINISHES[o.finish]) o.finish = d.finish;
   for (const k of ['paint', 'rimColor', 'neon', 'stripe']) o[k] = Number.isFinite(+o[k]) ? clamp(+o[k] | 0, 0, 0xffffff) : d[k];
   o.rim = clamp(+o.rim | 0, 0, 2); o.height = clamp(+o.height || 0, -1, 1); o.wing = !!o.wing;
   for (const k of ['eng', 'tires', 'brk']) o[k] = clamp(+o[k] | 0, 0, 3);
@@ -355,7 +355,7 @@ const mk = (c, isPolice) => { const o = Object.assign(buildCar(safeCfg(c), isPol
 const TCOL = [0xe8e9ec, 0x101216, 0x7a7f88, 0xc8102e, 0x1456d8, 0x5a0f1a, 0xf4d6c8, 0x1f8a4c];
 const traffic = Array.from({ length: 14 }, (_, i) => mk({ type: ['solene', 'bruto', 'solene', 'aspide'][i % 4], paint: TCOL[i % TCOL.length], rim: i % 3, rimColor: 0xc0c6d0, wing: false, finish: i % 5 === 0 ? 'fosco' : 'metal' }));
 const police = Array.from({ length: 3 }, (_, i) => mk({ type: i === 1 ? 'bruto' : 'solene' }, true));
-const rivals = [['ronin', 0xf4b6c8, 36], ['bruto', 0x6fd62a, 39], ['falcao', 0xff6a00, 42], ['vetor', 0xc8102e, 45]].map(([type, paint, v]) => Object.assign(mk({ type, paint, rim: 1, rimColor: 0x15171a }), { v, cp: 1 }));
+const rivals = [['supra', 0xf4b6c8, 36], ['supra', 0x6fd62a, 39], ['supra', 0xff6a00, 42], ['supra', 0xc8102e, 45]].map(([type, paint, v]) => Object.assign(mk({ type, paint, rim: 1, rimColor: 0x15171a }), { v, cp: 1 }));
 const ghosts = new Map();
 function setLights() { headLight.intensity = lightsOn ? 320 : 0; if (player.beams) player.beams.forEach((b) => { b.visible = lightsOn; }); for (const c of [...traffic, ...police, ...rivals]) c.beams.forEach((b) => { b.visible = lightsOn && M.night; }); $('bLight').classList.toggle('on', lightsOn); }
 function setPlayerCar() {
@@ -741,7 +741,7 @@ function renderGarage() {
   // opts: [valor, texto, subtexto, cor]; "field" é o campo da configuração que o grupo altera.
   const group = (field, opts, cls) => { const d = document.createElement('div'); d.className = 'row'; d.style.marginRight = '14px'; chips(d, opts, cfg[field], (v) => { cfg[field] = v; setPlayerCar(); renderGarage(); }, cls); o.appendChild(d); };
   const lvl = (name) => [0, 1, 2, 3].map((n) => [n, n ? `${name} ${n}` : `${name} original`]);
-  if (gTab === 'carro') group('type', Object.entries(CARS).map(([k, c]) => [k, c.name, c.cls]));
+  if (gTab === 'carro') group('type', Object.entries(CARS).filter(([, c]) => c.glb).map(([k, c]) => [k, c.name, c.cls]));
   if (gTab === 'pintura') { group('paint', PAINTS.map((c) => [c, '', null, hex(c)]), 'chip sw'); group('finish', Object.entries(FINISHES).map(([k, f]) => [k, f[0]])); group('stripe', STRIPES.map((c) => [c, c ? '' : '✕', null, c ? hex(c) : null]), 'chip sw'); }
   if (gTab === 'rodas') { group('rim', RIM_NAMES.map((n, i) => [i, n])); group('rimColor', RIM_COLORS.map((c) => [c, '', null, hex(c)]), 'chip sw'); }
   if (gTab === 'susp') group('height', [[1, 'Rebaixada', 'Mais estável'], [0, 'Original'], [-1, 'Elevada', 'Mais solta']]);
