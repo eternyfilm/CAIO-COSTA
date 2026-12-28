@@ -80,8 +80,8 @@ function resize() {
 }
 const pass = (m, target) => { fsq.material = m; renderer.setRenderTarget(target); renderer.render(fsScene, fsCam); };
 const VP = new THREE.Matrix4();
-function render() {
-  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+function render(sc = scene) {
+  renderer.setRenderTarget(rt); renderer.render(sc, camera);
   const q = QUAL[opt.q];
   if (q.bloom) { bright.uniforms.t.value = rt.texture; pass(bright, rtA); for (let i = 0; i < 2; i++) { blur.uniforms.t.value = rtA.texture; blur.uniforms.d.value.set(blur.userData.x * (1 + i), 0); pass(blur, rtB); blur.uniforms.t.value = rtB.texture; blur.uniforms.d.value.set(0, blur.userData.y * (1 + i)); pass(blur, rtA); } }
   U.uBloom.value = q.bloom ? .32 : 0; U.uInvProj.value.copy(camera.projectionMatrixInverse); U.uInvView.value.copy(camera.matrixWorld); U.uCam.value.copy(camera.position);
@@ -341,6 +341,7 @@ let veh = null, CAR = null;
 const startAt = (i) => { const s = S[i]; return { pos: { x: s.x, y: s.y + .25, z: s.z }, yaw: Math.atan2(-s.tx, -s.tz) }; };
 async function setupCar() {
   CAR = await loadCar(gltf, import.meta.url, qs.get('car') || ''); scene.add(CAR.car);
+  CAR.paint.color.set(store.get('cor.' + CAR.id, CAR.def.color || '#c8ccd0'));
   if (!CAR.ok) throw new Error('o modelo "' + CAR.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json');
   veh = createVehicle(RAPIER, world, { ...startAt(8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak }); applyTune();
 }
@@ -351,15 +352,46 @@ const blob = (() => { const c = document.createElement('canvas'); c.width = 128;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.renderOrder = 2; scene.add(m); return m; })();
 
 // ------------------------------------------------------------ luz do dia
-const skyCache = {}; let look = null;
+const skyCache = {}; let look = null, state = qs.has('play') ? 'play' : 'home';
 async function setLook(key) {
   const Lk = LOOKS[key]; opt.hora = key; store.set('hora', key);
   if (!skyCache[key]) skyCache[key] = Promise.all([new Promise((ok) => new HDRLoader().load(url(Lk.sky + '_env.hdr'), ok, undefined, () => ok(null))), new Promise((ok, no) => texL.load(url(Lk.sky + '_sky.jpg'), ok, undefined, () => no(new Error('céu não carregou'))))]).then(([hdr, bg]) => { bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.PMREMGenerator(renderer); if (hdr) hdr.mapping = bg.mapping; const env = pm.fromEquirectangular(hdr || bg).texture; pm.dispose(); return { bg, env }; });
   const { bg, env } = await skyCache[key]; look = Lk; scene.background = bg; scene.backgroundIntensity = Lk.bgI; scene.environment = env; scene.environmentIntensity = Lk.env;
   SUN.set(...Lk.sun).normalize(); sun.color.set(Lk.sunCol); sun.intensity = Lk.sunI; hemi.color.set(Lk.hemi[0]); hemi.groundColor.set(Lk.hemi[1]); hemi.intensity = Lk.hemi[2];
   const ext = Lk.sun[1] < .4 ? 62 : 44; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 20, far: 560 }); sun.shadow.camera.updateProjectionMatrix();
+  if (state === 'home') return;
   U.uSun.value.copy(SUN); U.uFog.value.set(...Lk.fog); U.uGlow.value.set(...Lk.glow); U.uDen.value = Lk.den; U.uExpo.value = Lk.expo; U.uGrade.value.set(...Lk.grade);
 }
+
+
+// ------------------------------------------------------------ tela inicial: garagem em 3D, com o carro de verdade
+const garage = new THREE.Scene(), HOME = { t: 0 };
+function buildGarage() {
+  const conc = (c, r) => new THREE.MeshStandardMaterial({ map: TEX.plaster, color: c, roughness: r });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: TEX.plaster, color: 0x2a2b30, roughness: .3, metalness: 0, envMapIntensity: 1.1 })); floor.receiveShadow = true; garage.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(70, 70).rotateX(Math.PI / 2), conc(0x2a2b2e, .95)); ceil.position.y = 3.5; garage.add(ceil);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(70, 3.5), conc(0x3a3b3e, .95)); wall.position.set(0, 1.75, 24); wall.rotation.y = Math.PI; garage.add(wall);
+  // faixa de segurança amarela e preta nos pilares
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#8a8b8c'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#f5c400'; for (let i = -2; i < 4; i++) { x.beginPath(); x.moveTo(i * 64, 128); x.lineTo(i * 64 + 32, 128); x.lineTo(i * 64 + 96, 0); x.lineTo(i * 64 + 64, 0); x.fill(); }
+  const chev = new THREE.CanvasTexture(c); chev.colorSpace = THREE.SRGBColorSpace; chev.wrapS = chev.wrapT = THREE.RepeatWrapping; chev.repeat.set(1, 1.6);
+  const pm = conc(0x8d8e90, .9), bm = new THREE.MeshStandardMaterial({ map: chev, roughness: .7 }), pg = new THREE.BoxGeometry(.9, 3.5, .9), bg = new THREE.BoxGeometry(.92, 1.25, .92);
+  for (const px of [-11, -4.6, 4.6, 11]) for (const pz of [4.5, 11, 17.5]) { const p = new THREE.Mesh(pg, pm); p.position.set(px, 1.75, pz); p.castShadow = p.receiveShadow = true; const b = new THREE.Mesh(bg, bm); b.position.set(px, 1.45, pz); garage.add(p, b); }
+  // réguas de luz no teto: são elas que desenham os reflexos na pintura
+  const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 4.2, 4.5) });
+  for (const [lx, rz] of [[-3.2, .16], [0, .16], [3.2, .16], [7.4, .16]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.11, .04, 30), lm); l.position.set(lx, 3.46, 7); l.rotation.y = rz; garage.add(l); }
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(.2, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe0b000, roughness: .5 })); line.position.set(-3.1, .004, 4); line.rotation.y = .16; garage.add(line);
+  const pmr = new THREE.PMREMGenerator(renderer); garage.environment = pmr.fromScene(garage, .03).texture; pmr.dispose(); garage.environmentIntensity = .7; garage.background = new THREE.Color(0x030304);
+  const key = new THREE.SpotLight(0xffffff, 46, 30, .75, .7, 1.4); key.position.set(-2.5, 3.35, -3.5); key.target.position.set(.2, .3, .2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0005; key.shadow.radius = 5;
+  const rim = new THREE.SpotLight(0xffd9a0, 14, 30, .5, .9, 1.4); rim.position.set(5, 3.2, 5); rim.target.position.set(0, 1.1, .5);
+  garage.add(key, key.target, new THREE.HemisphereLight(0x8890a0, 0x202020, .25));
+}
+function garageUniforms() { U.uFog.value.set(.012, .012, .016); U.uGlow.value.set(.012, .012, .016); U.uDen.value = .016; U.uExpo.value = .82; U.uGrade.value.set(1, 1, 1.02); U.uBlur.value = 0; U.uSpeed.value = .6; U.uCar.value.set(.5, .5, 0); }
+// progresso real: cada metro rodado vale experiência, e o nível sai dela
+const prog = { xp: store.get('xp', 0), nome: store.get('nome', 'PILOTO'), saved: 0 };
+function drawProfile() { const lvl = 1 + Math.floor(Math.sqrt(prog.xp / 2000)), a = (lvl - 1) ** 2 * 2000, b = lvl ** 2 * 2000; $('pNome').textContent = prog.nome; $('pNivelTxt').textContent = 'NV. ' + lvl; $('pBar').style.width = clamp((prog.xp - a) / (b - a), 0, 1) * 100 + '%'; $('pMoedas').textContent = Math.floor(prog.xp / 10).toLocaleString('pt-BR'); }
+function drawCarCard() { const d = CAR.def; $('creditos').textContent = [d.credit, 'Objetos de rua: syedraza (Sketchfab), CC BY 4.0', 'Vegetação, pedras, texturas e céus: Poly Haven, CC0'].filter(Boolean).join(' · '); $('cMarca').textContent = (d.brand || '').toUpperCase(); $('cNome').textContent = (d.name || CAR.id).toUpperCase(); $('cSpec').textContent = [d.year, d.cv ? d.cv + ' CV' : '', d.drive].filter(Boolean).join('  •  '); }
+function goHome() { state = 'home'; document.body.classList.add('home'); $('menu').classList.remove('open'); garage.add(CAR.car, blob); CAR.car.position.set(0, 0, 0); CAR.car.rotation.set(0, 0, 0); CAR.body.rotation.set(0, 0, 0); CAR.body.position.y = 0; CAR.wheels.forEach((w) => { w.pivot.position.y = w.y0; w.pivot.rotation.y = w.front ? .32 : 0; }); blob.position.set(0, .012, 0); blob.rotation.set(0, 0, 0); blob.quaternion.identity(); blob.scale.set(CAR.dim.x * 1.25, 1, CAR.dim.z * 1.14); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
+async function goPlay() { state = 'play'; document.body.classList.remove('home'); $('garagem').classList.remove('open'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
 
 // ------------------------------------------------------------ entrada e menu
 const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0 }; let steerIn = 0, camMode = 0, camSnap = true;
@@ -380,6 +412,11 @@ function refreshMenu() {
   chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; refreshMenu(); });
   chips($('mStats'), [[true, 'Mostrar'], [false, 'Ocultar']], opt.stats, () => { toggleStats(); refreshMenu(); });
 }
+$('hJogar').addEventListener('click', goPlay); $('hConfig').addEventListener('click', toggleMenu); $('mHome').addEventListener('click', goHome);
+$('hGaragem').addEventListener('click', () => { $('garagem').classList.toggle('open'); });
+$('hMulti').addEventListener('click', () => { const t = $('toast'); t.textContent = 'O multiplayer está na versão principal. Entra no Next-Gen depois de validar este protótipo.'; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = 'none'; }, 4200); });
+$('perfil').addEventListener('click', () => { const n = prompt('Seu nome de piloto', prog.nome); if (n && n.trim()) { prog.nome = n.trim().slice(0, 14).toUpperCase(); store.set('nome', prog.nome); drawProfile(); } });
+for (const hex of ['#aeb1b5', '#f2f2ee', '#101114', '#3a3d42', '#ffd400', '#c1121f', '#1f4fa8', '#2f6b3a']) { const b = document.createElement('button'); b.style.background = hex; b.setAttribute('aria-label', 'Cor ' + hex); b.addEventListener('click', () => { CAR.paint.color.set(hex); store.set('cor.' + CAR.id, hex); }); $('gCores').appendChild(b); }
 $('bMenu').addEventListener('click', toggleMenu); $('mClose').addEventListener('click', toggleMenu); $('mReset').addEventListener('click', () => { reset(); toggleMenu(); }); $('mPadrao').addEventListener('click', () => { opt.tune = {}; store.set('tune.' + opt.perfil, {}); applyTune(); refreshMenu(); });
 
 // ------------------------------------------------------------ som: vento e rodagem, que crescem com a velocidade
@@ -415,8 +452,9 @@ function updateCam(dt) {
 say('Carregando céu e carro…');
 resize(); addEventListener('resize', resize);
 await Promise.all([setLook(opt.hora), setupCar()]);
-buildGrass();
+buildGrass(); buildGarage();
 for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
+if (state === 'home') goHome();
 $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 600);
 dress().then(() => { window.__next.dressed = true; }).catch((e) => { $('toast').textContent = 'Parte do cenário não carregou: ' + e.message; $('toast').style.display = 'block'; });
 if (!TOUCH) setTimeout(() => { $('keys').style.opacity = 0; }, 9000);
@@ -425,6 +463,11 @@ $('stats').style.display = opt.stats ? 'block' : 'none';
 const bodyTilt = { r: 0, p: 0 }; let last = performance.now(), acc = 0, fN = 0, fT = 0, ms = 0, lastV = 0; const PV = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; const t0 = performance.now();
+  if (state === 'home') { // garagem: câmera baixa de três quartos, com um vai e vem lento
+    HOME.t += dt; const a = -.62 + Math.sin(HOME.t * .22) * .07, d = 6.3, w = renderer.domElement.width, h = renderer.domElement.height, wide = w > h * 1.15;
+    camera.position.set(Math.sin(a) * d, .92 + Math.sin(HOME.t * .17) * .05, -Math.cos(a) * d); camera.up.set(0, 1, 0); camera.lookAt(0, .62, 0); camera.fov = wide ? 30 : 48; camera.setViewOffset(w, h, wide ? -w * .17 : 0, wide ? -h * .04 : h * .12, w, h);
+    U.uTime.value = (now / 1000) % 100; renderer.info.reset(); render(garage); return; }
+  prog.xp += veh.speed * dt; if (prog.xp - prog.saved > 400) { prog.saved = prog.xp; store.set('xp', Math.round(prog.xp)); }
   const kS = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0); const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);
   const inp = { steer: steerIn, gas: (keys.ArrowUp || keys.KeyW || pad.gas) ? 1 : 0, brake: (keys.ArrowDown || keys.KeyS || pad.brk) ? 1 : 0, hb: !!(keys.Space || pad.hb), drift: !!(keys.ShiftLeft || keys.ShiftRight) };
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;

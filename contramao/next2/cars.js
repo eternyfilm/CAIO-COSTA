@@ -31,5 +31,5 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     spec.push({ x: ctr.x, z: ctr.z, front: k[0] === 'F', radius }); }
   body.add(fit);
   const bb = new THREE.Box3().setFromObject(fit), dim = bb.getSize(new THREE.Vector3());
-  return { car, body, wheels, spec, def: d, id: key, dim, radius: spec.length ? spec.reduce((a, s) => a + s.radius, 0) / spec.length : .34, ok: spec.length === 4 };
+  return { car, body, wheels, spec, paint, def: d, id: key, dim, radius: spec.length ? spec.reduce((a, s) => a + s.radius, 0) / spec.length : .34, ok: spec.length === 4 };
 }

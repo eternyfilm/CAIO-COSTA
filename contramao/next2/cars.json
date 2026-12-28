@@ -1,7 +1,45 @@
 {
-  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit.",
-  "default": "supra",
+  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, e os dados do cartão da tela inicial: brand, name, year, cv, drive.",
+  "default": "m4",
   "cars": {
-    "supra": { "name": "Supra DKZ", "file": "../models/supra.glb", "wheels": ["WHEEL_"], "spin": "SPIN_", "paint": ["PAINTMAIN"], "color": "#f4b6c8", "mass": 1450, "peak": 520, "credit": "Modelo 3D: TRINIKZ, CC BY-NC 4.0" }
+    "m4": {
+      "brand": "BMW",
+      "name": "M4 F82",
+      "year": 2014,
+      "cv": 431,
+      "drive": "RWD",
+      "file": "cars/m4.glb",
+      "length": 4.67,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "body_001"
+      ],
+      "color": "#aeb1b5",
+      "mass": 1570,
+      "peak": 550,
+      "credit": "Modelo 3D do BMW M4 F82: 3D Cars Studio (Sketchfab), CC BY 4.0"
+    },
+    "supra": {
+      "name": "Supra MK4",
+      "file": "../models/supra.glb",
+      "wheels": [
+        "WHEEL_"
+      ],
+      "spin": "SPIN_",
+      "paint": [
+        "PAINTMAIN"
+      ],
+      "color": "#aeb1b5",
+      "mass": 1450,
+      "peak": 520,
+      "credit": "Modelo 3D: TRINIKZ, CC BY-NC 4.0",
+      "brand": "Toyota",
+      "year": 1998,
+      "cv": 530,
+      "drive": "RWD"
+    }
   }
 }
