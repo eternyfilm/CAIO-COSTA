@@ -52,7 +52,8 @@
         "rear": 0.3,
         "front": false
       },
-      "cyl": 16
+      "cyl": 16,
+      "voz": 8
     },
     "supra": {
       "name": "Supra MK4",

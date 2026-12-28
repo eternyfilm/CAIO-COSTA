@@ -23,7 +23,7 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   const c = box.getCenter(new THREE.Vector3()); if (len || d.recenter) fit.position.set(-c.x, -box.min.y, -c.z); fit.updateMatrixWorld(true);
   // materiais: pintura com verniz, o resto recebe o reflexo do ambiente
   const paint = new THREE.MeshPhysicalMaterial({ color: d.color || '#c8ccd0', metalness: .6, roughness: .34, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.2 });
-  src.traverse((x) => { if (!x.isMesh) return; x.castShadow = true; x.receiveShadow = true; const m = x.material; if ((d.paint || []).includes(m.name)) x.material = paint; else if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.1; });
+  src.traverse((x) => { if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = true; const m = x.material; if ((d.paint || []).includes(m.name)) x.material = paint; else if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.1; });
   // rodas: nós indicados em cars.json, ou achados pelo nome; ficam os mais altos na hierarquia
   const pats = d.wheels, isWheel = (n) => pats ? pats.some((p) => n.name.includes(p)) : WHEEL_RE.test(n.name) && !/steer|volante/i.test(n.name);
   let nodes = []; src.traverse((x) => { if (isWheel(x)) { let p = x.parent, nested = false; while (p) { if (isWheel(p)) nested = true; p = p.parent; } if (!nested) nodes.push(x); } });
@@ -48,5 +48,8 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     const all = new THREE.Box3().setFromObject(fit), W = all.max.x - all.min.x, Lz = all.max.z - all.min.z; spec.length = 0; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) spec.push({ x: sx * W * .41, z: sz * Lz * .3, front: sz < 0, radius: .33 }); found = ''; }
   body.add(d.auto ? fit.parent : fit);
   const bb = new THREE.Box3().setFromObject(fit), dim = bb.getSize(new THREE.Vector3());
+  { // a sombra vem de duas caixas invisíveis em vez de redesenhar o carro inteiro (centenas de milhares de triângulos) na passada de sombra
+    const pm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), mk = (w, h, l, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), pm); m.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + y, (bb.min.z + bb.max.z) / 2 + z); m.castShadow = true; m.userData.proxy = true; m.raycast = () => {}; body.add(m); };
+    mk(dim.x * .9, dim.y * .42, dim.z * .97, dim.y * .4, 0); mk(dim.x * .74, dim.y * .4, dim.z * .46, dim.y * .78, dim.z * .05); }
   return { wheelsBy: found, car, body, wheels, spec, paint, def: d, id: key, dim, radius: spec.length ? spec.reduce((a, s) => a + s.radius, 0) / spec.length : .34, ok: spec.length === 4 };
 }

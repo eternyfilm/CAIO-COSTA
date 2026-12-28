@@ -447,11 +447,11 @@ function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clear
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
 const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
-  loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); c.car.traverse((o) => { if (o.isMesh) o.castShadow = true; }); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
+  loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
   try { await goPlay(); await modes.start(mode, arg); } catch (e) { modes.stop(); toast((mode === 'online' ? 'Não deu para conectar: ' : 'Não deu para iniciar o modo: ') + e.message + '. Você está no modo Livre.', 5); } carBusy = false; }
-function goHome() { modes.stop(); state = 'home'; document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
+function goHome() { if (au && au.ctx) au.master.gain.setTargetAtTime(0, au.ctx.currentTime, .08); modes.stop(); state = 'home'; document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
 async function goPlay() { state = 'play'; document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
 
 // ------------------------------------------------------------ entrada e menu
@@ -514,10 +514,40 @@ for (const hex of ['#aeb1b5', '#f2f2ee', '#101114', '#3a3d42', '#ffd400', '#c112
 $('bMenu').addEventListener('click', toggleMenu); $('mClose').addEventListener('click', toggleMenu); $('mReset').addEventListener('click', () => { reset(); toggleMenu(); }); $('mPadrao').addEventListener('click', () => { opt.tune = {}; store.set('tune.' + opt.perfil, {}); applyTune(); refreshMenu(); });
 
 // ------------------------------------------------------------ som: vento e rodagem, que crescem com a velocidade
-let au = null;
-function audioOn() { if (au) return; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), n = ctx.sampleRate * 2, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const mk = (type, f, q) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q; const gn = ctx.createGain(); gn.gain.value = 0; src.connect(flt); flt.connect(gn); gn.connect(ctx.destination); src.start(); return { flt, gn }; }; const out = ctx.createGain(); out.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = 1.1; const sh = ctx.createWaveShaper(), cv = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 255.5 - 1; cv[i] = Math.tanh(x * 2.6); } sh.curve = cv;
-    const eng = [['sawtooth', .5, .55], ['sawtooth', 1, .5], ['square', 1.006, .16], ['sawtooth', 2, .16], ['triangle', .25, .5]].map(([type, mul, g]) => { const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = type; gn.gain.value = g; o.connect(gn); gn.connect(sh); o.start(); return { o, mul }; }); sh.connect(lp); lp.connect(out); out.connect(ctx.destination);
-    au = { ctx, wind: mk('bandpass', 500, .6), road: mk('lowpass', 180, .4), intake: mk('bandpass', 900, 1.2), eng, lp, out }; } catch (e) { au = {}; } }
+// ---- som: um barramento mestre, motor por ordens do ciclo de 4 tempos, ruído de combustão, estouros, pneu
+let au = null, thr = 0, thrPrev = 0, popT = 0;
+function engWave(ctx, cyl) { // espectro em múltiplos da frequência do CICLO (rpm/120): pico na ordem de explosão e "sujeira" nas meias ordens
+  const N = 96, re = new Float32Array(N), im = new Float32Array(N); let s = cyl * 7919; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let k = 1; k < N; k++) { const o = k / cyl; let a = .1 / (1 + o * o); if (k % cyl === 0) a = 1 / o ** 1.1; else if (2 * k % cyl === 0) a = .45 / o;
+    a *= .6 + .8 * rnd(); const ph = rnd() * 6.283; re[k] = a * Math.cos(ph); im[k] = a * Math.sin(ph); }
+  return ctx.createPeriodicWave(re, im); }
+function audioOn() {
+  if (au) { if (au.ctx && au.ctx.state !== 'running') au.ctx.resume(); return; }
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), sr = ctx.sampleRate;
+    const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+    const F = (type, f, q, db, to) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = db; b.connect(to); return b; };
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ctx.destination); const master = G(opt.som ? 1 : 0, comp);
+    const buf = ctx.createBuffer(1, sr * 2, sr), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = (type, f, q, to) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; const gn = G(0, to), flt = F(type, f, q, 0, gn); s.connect(flt); s.start(0, Math.random() * 2); return { flt, gn }; };
+    const out = G(0, master), lp = F('lowpass', 600, .8, 0, out);
+    const f1 = F('peaking', 140, 1.4, 9, F('peaking', 520, 2, 7, F('peaking', 2300, 2.5, 5, lp))); // ressonâncias FIXAS do escape: o tom sobe, o timbre do cano fica
+    const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(1.8 * x + .35 * x * x); } sh.curve = cv; sh.oversample = '2x'; sh.connect(f1);
+    const drive = G(.4, sh), osc = ctx.createOscillator(), osc2 = ctx.createOscillator(); osc.connect(drive); osc2.detune.value = 9; osc2.connect(G(.6, drive)); osc.start(); osc2.start();
+    const rasp = noise('bandpass', 1700, .7, f1), raspAmt = G(0); osc.connect(raspAmt); raspAmt.connect(rasp.gn.gain); // ruído pulsando no ritmo das explosões
+    au = { ctx, master, out, lp, drive, osc, osc2, raspAmt, pop: noise('bandpass', 260, 1.2, master), tire: noise('bandpass', 1150, 7, master), wind: noise('bandpass', 500, .6, master), road: noise('lowpass', 180, .4, master), cyl: 0 };
+  } catch (e) { au = {}; } }
+function audioFrame(dt, now, veh, inp, CAR, opt, k01, state) {
+  if (!au || !au.ctx) return; const tt = au.ctx.currentTime, on = state === 'play' ? 1 : 0, S = (p, v, tc) => p.setTargetAtTime(v, tt, tc);
+  const cyl = CAR.def.voz || CAR.def.cyl || 6; if (au.cyl !== cyl) { au.cyl = cyl; const w = engWave(au.ctx, cyl); au.osc.setPeriodicWave(w); au.osc2.setPeriodicWave(w); }
+  const r = clamp((veh.rpm - 900) / 6400, 0, 1); thr = lerp(thr, inp.gas, 1 - Math.exp(-(inp.gas ? 9 : 5) * dt));
+  const ev = CAR.def.cyl === 0, lim = !ev && inp.gas && veh.rpm > REDLINE - 60 && Math.sin(now * .09) < 0 ? .25 : 1, cut = ev ? .25 : veh.shiftT > 0 ? .3 : 1, f = ev ? 30 + veh.speed * 5 : veh.rpm / 120 * (1 + (Math.random() - .5) * .03 * (1 - r) ** 3);
+  S(au.master.gain, opt.som ? 1 : 0, .05); S(au.osc.frequency, f, .025); S(au.osc2.frequency, f, .025);
+  S(au.drive.gain, .35 + .9 * thr, .04); S(au.lp.frequency, 350 + 900 * r + thr * (1200 + 3800 * r), .05); S(au.raspAmt.gain, .5 * thr * r, .05);
+  S(au.out.gain, on * (.1 + .16 * thr + .06 * r) * cut * lim, .03);
+  if (thrPrev && !inp.gas && r > .55) popT = .6; thrPrev = inp.gas; if (popT > 0) { popT -= dt; if (on && Math.random() < dt * 9) { au.pop.gn.gain.setValueAtTime(.3, tt); au.pop.gn.gain.exponentialRampToValueAtTime(.001, tt + .05); } }
+  S(au.tire.gn.gain, on * .12 * clamp((Math.abs(veh.slip) - .25) * 2, 0, 1) * Math.min(1, veh.speed / 8), .06); S(au.tire.flt.frequency, 950 + 500 * k01, .1);
+  S(au.wind.gn.gain, on * .22 * k01 ** 1.6, .1); S(au.wind.flt.frequency, 380 + 1500 * k01, .1); S(au.road.gn.gain, on * .3 * Math.min(1, veh.speed / 35), .1); S(au.road.flt.frequency, 120 + 260 * k01, .1); }
 
 // ------------------------------------------------------------ câmera: baixa e próxima, com atraso, recuo sob aceleração e FOV por velocidade
 const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, dist: 4.4, fov: 55, aLong: 0, uPrev: 0, kick: 0, roll: 0 }, T3 = new THREE.Vector3(), Q = new THREE.Quaternion(), FW = new THREE.Vector3(), UP = new THREE.Vector3();
@@ -568,6 +598,7 @@ function frame(now) {
   const kD = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0), kS = kD || pad.steer; const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (!kD && pad.steerOn ? 16 : kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);
   const inp = { steer: steerIn, gas: (keys.ArrowUp || keys.KeyW || pad.gas) ? 1 : 0, brake: (keys.ArrowDown || keys.KeyS || pad.brk) ? 1 : 0, hb: !!(keys.Space || pad.hb), drift: !!(keys.ShiftLeft || keys.ShiftRight || pad.drift) };
   modes.update(dt, inp);
+  { const off = Math.abs(locate(veh.body.translation().x, veh.body.translation().z).lat) > WIDE + .6; if (off !== veh.offRoad) { veh.offRoad = off; veh.body.setLinearDamping(off ? .2 : 0); } } // grama tira ritmo sem travar
   { const q = veh.body.rotation(), upY = 1 - 2 * (q.x * q.x + q.z * q.z), trying = inp.gas && !inp.brake && !inp.hb; stuck.t = (trying && veh.speed < 1.1) || upY < .35 ? stuck.t + dt : 0; if (veh.body.translation().y < -3) stuck.t = 9;
     if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
@@ -585,9 +616,7 @@ function frame(now) {
   // máscara do motion blur em volta do carro, e intensidade pela velocidade
   PV.set(t.x, t.y + .6, t.z).project(camera); U.uCar.value.set(PV.x * .5 + .5, PV.y * .5 + .5, camMode === 2 ? 0 : .2 * (5 / cam.dist) * (55 / camera.fov)); const k01 = Math.min(1, veh.speed / 80);
   U.uBlur.value = opt.blur ? Math.min(1, (1 / 60) / Math.max(dt, 1e-3)) * .55 * sstep(8, 45, veh.speed) : 0; U.uSpeed.value = k01;
-  if (au && au.ctx) { const tt = au.ctx.currentTime; au.wind.gn.gain.setTargetAtTime(.22 * k01 ** 1.6, tt, .1); au.wind.flt.frequency.setTargetAtTime(380 + 1500 * k01, tt, .1); au.road.gn.gain.setTargetAtTime(.3 * Math.min(1, veh.speed / 35), tt, .1); au.road.flt.frequency.setTargetAtTime(120 + 260 * k01, tt, .1);
-    const ev = CAR.def.cyl === 0, cyl = CAR.def.cyl || 6, f = ev ? 90 + veh.speed * 16 : veh.rpm / 60 * cyl / 2, g = inp.gas, cut = veh.shiftT > 0 ? .45 : 1; for (const e of au.eng) e.o.frequency.setTargetAtTime(f * e.mul, tt, .03);
-    au.lp.frequency.setTargetAtTime((260 + veh.rpm * (.1 + .22 * g)) * (cyl <= 4 ? 1.25 : 1), tt, .05); au.out.gain.setTargetAtTime(opt.som === false ? 0 : (.055 + .1 * g + .035 * veh.rpm / 7000) * cut * (ev ? .22 : 1), tt, .04); au.intake.gn.gain.setTargetAtTime(.05 * g * veh.rpm / 7000, tt, .08); au.intake.flt.frequency.setTargetAtTime(500 + veh.rpm * .22, tt, .08); }
+  audioFrame(dt, now, veh, inp, CAR, opt, k01, state);
   renderer.info.reset(); render();
   $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : veh.gear; $('rpm').firstChild.style.width = clamp(veh.rpm / REDLINE, 0, 1) * 100 + '%';
   ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }

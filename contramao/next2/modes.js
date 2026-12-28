@@ -15,7 +15,7 @@ export function createModes(ctx) {
   async function proto() { if (!M.proto) M.proto = await ctx.loadNpc(); return M.proto; }
   function cloneCar(color) {
     const P = M.proto, obj = P.car.clone(true), mat = P.paint.clone(); mat.color.set(color); const spins = [];
-    obj.traverse((o) => { if (o.isMesh && o.material === P.paint) o.material = mat; if (o.userData.spin) spins.push(o); if (o.isMesh) o.castShadow = true; });
+    obj.traverse((o) => { if (o.isMesh && o.material === P.paint) o.material = mat; if (o.userData.spin) spins.push(o); });
     return { obj, spins, mat };
   }
   function addNpc(o) {
@@ -59,12 +59,14 @@ export function createModes(ctx) {
     if (!R.go) { inp.gas = 0; inp.brake = 0; inp.hb = true; const n = Math.ceil(-R.t); $('count').textContent = n > 3 ? '' : n > 0 ? n : 'VAI'; if (R.t >= 0) { R.go = true; setTimeout(() => { $('count').style.display = 'none'; }, 700); } }
     for (const n of npcs) { if (n.kind !== 'rival') continue;
       if (R.go && !n.done) { const vt = Math.min(64 * n.skill, curveSpeed(n.s, 1, 11.5 * n.skill)); n.v += clamp(vt - n.v, -13 * dt, 7.2 * n.skill * dt);
-        for (const o of npcs) if (o !== n && o.s > n.s && o.s - n.s < 7 && Math.abs(o.lat - n.lat) < 1.7) n.v = Math.min(n.v, o.v); // não atravessa o rival da frente
-        if (P.s > n.s && P.s - n.s < 7 && Math.abs(P.lat - n.lat) < 1.7) n.v = Math.min(n.v, Math.max(ctx.veh().speed, 4));
+        // quem vem mais rápido troca de faixa para passar (rival ou jogador); só freia se não der tempo de desviar
+        let block = null; for (const o of npcs) if (o !== n && o.kind === 'rival' && o.s > n.s && o.s - n.s < 22 && o.v < n.v + 1 && Math.abs(o.lat - n.lat) < 2) { block = o; if (o.s - n.s < 7 && Math.abs(o.lat - n.lat) < 1.7) n.v = Math.min(n.v, o.v); }
+        const pv = ctx.veh().speed, pd = P.s - n.s; if (pd > -3 && pd < 34 && pv < n.v + 1 && Math.abs(P.lat - n.lat) < 2.4) { block = { lat: P.lat }; if (pd < 8 && Math.abs(P.lat - n.lat) < 1.9) n.v = Math.min(n.v, Math.max(pv, 0)); }
+        if (block) n.latT = block.lat > 0 ? -2.4 : 2.4; n.lat += clamp(n.latT - n.lat, -3.2 * dt, 3.2 * dt);
         n.s += n.v * dt; if (n.s >= R.finish) { n.done = R.t; R.order.push('r'); } }
       else if (n.done) { n.v = Math.max(0, n.v - 9 * dt); n.s += n.v * dt; }
       place(n, dt); }
-    if (R.done) return;
+    if (R.done) { inp.gas = 0; inp.brake = ctx.veh().speed > 1.5 ? .7 : 0; inp.hb = true; return; }
     R.pos = 1 + npcs.filter((n) => n.kind === 'rival' && (n.done || n.s > P.s)).length;
     if (R.go) hud(R.pos + 'º / 5', fmt(R.t) + '  ·  faltam ' + (Math.max(0, R.finish - P.s) / 1000).toFixed(2).replace('.', ',') + ' km');
     if (R.go && P.s >= R.finish) { R.done = true; const pos = 1 + R.order.length, gain = [9000, 6000, 4000, 2500, 1500][pos - 1]; prog.xp += gain; ctx.saveProg(); result(pos + 'º LUGAR', 'Tempo ' + fmt(R.t) + '  ·  +' + (gain / 10).toLocaleString('pt-BR') + ' moedas', pos === 1 ? 'Vitória' : 'Corrida'); }
