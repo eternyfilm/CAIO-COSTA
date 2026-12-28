@@ -51,9 +51,10 @@
   #padL { left: max(18px, env(safe-area-inset-left)); } #padR { right: max(18px, env(safe-area-inset-right)); }
   .pad button { width: 70px; height: 70px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(8,9,11,.35); color: rgba(255,255,255,.6); font-size: 20px; padding: 0; }
   .pad button.hit { background: rgba(255,212,0,.22); border-color: var(--y); color: var(--y); } #bGas { height: 112px; border-radius: 36px; } #bHb, #bDrift { width: 58px; height: 58px; font: italic 900 10px/1 var(--f); letter-spacing: .04em; }
-  #steerZone { position: fixed; left: 0; bottom: 0; width: 40vw; height: 72vh; display: none; touch-action: none; } .touch #steerZone { display: block; } .home #steerZone, .home #steerKnob { display: none !important; }
-  #steerZone span { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(34px, env(safe-area-inset-bottom)); font: italic 800 11px/1 var(--f); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); padding: 14px 16px; border: 2px solid rgba(255,255,255,.4); border-radius: 30px; background: rgba(8,9,11,.35); }
-  #steerKnob { position: fixed; width: 150px; height: 6px; margin: -3px 0 0 -75px; border-radius: 3px; background: rgba(255,255,255,.28); opacity: 0; pointer-events: none; transition: opacity .15s; } #steerKnob::after { content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: var(--y); transform: translateX(var(--dx, 0px)); }
+  #steerZone { position: fixed; left: 0; bottom: 0; width: 42vw; height: 78vh; display: none; touch-action: none; } .touch #steerZone { display: block; } .home #steerZone, .home #setas { display: none !important; }
+  #volante { position: absolute; left: max(26px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(34vh, 150px); height: min(34vh, 150px); color: rgba(255,255,255,.82); filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); pointer-events: none; } #volante svg { width: 100%; height: 100%; display: block; }
+  #setas { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); display: none; gap: 14px; z-index: 2; } .touch #setas { display: flex; }
+  #setas button { width: 54px; height: 44px; border: 2px solid rgba(255,255,255,.5); background: rgba(8,9,11,.45); color: rgba(255,255,255,.75); font-size: 18px; padding: 0; transform: skewX(-12deg); } #setas button.on { border-color: #37d67a; color: #37d67a; } #setas button.lit { background: #37d67a; color: #06140b; }
   #bMenu { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 12px; width: 38px; height: 34px; border: 0; background: rgba(0,0,0,.35); color: #fff; font-size: 16px; padding: 0; transform: skewX(-12deg); border-left: 3px solid var(--y); }
   #keys { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 11px; letter-spacing: .04em; opacity: .55; transition: opacity 1.2s; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.7); } .touch #keys { display: none; }
   .home #hud, .home .pad, .home #keys, .home #bMenu { display: none !important; }
@@ -124,9 +125,9 @@
 </div>
 <div id="hud"><div id="spd">0</div><span id="gear">N</span><small>KM/H</small><div id="rpm"><i></i></div></div>
 <button id="bMenu" aria-label="Opções">☰</button>
-<div id="steerZone"><span>◀ arraste para virar ▶</span></div><div id="steerKnob"></div>
+<div id="steerZone"><div id="volante"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="11"/><circle cx="60" cy="60" r="15" fill="currentColor"/><path d="M12 56h96M60 72v36" stroke="currentColor" stroke-width="11" stroke-linecap="round"/><rect x="56" y="3" width="8" height="12" fill="#ffd400"/></svg></div></div><div id="setas"><button id="sL" aria-label="Seta esquerda">◀</button><button id="sR" aria-label="Seta direita">▶</button></div>
 <div class="pad" id="padR"><button id="bHb" aria-label="Freio de mão">MÃO</button><button id="bDrift" aria-label="Drift">DRIFT</button><button id="bBrk" aria-label="Freio">▼</button><button id="bGas" aria-label="Acelerador">▲</button></div>
-<div id="keys">W A S D ou setas · espaço: freio de mão · shift: drift · C: câmera · R: voltar à pista · M: opções</div>
+<div id="keys">W A S D ou setas · Q e E: pisca · espaço: freio de mão · shift: drift · C: câmera · R: voltar à pista · M: opções</div>
 <div id="menu"><div class="box">
   <div class="foot"><button id="mClose" class="on">Continuar</button><button id="mReset">Voltar à pista</button><button id="mHome">Tela inicial</button><button id="mConvite">Convite</button></div>
   <h2>Configura<i>ções</i></h2>
