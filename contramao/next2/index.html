@@ -72,6 +72,8 @@
   #bBrk, #bGas, #bHb { border: 0 !important; border-radius: 0 !important; background: center / contain no-repeat !important; filter: drop-shadow(0 5px 8px rgba(0,0,0,.55)); transition: transform .06s, filter .06s; transform-origin: bottom; }
   #bBrk { width: 98px; height: 82px; background-image: url(ui/freio.webp) !important; } #bGas { width: 62px !important; height: 122px !important; background-image: url(ui/acelerador.webp) !important; }
   #bHb { width: 68px !important; height: 70px !important; background-image: url(ui/freio_mao.webp) !important; }
+  #bBrk, #bGas, #bHb, #bDn, #bUp { position: relative; touch-action: none; } #bBrk::before, #bGas::before { content: ''; position: absolute; inset: -26px -8px -20px -8px; } /* área de toque maior que o desenho: pega o dedo que cai um pouco fora e a faixa de baixo da tela */
+  #bDn.hit { background: linear-gradient(#5a1414, #2a0808) !important; }
   #bBrk.hit, #bGas.hit { transform: perspective(240px) rotateX(24deg) scale(.96); filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)) brightness(.8); } #bHb.hit { transform: rotate(-14deg); filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)) brightness(1.15); }
   .pad button.hit { background: rgba(255,212,0,.22); border-color: var(--y); color: var(--y); } #bHb, #bDrift { width: 58px; height: 58px; font: italic 900 10px/1 var(--f); letter-spacing: .04em; }
   #steerZone { position: fixed; left: 0; bottom: 0; width: 42vw; height: 78vh; display: none; touch-action: none; } .touch #steerZone { display: block; } .home #steerZone, .home #setas { display: none !important; }
