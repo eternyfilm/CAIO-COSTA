@@ -21,7 +21,7 @@ const store = { get: (k, d) => { try { const v = localStorage.getItem('crn2.' + 
 
 // ------------------------------------------------------------ opções
 const QUAL = { baixa: { scale: 1, aa: 0, sh: 1024, bloom: false, grass: 14000, lod: 45, veg: .5, far: 80 }, media: { scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125 }, alta: { scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200 } };
-const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), stats: qs.has('stats') };
+const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
 if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
 const LOOKS = {
@@ -602,6 +602,7 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   chips($('mQual'), [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
   chips($('mBlur'), [[true, 'Ligado'], [false, 'Desligado']], opt.blur, (k) => { opt.blur = k; store.set('blur', k); refreshMenu(); });
   chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; store.set('cam', k); refreshMenu(); });
+  chips($('mMotor'), [[0, 'Mudo'], [1, 'Baixo'], [2, 'Normal'], [3, 'Alto']], opt.motor, (k) => { opt.motor = k; store.set('motor', k); refreshMenu(); });
   chips($('mCamRe'), [[1, 'Vira para trás'], [0, 'Fica como está']], opt.camRe ? 1 : 0, (k) => { opt.camRe = !!k; store.set('camre', k); refreshMenu(); });
   chips($('mStats'), [[true, 'Mostrar'], [false, 'Ocultar']], opt.stats, () => { toggleStats(); refreshMenu(); });
 }
@@ -654,7 +655,7 @@ function audioOn() {
     const buf = ctx.createBuffer(1, sr * 2, sr), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const noise = (type, f, q, to) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; const gn = G(0, to), flt = F(type, f, q, 0, gn); s.connect(flt); s.start(0, Math.random() * 2); return { flt, gn }; };
     const out = G(0, master), lp = F('lowpass', 600, .8, 0, out);
-    const f1 = F('peaking', 140, 1.4, 9, F('peaking', 520, 2, 7, F('peaking', 2300, 2.5, 5, lp))); // ressonâncias FIXAS do escape: o tom sobe, o timbre do cano fica
+    const f1 = F('peaking', 140, 1.4, 8, F('peaking', 520, 2, 4, F('peaking', 2300, 2.5, 1, lp))); // ressonâncias FIXAS do escape: o tom sobe, o timbre do cano fica
     const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(1.8 * x + .35 * x * x); } sh.curve = cv; sh.oversample = '2x'; sh.connect(f1);
     const drive = G(.4, sh), osc = ctx.createOscillator(), osc2 = ctx.createOscillator(); osc.connect(drive); osc2.detune.value = 9; osc2.connect(G(.6, drive)); osc.start(); osc2.start();
     const rasp = noise('bandpass', 1700, .7, f1), raspAmt = G(0); osc.connect(raspAmt); raspAmt.connect(rasp.gn.gain); // ruído pulsando no ritmo das explosões
@@ -664,11 +665,13 @@ function audioFrame(dt, now, veh, inp, CAR, opt, k01, state) {
   if (!au || !au.ctx) return; const tt = au.ctx.currentTime, on = state === 'play' ? 1 : 0, S = (p, v, tc) => p.setTargetAtTime(v, tt, tc);
   const cyl = CAR.def.voz || CAR.def.cyl || 6; if (au.cyl !== cyl) { au.cyl = cyl; const w = engWave(au.ctx, cyl); au.osc.setPeriodicWave(w); au.osc2.setPeriodicWave(w); }
   const r = clamp((veh.rpm - 900) / 6400, 0, 1); thr = lerp(thr, inp.gas, 1 - Math.exp(-(inp.gas ? 9 : 5) * dt));
-  const ev = CAR.def.cyl === 0, lim = !ev && inp.gas && veh.rpm > REDLINE - 60 && Math.sin(now * .09) < 0 ? .25 : 1, cut = ev ? .25 : veh.shiftT > 0 ? .3 : 1, f = ev ? 30 + veh.speed * 5 : veh.rpm / 120 * (1 + (Math.random() - .5) * .03 * (1 - r) ** 3);
-  S(au.master.gain, opt.som ? 1 : 0, .05); S(au.osc.frequency, f, .025); S(au.osc2.frequency, f, .025);
-  S(au.drive.gain, .35 + .9 * thr, .04); S(au.lp.frequency, 350 + 900 * r + thr * (1200 + 3800 * r), .05); S(au.raspAmt.gain, .5 * thr * r, .05);
-  S(au.out.gain, on * (.1 + .16 * thr + .06 * r) * cut * lim, .03);
-  if (thrPrev && !inp.gas && r > .55) popT = .6; thrPrev = inp.gas; if (popT > 0) { popT -= dt; if (on && Math.random() < dt * 9) { au.pop.gn.gain.setValueAtTime(.3, tt); au.pop.gn.gain.exponentialRampToValueAtTime(.001, tt + .05); } }
+  const ev = CAR.def.cyl === 0, lim = !ev && inp.gas && veh.rpm > REDLINE - 60 && Math.sin(now * .09) < 0 ? .6 : 1, cut = ev ? .25 : veh.shiftT > 0 ? .3 : 1, f = ev ? 30 + veh.speed * 5 : veh.rpm / 120 * (1 + (Math.random() - .5) * .03 * (1 - r) ** 3);
+  // carga: o motor só "grita" quando está de fato acelerando o carro. Em velocidade constante, mesmo com o pé embaixo, ele assenta num ronco mais baixo e abafado.
+  const load = au.load = lerp(au.load || 0, thr * clamp(.3 + cam.aLong / 6, .3, 1), 1 - Math.exp(-5 * dt)), vol = [0, .45, 1, 1.5][opt.motor];
+  S(au.master.gain, opt.som ? 1 : 0, .05); S(au.osc.frequency, f, .045); S(au.osc2.frequency, f, .045);
+  S(au.drive.gain, .3 + .6 * load, .06); S(au.lp.frequency, 300 + 650 * r + load * (700 + 1700 * r), .08); S(au.raspAmt.gain, .16 * load * r, .06);
+  S(au.out.gain, on * vol * (.035 + .085 * load + .015 * r) * cut * lim, .05);
+  if (thrPrev && !inp.gas && r > .55) popT = .6; thrPrev = inp.gas; if (popT > 0) { popT -= dt; if (on && Math.random() < dt * 9) { au.pop.gn.gain.setValueAtTime(.14 * Math.min(1, vol), tt); au.pop.gn.gain.exponentialRampToValueAtTime(.001, tt + .05); } }
   S(au.tire.gn.gain, on * .12 * clamp((Math.abs(veh.slip) - .25) * 2, 0, 1) * Math.min(1, veh.speed / 8), .06); S(au.tire.flt.frequency, 950 + 500 * k01, .1);
   S(au.wind.gn.gain, on * .22 * k01 ** 1.6, .1); S(au.wind.flt.frequency, 380 + 1500 * k01, .1); S(au.road.gn.gain, on * .3 * Math.min(1, veh.speed / 35), .1); S(au.road.flt.frequency, 120 + 260 * k01, .1); }
 
@@ -767,5 +770,5 @@ const mini = (() => { const cv = $('mini'), x = cv.getContext('2d'), bg = docume
   return () => { if (n++ % 3) return; x.clearRect(0, 0, Wm, Hm); x.drawImage(bg, 0, 0); const dot = (px, pz, c, r) => { const a = P(px, pz); x.fillStyle = c; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); };
     for (const o of modes.npcs) if (o.kind !== 'transito') dot(o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a', 4);
     const t = veh.body.translation(); dot(t.x, t.z, '#000', 6.5); dot(t.x, t.z, '#ffd400', 4.6); }; })();
-window.__next = { scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { get au() { return au; }, scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);
