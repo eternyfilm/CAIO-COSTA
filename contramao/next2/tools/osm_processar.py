@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Converte os dados brutos do OpenStreetMap num arquivo compacto para o Costa Run.
-Uso: python3 osm_processar.py <pasta dos blocos .osm> <arquivo .osm do lago> <saida.json>
+Uso: python3 osm_processar.py <pasta dos blocos .osm> <arquivo .osm do lago> <saida.json> [lon0 lat0 lon1 lat1]
 Tudo sai em metros, num plano local: x para leste, z para sul, origem no meio da Ponte JK.
 Dados (c) colaboradores do OpenStreetMap, licença ODbL (openstreetmap.org/copyright)."""
 import sys, glob, json, math, random, heapq, xml.etree.ElementTree as ET
@@ -10,7 +10,7 @@ from shapely.prepared import prep
 from shapely import STRtree
 
 LAT0, LON0 = -15.8240, -47.8300
-BBOX = (-47.852, -15.840, -47.808, -15.808)
+BBOX = tuple(float(v) for v in sys.argv[4:8]) if len(sys.argv) > 7 else (-47.852, -15.840, -47.808, -15.808)
 LAND_Y, ROAD_Y, DECK_H = 2.4, 2.46, 9.0
 KX, KZ = 111320 * math.cos(math.radians(LAT0)), 110574
 def P(lat, lon): return ((lon - LON0) * KX, -(lat - LAT0) * KZ)
@@ -175,7 +175,13 @@ if len(jks) >= 2:
 
 # ---------------------------------------------------------------- prédios, verde, árvores, semáforos
 rnd = random.Random(1960); builds = []; shapes = []
-for wid, (nd_, t) in ways.items():
+# prédios descritos como relação (contorno em vários pedaços, caso do Congresso e de alguns ministérios): entra o contorno de fora
+blds = [(wid, nd_, t) for wid, (nd_, t) in ways.items()]
+for rid, (mem, t) in rels.items():
+    if 'building' not in t: continue
+    for typ, ref, role in mem:
+        if typ == 'way' and role != 'inner' and ref in ways and 'building' not in ways[ref][1]: blds.append((ref, ways[ref][0], t))
+for wid, nd_, t in blds:
     if 'building' not in t or len(nd_) < 4 or nd_[0] != nd_[-1]: continue
     try: g = Polygon([nodes[n] for n in nd_]).buffer(0).simplify(.35)
     except Exception: continue
@@ -197,10 +203,10 @@ green = unary_union(green).intersection(land) if green else Polygon(); green_p =
 roads = unary_union([LineString([(e['p'][i], e['p'][i + 1]) for i in range(0, len(e['p']), 3)]).buffer(e['w'] + 2.6) for e in edges]); roads_p = prep(roads)
 btree = STRtree(shapes) if shapes else None
 trees = []; x0, z0, x1, z1 = AREA.bounds
-for _ in range(60000):
+for _ in range(int(AREA.area / 280)):
     p = Point(rnd.uniform(x0 + 6, x1 - 6), rnd.uniform(z0 + 6, z1 - 6))
     if not land_p.contains(p) or roads_p.contains(p): continue
-    if rnd.random() > (.62 if green_p.contains(p) else .16): continue
+    if rnd.random() > (.5 if green_p.contains(p) else .1): continue
     if btree is not None and any(shapes[i].distance(p) < 2.5 for i in btree.query(p.buffer(3))): continue
     if land.exterior.distance(p) < 3 if land.geom_type == 'Polygon' else False: continue
     trees += [r1(p.x), r1(p.y)]
@@ -210,7 +216,7 @@ signals = [[r1(nodes[n][0]), r1(nodes[n][1])] for n, t in ntags.items() if t.get
 for e in edges: del e['wid']
 used = sorted({e['a'] for e in edges} | {e['b'] for e in edges}); remap = {o: i for i, o in enumerate(used)}
 for e in edges: e['a'], e['b'] = remap[e['a']], remap[e['b']]
-out = {'meta': {'nome': 'Brasília, região da Ponte JK', 'origem': [LAT0, LON0], 'credito': 'Dados do mapa © colaboradores do OpenStreetMap (ODbL)', 'landY': LAND_Y},
+out = {'meta': {'nome': 'Brasília', 'origem': [LAT0, LON0], 'credito': 'Dados do mapa © colaboradores do OpenStreetMap (ODbL)', 'landY': LAND_Y},
        'area': [r1(v) for v in AREA.bounds], 'land': land_out, 'nodes': [[r1(npos[o][0]), r1(npos[o][1])] for o in used], 'edges': edges, 'route': [v for p in route for v in p], 'bridge': bridge,
        'b': builds, 'trees': trees, 'signals': signals}
 json.dump(out, open(sys.argv[3], 'w'), separators=(',', ':'), ensure_ascii=False)

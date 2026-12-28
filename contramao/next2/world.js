@@ -96,6 +96,13 @@ export function buildOpen(ctx, D) {
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cab, 3)); const lines = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xdcdcd6 })); lines.frustumCulled = false; scene.add(lines);
   }
 
+  // ------------------------------------------------------------ semáforos nos cruzamentos onde o mapa real tem um (por enquanto só visuais, todos no mesmo ciclo)
+  const lamps = [new THREE.MeshBasicMaterial({ color: 0x220000 }), new THREE.MeshBasicMaterial({ color: 0x221a00 }), new THREE.MeshBasicMaterial({ color: 0x002200 })];
+  if (D.signals && D.signals.length) { const n = D.signals.length, M = new THREE.Object3D(), pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(.09, .11, 5.2, 6).translate(0, 2.6, 0), new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: .6 }), n), box = new THREE.InstancedMesh(new THREE.BoxGeometry(.34, 1.05, .3).translate(0, 4.7, 0), new THREE.MeshStandardMaterial({ color: 0x111214, roughness: .5 }), n);
+    const lm = lamps.map((m, k) => new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 8, 6).translate(0, 5.03 - k * .33, .17), m, n * 2));
+    D.signals.forEach(([x, z], i) => { const ox = x + 5.2 * (hash(x, z) > .5 ? 1 : -1), oz = z + 5.2 * (hash(z, x) > .5 ? 1 : -1); M.position.set(ox, LAND, oz); M.rotation.set(0, 0, 0); M.updateMatrix(); pole.setMatrixAt(i, M.matrix); box.setMatrixAt(i, M.matrix); for (const l of lm) { l.setMatrixAt(i * 2, M.matrix); M.rotation.y = Math.PI; M.updateMatrix(); l.setMatrixAt(i * 2 + 1, M.matrix); M.rotation.y = 0; M.updateMatrix(); } });
+    for (const o of [pole, box, ...lm]) { o.frustumCulled = false; scene.add(o); } }
+  const tick = (t) => { const ph = t % 16, on = ph < 7 ? 2 : ph < 9 ? 1 : 0; lamps[0].color.setRGB(on === 0 ? 5 : .12, 0, 0); lamps[1].color.setRGB(on === 1 ? 4 : .1, on === 1 ? 2.6 : .07, 0); lamps[2].color.setRGB(0, on === 2 ? 4 : .1, on === 2 ? 1 : 0); };
   // ------------------------------------------------------------ índice espacial dos trechos: rua mais próxima, limite de velocidade, resgate
   const CELL = 60, GW = Math.ceil((AX1 - AX0) / CELL), GH = Math.ceil((AZ1 - AZ0) / CELL), grid = new Map();
   const put = (x, z, v) => { const k = Math.floor((x - AX0) / CELL) + Math.floor((z - AZ0) / CELL) * GW; let l = grid.get(k); if (!l) grid.set(k, l = []); if (l[l.length - 1] !== v) l.push(v); };
@@ -111,9 +118,11 @@ export function buildOpen(ctx, D) {
 
   // ------------------------------------------------------------ GPS: menor caminho pela malha, respeitando mão única
   const adj = NODES.map(() => []); E.forEach((e, k) => { adj[e.a].push([e.b, k, 1]); if (!e.ow) adj[e.b].push([e.a, k, -1]); });
-  function path(n0, n1) { const dist = new Float32Array(NODES.length).fill(1e18), prev = new Int32Array(NODES.length).fill(-1), pe = new Int32Array(NODES.length), open = [[0, n0]]; dist[n0] = 0;
-    while (open.length) { let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [d, u] = open.splice(bi, 1)[0]; if (u === n1) break; if (d > dist[u]) continue;
-      for (const [v, k, s] of adj[u]) { const nd = d + E[k].L * [1, 1, 1.1, 1.4, 2.5, 1][E[k].c]; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pe[v] = s > 0 ? k : -k - 1; open.push([nd, v]); } } }
+  function path(n0, n1) { const dist = new Float64Array(NODES.length).fill(1e18), prev = new Int32Array(NODES.length).fill(-1), pe = new Int32Array(NODES.length), hd = [0], hn = [n0]; dist[n0] = 0; // fila de prioridade em heap binário
+    const push = (d, u) => { let i = hd.length; hd.push(d); hn.push(u); while (i > 0) { const p = (i - 1) >> 1; if (hd[p] <= d) break; hd[i] = hd[p]; hn[i] = hn[p]; i = p; } hd[i] = d; hn[i] = u; };
+    const pop = () => { const d0 = hd[0], u0 = hn[0], d = hd.pop(), u = hn.pop(), n = hd.length; if (n) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && hd[c + 1] < hd[c]) c++; if (hd[c] >= d) break; hd[i] = hd[c]; hn[i] = hn[c]; i = c; } hd[i] = d; hn[i] = u; } return [d0, u0]; };
+    while (hd.length) { const [d, u] = pop(); if (u === n1) break; if (d > dist[u]) continue;
+      for (const [v, k, sg] of adj[u]) { const nd = d + E[k].L * [1, 1, 1.1, 1.4, 2.5, 1][E[k].c]; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pe[v] = sg > 0 ? k : -k - 1; push(nd, v); } } }
     if (prev[n1] < 0 && n1 !== n0) return null; const seq = []; for (let u = n1; u !== n0; u = prev[u]) seq.push(pe[u]); return seq.reverse(); }
   function route(x, z, tx, tz) { const a = nearest(x, z), b = nearest(tx, tz); if (!a || !b) return null; const ea = E[a.e], eb = E[b.e], n0 = ea.ow || a.s > ea.L / 2 ? ea.b : ea.a, n1 = eb.ow || b.s < eb.L / 2 ? eb.a : eb.b, seq = path(n0, n1); if (!seq) return null;
     const pts = [[x, z]]; let len = 0; for (const q of seq) { const e = E[q >= 0 ? q : -q - 1], rev = q < 0; len += e.L; for (let i = 0; i < e.n3; i++) { const j = rev ? e.n3 - 1 - i : i; pts.push([e.p[j * 3], e.p[j * 3 + 1]]); } } pts.push([b.x, b.z]); return { pts, len, tx, tz }; }
@@ -169,10 +178,10 @@ export function buildOpen(ctx, D) {
   function warm(px, pz) { for (let i = 0; i < 400 && update(px, pz); i++); }
 
   // ------------------------------------------------------------ mapa: desenhado uma vez (terra, água, ruas); o minimapa recorta em volta do carro
-  const MK = .4, map = document.createElement('canvas'); map.width = Math.round((AX1 - AX0) * MK); map.height = Math.round((AZ1 - AZ0) * MK);
+  const MK = Math.min(.4, 2000 / (AX1 - AX0)), map = document.createElement('canvas'); map.width = Math.round((AX1 - AX0) * MK); map.height = Math.round((AZ1 - AZ0) * MK);
   { const g = map.getContext('2d'); g.fillStyle = '#12303f'; g.fillRect(0, 0, map.width, map.height); g.fillStyle = '#23261f'; const T = (x, z) => [(x - AX0) * MK, (z - AZ0) * MK];
     for (const l of D.land) { g.beginPath(); for (let i = 0; i < l.o.length; i += 2) { const p = T(l.o[i], l.o[i + 1]); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.closePath(); for (const h of l.h) { for (let i = 0; i < h.length; i += 2) { const p = T(h[i], h[i + 1]); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.closePath(); } g.fill('evenodd'); }
-    g.lineCap = g.lineJoin = 'round'; for (const pass of [4, 3, 2, 5, 1, 0]) { g.strokeStyle = pass >= 3 && pass !== 5 ? '#6d7074' : '#e9e9e6'; g.beginPath(); for (const e of E) { if (e.c !== pass) continue; g.lineWidth = Math.max(1.3, e.w * 2 * MK); for (let i = 0; i < e.n3; i++) { const p = T(e.p[i * 3], e.p[i * 3 + 1]); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); g.beginPath(); } } }
+    g.lineCap = g.lineJoin = 'round'; for (const pass of [4, 3, 2, 5, 1, 0]) { g.strokeStyle = pass >= 3 && pass !== 5 ? '#6d7074' : '#e9e9e6'; g.beginPath(); for (const e of E) { if (e.c !== pass) continue; g.lineWidth = Math.max(pass === 4 ? .6 : 1.2, e.w * 2 * MK); for (let i = 0; i < e.n3; i++) { const p = T(e.p[i * 3], e.p[i * 3 + 1]); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); g.beginPath(); } } }
   function drawMini(g, W, H, px, pz, yaw, dots, rt, view = 340) { const k = W / (view * 2), sx = (px - AX0 - view) * MK, sz = (pz - AZ0 - view * H / W) * MK; g.fillStyle = '#12303f'; g.fillRect(0, 0, W, H); g.drawImage(map, sx, sz, view * 2 * MK, view * 2 * MK * H / W, 0, 0, W, H);
     const T = (x, z) => [(x - px + view) * k, (z - pz + view * H / W) * k];
     if (rt) { g.strokeStyle = '#ffd400'; g.lineWidth = 4; g.lineJoin = 'round'; g.beginPath(); rt.pts.forEach((p, i) => { const q = T(p[0], p[1]); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); const q = T(rt.tx, rt.tz); g.fillStyle = '#ffd400'; g.beginPath(); g.arc(clampN(q[0], 6, W - 6), clampN(q[1], 6, H - 6), 6, 0, 7); g.fill(); }
@@ -180,5 +189,5 @@ export function buildOpen(ctx, D) {
     g.save(); g.translate(W / 2, H / 2); g.rotate(-yaw); g.fillStyle = '#000'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill(); g.fillStyle = '#ffd400'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6.5); g.lineTo(0, 3.5); g.lineTo(-5.5, 6.5); g.closePath(); g.fill(); g.restore(); }
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  return { update, warm, nearest, pose, out, route, path, drawMini, map, MK, area: D.area, LAND, edges: E, nodes: NODES, adj, credit: D.meta.credito, info: () => ({ setores: active, vias: E.length }) };
+  return { tick, update, warm, nearest, pose, out, route, path, drawMini, map, MK, area: D.area, LAND, edges: E, nodes: NODES, adj, credit: D.meta.credito, info: () => ({ setores: active, vias: E.length }) };
 }
