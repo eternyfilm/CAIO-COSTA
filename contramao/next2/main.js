@@ -21,7 +21,7 @@ const store = { get: (k, d) => { try { const v = localStorage.getItem('crn2.' + 
 
 // ------------------------------------------------------------ opções
 const QUAL = { baixa: { scale: 1, aa: 0, sh: 1024, bloom: false, grass: 14000, lod: 45, veg: .5, far: 80 }, media: { scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125 }, alta: { scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200 } };
-const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), stats: qs.has('stats') };
+const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), stats: qs.has('stats') };
 if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
 const LOOKS = {
@@ -83,12 +83,21 @@ function resize() {
 }
 const pass = (m, target) => { fsq.material = m; renderer.setRenderTarget(target); renderer.render(fsScene, fsCam); };
 const VP = new THREE.Matrix4();
+// retrovisor: a cena vista para trás, em baixa resolução e quadro sim, quadro não, desenhada espelhada dentro da moldura do HUD
+const mirror = { on: !!store.get('retro', 1), show: false, n: 0, rt: null, cam: new THREE.PerspectiveCamera(22, 3.6, .4, 340), el: document.getElementById('retro'),
+  mat: mat(`uniform sampler2D t; uniform float uExpo; varying vec2 vUv; vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+    void main(){ vec3 c=texture2D(t,vec2(1.-vUv.x,vUv.y)).rgb*uExpo*.92; c=aces(c); c=pow(c,vec3(1./2.2)); vec2 q=abs(vUv-.5)*2.; c*=1.-.4*pow(max(q.x,q.y),7.); gl_FragColor=vec4(c,1.); }`, { t: { value: null }, uExpo: U.uExpo }) };
+function drawMirror() { const M = mirror, cv = renderer.domElement; if (!M.rt) { M.rt = new THREE.WebGLRenderTarget(400, 112, { type: THREE.HalfFloatType }); M.mat.uniforms.t.value = M.rt.texture; }
+  if (M.n++ % 2 === 0) { const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(M.rt); renderer.render(scene, M.cam); renderer.shadowMap.autoUpdate = au; }
+  const r = M.el.getBoundingClientRect(), k = cv.width / innerWidth, x = Math.round(r.left * k), w = Math.round(r.width * k), h = Math.round(r.height * k), y = cv.height - Math.round(r.bottom * k); if (w < 4 || h < 4) return;
+  renderer.setRenderTarget(null); renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true); fsq.material = M.mat; renderer.render(fsScene, fsCam); renderer.setScissorTest(false); renderer.setViewport(0, 0, cv.width, cv.height); }
 function render(sc = scene) {
   renderer.setRenderTarget(rt); renderer.render(sc, camera);
   const q = QUAL[opt.q];
   if (q.bloom) { bright.uniforms.t.value = rt.texture; pass(bright, rtA); for (let i = 0; i < 2; i++) { blur.uniforms.t.value = rtA.texture; blur.uniforms.d.value.set(blur.userData.x * (1 + i), 0); pass(blur, rtB); blur.uniforms.t.value = rtB.texture; blur.uniforms.d.value.set(0, blur.userData.y * (1 + i)); pass(blur, rtA); } }
   U.uBloom.value = q.bloom ? .32 : 0; U.uInvProj.value.copy(camera.projectionMatrixInverse); U.uInvView.value.copy(camera.matrixWorld); U.uCam.value.copy(camera.position);
   pass(final, null); U.uPrevVP.value.copy(VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  if (sc === scene && mirror.show) drawMirror();
 }
 
 // ------------------------------------------------------------ carregadores
@@ -478,11 +487,15 @@ const blob = (() => { const c = document.createElement('canvas'); c.width = 128;
 const skyCache = {}; let look = null, state = qs.has('play') ? 'play' : 'home';
 // noite: farol do carro (um facho largo, sem sombra, para caber no celular) e janelas acesas nos prédios
 const NIGHT = NIGHT_U, head = new THREE.SpotLight(0xfff0d2, 0, 110, .62, .7, 1.1); scene.add(head, head.target);
+// farol do jogador: desligado, baixo ou alto. Acende sozinho ao anoitecer até o jogador mexer no botão.
+const farol = { n: 0, auto: true };
+function applyFarol() { head.intensity = [0, 1100, 3000][farol.n]; head.distance = [0, 85, 210][farol.n]; head.angle = farol.n === 2 ? .5 : .66; const b = document.getElementById('bFarol'); if (b) { b.classList.toggle('on', farol.n === 1); b.classList.toggle('hi', farol.n === 2); } }
+function cycleFarol() { farol.auto = false; farol.n = (farol.n + 1) % 3; applyFarol(); toast(['Farol desligado', 'Farol baixo', 'Farol alto'][farol.n], 1.2); }
 async function setLook(key) {
   const Lk = LOOKS[key]; opt.hora = key; store.set('hora', key);
   if (!skyCache[key]) skyCache[key] = Promise.all([new Promise((ok) => new HDRLoader().load(url(Lk.sky + '_env.hdr'), ok, undefined, () => ok(null))), new Promise((ok, no) => texL.load(url(Lk.sky + '_sky.jpg'), ok, undefined, () => no(new Error('céu não carregou'))))]).then(([hdr, bg]) => { bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.PMREMGenerator(renderer); if (hdr) hdr.mapping = bg.mapping; const env = pm.fromEquirectangular(hdr || bg).texture; pm.dispose(); return { bg, env }; });
   const { bg, env } = await skyCache[key]; look = Lk; scene.background = bg; scene.backgroundIntensity = Lk.bgI; scene.environment = env; scene.environmentIntensity = Lk.env;
-  NIGHT.value = Lk.night ? 1 : 0; head.intensity = Lk.night ? 1400 : 0;
+  NIGHT.value = Lk.night ? 1 : 0; if (farol.auto) farol.n = Lk.night ? 1 : 0; applyFarol();
   SUN.set(...Lk.sun).normalize(); sun.color.set(Lk.sunCol); sun.intensity = Lk.sunI; hemi.color.set(Lk.hemi[0]); hemi.groundColor.set(Lk.hemi[1]); hemi.intensity = Lk.hemi[2];
   const ext = Lk.sun[1] < .4 ? 62 : 44; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 20, far: 560 }); sun.shadow.camera.updateProjectionMatrix();
   if (state === 'home') return;
@@ -536,7 +549,7 @@ const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, steer: 0, steerOn: f
 renderer.domElement.addEventListener('pointerdown', (e) => { if (state !== 'play' || lookAround.id !== null) return; lookAround.id = e.pointerId; lookAround.x = e.clientX; lookAround.y = e.clientY; });
 addEventListener('pointermove', (e) => { if (e.pointerId !== lookAround.id) return; lookAround.yaw = clamp(lookAround.yaw - (e.clientX - lookAround.x) * .008, -Math.PI, Math.PI); lookAround.pitch = clamp(lookAround.pitch + (e.clientY - lookAround.y) * .004, -.25, .7); lookAround.x = e.clientX; lookAround.y = e.clientY; lookAround.idle = 0; });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === lookAround.id) lookAround.id = null; });
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyQ') setSeta(1); if (e.code === 'KeyE') setSeta(-1); if (e.code === 'KeyX') shift(1); if (e.code === 'KeyZ') shift(-1); if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyQ') setSeta(1); if (e.code === 'KeyE') setSeta(-1); if (e.code === 'KeyX') shift(1); if (e.code === 'KeyZ') shift(-1); if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } if (e.code === 'KeyL') cycleFarol(); if (e.code === 'KeyH') setSeta(2); if (e.code === 'KeyV') toggleRetro(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 // volante na tela: gira com o dedo (o ângulo do toque em volta do centro vira a direção, proporcional) e volta sozinho ao soltar
 { const z = $('steerZone'), wheel = $('volante'); let id = null, a0 = 0, acc = 0, last = 0; const ang = (e) => { const r = wheel.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
@@ -545,13 +558,28 @@ addEventListener('keyup', (e) => { keys[e.code] = false; });
   z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const a = ang(e); let d = a - last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; last = a; acc = clamp(acc + d, -1.05, 1.05); const v = acc / 1.05, m = Math.max(0, Math.abs(v) - .03) / .97; pad.steer = -Math.sign(v) * m; /* 60 graus de dedo já é volante todo */ });
   for (const ev of ['pointerup', 'pointercancel']) z.addEventListener(ev, end); }
 // setas (pisca): ligam no toque, piscam no painel e no carro, e desligam sozinhas depois da curva
-const seta = { on: 0, t: 0, turned: false, lamps: null };
-function setSeta(d) { seta.on = seta.on === d ? 0 : d; seta.t = 0; seta.turned = false; $('sL').classList.toggle('on', seta.on === 1); $('sR').classList.toggle('on', seta.on === -1); }
+const seta = { on: 0, t: 0, turned: false, lamps: null }; // on: 1 esquerda, -1 direita, 2 pisca-alerta
+function setSeta(d) { seta.on = seta.on === d ? 0 : d; seta.t = 0; seta.turned = false; $('sL').classList.toggle('on', seta.on === 1 || seta.on === 2); $('sR').classList.toggle('on', seta.on === -1 || seta.on === 2); $('bAlerta').classList.toggle('on', seta.on === 2); }
+function toggleRetro() { mirror.on = !mirror.on; store.set('retro', mirror.on ? 1 : 0); $('bRetro').classList.toggle('on', mirror.on); }
 $('sL').addEventListener('pointerdown', (e) => { e.preventDefault(); setSeta(1); audioOn(); }); $('sR').addEventListener('pointerdown', (e) => { e.preventDefault(); setSeta(-1); audioOn(); });
-function updateSeta(dt) { $('volante').style.transform = 'rotate(' + (-steerIn * 95).toFixed(1) + 'deg)';
-  if (!seta.lamps || seta.lamps.parent !== CAR.car) { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.2, 0) }), geo = new THREE.BoxGeometry(.16, .07, .1); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const b = new THREE.Mesh(geo, m); b.position.set(sx * CAR.dim.x * .41, -CAR.dim.y * .08, sz * CAR.dim.z * .485); b.userData.side = sx; g.add(b); } seta.lamps = g; CAR.car.add(g); }
-  if (seta.on) { seta.t += dt; if (Math.abs(steerIn) > .45 && Math.sign(steerIn) === seta.on) seta.turned = true; else if (seta.turned && Math.abs(steerIn) < .08) setSeta(seta.on); }
-  const lit = seta.on && seta.t % .7 < .35; for (const b of seta.lamps.children) b.visible = !!lit && b.userData.side === -seta.on; $('sL').classList.toggle('lit', !!lit && seta.on === 1); $('sR').classList.toggle('lit', !!lit && seta.on === -1);
+$('bAlerta').addEventListener('pointerdown', (e) => { e.preventDefault(); setSeta(2); audioOn(); }); $('bFarol').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleFarol(); }); $('bRetro').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleRetro(); }); $('bRetro').classList.toggle('on', mirror.on);
+let glowTex = null;
+// luzes do carro do jogador: brilhos presos à carroceria (seta, freio, lanterna, ré e farol), que estouram no bloom
+function carLamps() { if (!glowTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.75)'); gr.addColorStop(.6, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(cv); }
+  const G = new THREE.Group(), D = CAR.dim, zr = D.z * .5 + .04, y = D.y * .69, /* a origem do carro fica no chão */ mk = (kind, col, x, yy, z, sz, side) => { const m = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(...col), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }), sp = new THREE.Sprite(m); sp.position.set(x, yy, z); sp.scale.set(sz, sz * .62, 1); sp.userData = { kind, side, col }; sp.visible = false; G.add(sp); };
+  for (const sx of [-1, 1]) { mk('freio', [3.6, .12, .08], sx * D.x * .27, y, zr, .44); mk('re', [2.2, 2.2, 2.4], sx * D.x * .2, y - .05, zr, .24); mk('farol', [1.9, 1.8, 1.55], sx * D.x * .28, D.y * .57, -zr, .3); for (const sz of [-1, 1]) mk('seta', [4, 1.5, .04], sx * D.x * .32, sz > 0 ? y : D.y * .57, sz * zr, .34, sx); }
+  mk('freio', [3.6, .12, .08], 0, D.y * .9, D.z * .34, .3); G.children[G.children.length - 1].userData.alto = true; // terceira luz de freio, no alto
+  return G; }
+function updateSeta(dt, inp) { $('volante').style.transform = 'rotate(' + (-steerIn * 95).toFixed(1) + 'deg)';
+  if (!seta.lamps || seta.lamps.parent !== CAR.car) { seta.lamps = carLamps(); CAR.car.add(seta.lamps); }
+  if (seta.on && seta.on !== 2) { seta.t += dt; if (Math.abs(steerIn) > .45 && Math.sign(steerIn) === seta.on) seta.turned = true; else if (seta.turned && Math.abs(steerIn) < .08) setSeta(seta.on); } else if (seta.on === 2) seta.t += dt;
+  const lit = seta.on && seta.t % .7 < .35, braking = inp && ((inp.brake && !veh.reverse) || inp.hb), on = farol.n > 0;
+  for (const b of seta.lamps.children) { const u = b.userData;
+    if (u.kind === 'seta') b.visible = !!lit && (seta.on === 2 || u.side === -seta.on);
+    else if (u.kind === 'freio') { b.visible = !!braking || (on && !u.alto); const k = braking ? 1 : .22; b.material.color.setRGB(u.col[0] * k, u.col[1] * k, u.col[2] * k); }
+    else if (u.kind === 're') b.visible = !!veh.reverse;
+    else if (u.kind === 'farol') { b.visible = on; const k = farol.n === 2 ? 1.5 : .8; b.material.color.setRGB(u.col[0] * k, u.col[1] * k, u.col[2] * k); } }
+  $('sL').classList.toggle('lit', !!lit && (seta.on === 1 || seta.on === 2)); $('sR').classList.toggle('lit', !!lit && (seta.on === -1 || seta.on === 2)); $('bAlerta').classList.toggle('lit', !!lit && seta.on === 2);
   if (seta.on && au && au.ctx && opt.som) { const k = Math.floor(seta.t / .35); if (k !== seta.k) { seta.k = k; const o = au.ctx.createOscillator(), g = au.ctx.createGain(), t0 = au.ctx.currentTime; o.type = 'square'; o.frequency.value = k % 2 ? 1500 : 1900; g.gain.setValueAtTime(.05, t0); g.gain.exponentialRampToValueAtTime(.0005, t0 + .03); o.connect(g); g.connect(au.master); o.start(t0); o.stop(t0 + .04); } } }
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; Object.assign(pad, { l: 0, r: 0, gas: 0, brk: 0, hb: 0, steer: 0, steerOn: false, drift: 0 }); }); document.addEventListener('visibilitychange', () => { if (document.hidden) dispatchEvent(new Event('blur')); });
 function shift(d) { if (!veh) return; if (!veh.manual) { veh.manual = true; toast('Câmbio manual. Para voltar ao automático, abra as opções.', 2.6); refreshMenu(); } const g = clamp(veh.gear + d, 1, 6); if (g !== veh.gear && !veh.reverse) { veh.gear = g; veh.shiftT = .14; } }
@@ -574,6 +602,7 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   chips($('mQual'), [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
   chips($('mBlur'), [[true, 'Ligado'], [false, 'Desligado']], opt.blur, (k) => { opt.blur = k; store.set('blur', k); refreshMenu(); });
   chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; store.set('cam', k); refreshMenu(); });
+  chips($('mCamRe'), [[1, 'Vira para trás'], [0, 'Fica como está']], opt.camRe ? 1 : 0, (k) => { opt.camRe = !!k; store.set('camre', k); refreshMenu(); });
   chips($('mStats'), [[true, 'Mostrar'], [false, 'Ocultar']], opt.stats, () => { toggleStats(); refreshMenu(); });
 }
 $('hJogar').addEventListener('click', () => play(opt.modo)); $('hConfig').addEventListener('click', toggleMenu); $('mHome').addEventListener('click', goHome);
@@ -648,10 +677,13 @@ const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, dist:
 function updateCam(dt) {
   const t = veh.body.translation(), v = veh.body.linvel(), sp = veh.speed; Q.copy(veh.body.rotation()); FW.set(0, 0, -1).applyQuaternion(Q); UP.set(0, 1, 0).applyQuaternion(Q);
   const yaw = Math.atan2(-FW.x, -FW.z), a = clamp((veh.fwd - cam.uPrev) / Math.max(dt, 1e-3), -25, 25); cam.uPrev = veh.fwd; cam.aLong = lerp(cam.aLong, a, 1 - Math.exp(-4 * dt)); const k01 = Math.min(1, sp / 80);
+  // câmera de ré: engatou a ré e o carro começou a andar para trás, a câmera vira para mostrar o caminho; volta quando o carro para ou anda para frente
+  if (opt.camRe && veh.reverse && veh.fwd < -.7) { cam.revT = Math.min(.4, (cam.revT || 0) + dt); if (cam.revT >= .25) cam.rev = true; } else if (veh.fwd > -.25) { cam.revT = Math.max(0, (cam.revT || 0) - dt * .7); if (cam.revT <= 0) cam.rev = false; }
+  const rv = cam.rev ? -1 : 1;
   if (camMode === 2) {
-    camera.position.set(t.x, t.y, t.z).addScaledVector(UP, CAR.dim.y * .78).addScaledVector(FW, CAR.dim.z * .06); T3.set(t.x, t.y, t.z).addScaledVector(FW, 30).addScaledVector(UP, CAR.dim.y * .6); camera.up.copy(UP); camera.lookAt(T3); cam.pos.copy(camera.position); cam.fov = lerp(cam.fov, 60 + 16 * k01, 1 - Math.exp(-4 * dt));
+    camera.position.set(t.x, t.y, t.z).addScaledVector(UP, CAR.dim.y * .78).addScaledVector(FW, cam.rev ? -CAR.dim.z * .5 : CAR.dim.z * .06); T3.set(t.x, t.y, t.z).addScaledVector(FW, 30 * rv).addScaledVector(UP, CAR.dim.y * .6); camera.up.copy(UP); camera.lookAt(T3); cam.pos.copy(camera.position); cam.fov = lerp(cam.fov, 60 + 16 * k01, 1 - Math.exp(-4 * dt));
   } else {
-    const vyaw = sp > 5 && veh.fwd > 0 ? Math.atan2(-v.x, -v.z) : yaw, want = yaw + clamp(angDiff(vyaw, yaw), -.9, .9) * .7;
+    const vyaw = sp > 5 && veh.fwd > 0 ? Math.atan2(-v.x, -v.z) : yaw, want = yaw + clamp(angDiff(vyaw, yaw), -.9, .9) * .7 + (cam.rev ? Math.PI : 0);
     cam.yaw = camSnap ? want : cam.yaw + angDiff(want, cam.yaw) * (1 - Math.exp(-(3.6 + sp * .06) * dt));
     // a distância quase não cresce com a velocidade: quem dá a sensação é o FOV. A aceleração puxa o carro para longe e a freada traz para perto.
     const far = camMode === 1, len = CAR.dim.z, dist = (far ? len * 1.55 : len * 1.08) + k01 * .35 + clamp(cam.aLong, -14, 10) * .045, hgt = (far ? 2.05 : 1.32) - k01 * .12 + lookAround.pitch * 3; cam.dist = lerp(cam.dist, dist, camSnap ? 1 : 1 - Math.exp(-3.4 * dt));
@@ -661,7 +693,7 @@ function updateCam(dt) {
     cam.pos.y = Math.max(cam.pos.y, heightAt(cam.pos.x, cam.pos.z) + .45);
     cam.kick *= Math.exp(-6 * dt); const sh = k01 ** 3 * .028 + cam.kick, tt = performance.now() * .001;
     camera.position.copy(cam.pos); camera.position.x += (Math.sin(tt * 31) + Math.sin(tt * 47.3)) * .5 * sh; camera.position.y += (Math.sin(tt * 37.7) + Math.sin(tt * 53.1)) * .5 * sh;
-    T3.set(t.x, t.y + .82, t.z).addScaledVector(FW, (2.2 + sp * .05) * Math.max(0, Math.cos(lookAround.yaw))); T3.x -= Math.cos(yaw) * veh.steer * 2.4; T3.z += Math.sin(yaw) * veh.steer * 2.4;
+    T3.set(t.x, t.y + .82, t.z).addScaledVector(FW, rv * (2.2 + sp * .05) * Math.max(0, Math.cos(lookAround.yaw))); T3.x -= Math.cos(yaw) * veh.steer * 2.4; T3.z += Math.sin(yaw) * veh.steer * 2.4;
     cam.look.lerp(T3, camSnap ? 1 : 1 - Math.exp(-11 * dt)); camera.up.set(0, 1, 0); camera.lookAt(cam.look);
     cam.roll = lerp(cam.roll, clamp(-veh.steer * k01 * .09 - veh.slip * .08, -.06, .06), 1 - Math.exp(-4 * dt)); camera.rotateZ(cam.roll); // inclina de leve para dentro da curva
     cam.fov = lerp(cam.fov, 50 + 24 * k01 ** 1.4 + clamp(cam.aLong, 0, 10) * .4, camSnap ? 1 : 1 - Math.exp(-3 * dt));
@@ -698,7 +730,7 @@ function frame(now) {
     if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
   const t = veh.body.translation(), q = veh.body.rotation(); CAR.car.position.set(t.x, t.y, t.z); CAR.car.quaternion.set(q.x, q.y, q.z, q.w);
-  if (head.intensity) { const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); head.position.set(t.x + fx * 1.6, t.y + .75, t.z + fz * 1.6); head.target.position.set(t.x + fx * 30, t.y - .6, t.z + fz * 30); }
+  if (head.intensity) { const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); { const hz = CAR.dim.z * .5 + .2; head.position.set(t.x + fx * hz, t.y + .7, t.z + fz * hz); } head.target.position.set(t.x + fx * 30, t.y - (farol.n === 2 ? .15 : 1.1), t.z + fz * 30); }
   if (IS_OPEN) { OW.update(t.x, t.z); OW.tick(now / 1000); if (t.y < .75) { reset(); toast('Caiu no lago. De volta à rua.', 2); } else if (OW.out(t.x, t.z)) { reset(); toast('Fim da área mapeada', 2); } }
   else if (t.y < -1.5 || locate(t.x, t.z).dist > (IS_CITY ? 700 : 150)) reset();
   const dv = Math.abs(veh.speed - lastV); if (dv > 2.2) cam.kick = Math.min(.35, dv * .03); lastV = veh.speed;
@@ -706,14 +738,15 @@ function frame(now) {
   { const aLat = clamp(veh.body.angvel().y * veh.fwd, -14, 14), k = 1 - Math.exp(-7 * dt); bodyTilt.r = lerp(bodyTilt.r, aLat * .0042, k); bodyTilt.p = lerp(bodyTilt.p, clamp(cam.aLong, -12, 9) * .0009, k); CAR.body.rotation.set(bodyTilt.p, 0, bodyTilt.r); CAR.body.position.y = -Math.abs(bodyTilt.r) * .25; }
   blob.position.set(t.x, t.y + .03, t.z); blob.quaternion.copy(CAR.car.quaternion); blob.scale.set(CAR.dim.x * 1.22, 1, CAR.dim.z * 1.12);
   sun.target.position.set(Math.round(t.x), t.y, Math.round(t.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 260);
-  updateCam(dt); if (window.__next.peek) { const p = window.__next.peek; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(p[3], p[4], p[5]); }
+  updateCam(dt); mirror.show = mirror.on && state === 'play' && !cam.rev; mirror.el.style.display = mirror.show ? 'block' : 'none'; if (mirror.show) { const mc = mirror.cam; FW.set(0, 0, -1).applyQuaternion(veh.body.rotation()); mc.position.set(t.x - FW.x * (CAR.dim.z * .5 + .25), t.y + 1.02, t.z - FW.z * (CAR.dim.z * .5 + .25)); mc.up.set(0, 1, 0); mc.lookAt(t.x - FW.x * 40, t.y + .7, t.z - FW.z * 40); }
+  if (window.__next.peek) { const p = window.__next.peek; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(p[3], p[4], p[5]); }
   timeU.value = now / 1000; U.uTime.value = (now / 1000) % 100;
   if (grassMat && grassMat.userData.sh) grassMat.userData.sh.uniforms.uCamXZ.value.set(camera.position.x + FW.x * 22, camera.position.z + FW.z * 22);
   for (const s of lodSets) { const d = Math.hypot(s.cx - camera.position.x, s.cz - camera.position.z), Qq = QUAL[opt.q]; const lim = Qq.far * 3 + 260; s.mesh.visible = s.kind === 'small' ? d < Qq.far : s.kind === 'hi' ? d < Qq.lod : s.kind === 'all' ? d < lim : d >= Qq.lod && d < lim; }
   // máscara do motion blur em volta do carro, e intensidade pela velocidade
   PV.set(t.x, t.y + .6, t.z).project(camera); U.uCar.value.set(PV.x * .5 + .5, PV.y * .5 + .5, camMode === 2 ? 0 : .2 * (5 / cam.dist) * (55 / camera.fov)); const k01 = Math.min(1, veh.speed / 80);
   U.uBlur.value = opt.blur ? Math.min(1, (1 / 60) / Math.max(dt, 1e-3)) * .55 * sstep(8, 45, veh.speed) : 0; U.uSpeed.value = k01;
-  audioFrame(dt, now, veh, inp, CAR, opt, k01, state); mini(); updateSeta(dt);
+  audioFrame(dt, now, veh, inp, CAR, opt, k01, state); mini(); updateSeta(dt, inp);
   renderer.info.reset(); render();
   $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : (veh.manual ? 'M' : 'D') + veh.gear; $('agulha').style.transform = 'rotate(' + (-135 + clamp(veh.rpm / 8000, 0, 1) * 250).toFixed(1) + 'deg)';
   ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
