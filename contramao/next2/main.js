@@ -24,8 +24,8 @@ const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: 
 if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
 const LOOKS = {
-  tarde: { name: 'Fim de tarde', sky: 'tex/tarde', sun: [.804, .183, .566], sunCol: 0xffb777, sunI: 5.2, hemi: [0xb9c4dd, 0x6a5a48, .5], fog: [.86, .68, .52], glow: [1.0, .62, .3], den: .0019, expo: .74, env: 1.05, bgI: 1.0, grade: [1.06, 1.0, .93] },
-  dia: { name: 'Dia claro', sky: '../tex/norte', sun: [.554, .743, .376], sunCol: 0xfff0dc, sunI: 3.6, hemi: [0xcfe0ff, 0x8a8470, .4], fog: [.72, .8, .9], glow: [1, .95, .85], den: .0011, expo: .8, env: 1, bgI: 1.05, grade: [1, 1, 1] },
+  tarde: { name: 'Fim de tarde', sky: 'tex/tarde', sun: [.804, .183, .566], sunCol: 0xffb777, sunI: 6.6, hemi: [0xb9c4dd, 0x6a5a48, .26], fog: [.72, .57, .46], glow: [1.0, .62, .3], den: .0013, expo: .86, env: .9, bgI: 1.25, grade: [1.07, 1.0, .91] },
+  dia: { name: 'Dia claro', sky: '../tex/norte', sun: [.554, .743, .376], sunCol: 0xfff0dc, sunI: 4.3, hemi: [0xcfe0ff, 0x8a8470, .22], fog: [.72, .8, .9], glow: [1, .95, .85], den: .0008, expo: .9, env: .92, bgI: 1.05, grade: [1, 1, 1] },
 };
 if (!LOOKS[opt.hora]) opt.hora = 'tarde';
 // dirigibilidade: perfil escolhido e ajustes finos por cima dele (sensibilidade, resposta, suavização, assistência de drift)
@@ -65,7 +65,7 @@ const final = mat(`
     if(d<.99999){ float hf=exp(-max(wp.y,0.)*.012); float f=1.-exp(-dist*uDen*mix(.35,1.,hf)); c=mix(c,fogC*uExpoInv(),f); }
     else { c=mix(c,fogC*uExpoInv(),smoothstep(.1,-.02,dir.y)*.55); }
     c+=texture2D(tBloom,vUv).rgb*uBloom; c*=uExpo;
-    float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.04)*uGrade; c*=mix(vec3(.96,.99,1.06),vec3(1.04,1.,.95),smoothstep(0.,1.1,l));
+    float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.15)*uGrade; c*=mix(vec3(.96,.99,1.06),vec3(1.04,1.,.95),smoothstep(0.,1.1,l));
     c=aces(c); c=pow(c,vec3(1./2.2));
     vec2 q=(vUv-.5)*vec2(uAspect,1.); c*=1.-(.2+.12*uSpeed)*smoothstep(.32,.95,length(q)); c+=(hash(vUv*913.+uTime)-.5)*.012;
     gl_FragColor=vec4(c,1.); }`.replace(/uExpoInv\(\)/g, '1.'), U);
@@ -233,7 +233,7 @@ function buildGrass() {
       { float x=vRU.x, ax=abs(x), s=vRU.y; vec2 p=vec2(x,s);
         float wear=vn(vec2(x*1.3,s*.25))*.6+vn(vec2(x*6.,s*2.))*.4, big=vn(p*.045), mid=vn(p*.4);
         vec3 a1=texture2D(tAsp,vWP.xz*.21).rgb, a2=texture2D(tAsp,vWP.xz*.037).rgb, a3=texture2D(tAsp2,vWP.xz*.16).rgb;
-        vec3 asp=mix(mix(a1,a2,.3),a3*.9,smoothstep(.4,.7,big))*.62*mix(.8,1.12,vn(vWP.xz*.05)); vRough=mix(.93,.8,smoothstep(.4,.7,big));
+        vec3 asp=mix(mix(a1,a2,.3),a3*.9,smoothstep(.4,.7,big))*.53*mix(.8,1.12,vn(vWP.xz*.05)); vRough=mix(.93,.8,smoothstep(.4,.7,big));
         // trilhas de rodagem polidas e mais escuras, uma por sentido
         float lane=smoothstep(.75,.2,abs(abs(ax-2.3)-.85)); asp*=1.-.2*lane; vRough-=.08*lane;
         // remendos: retângulos de asfalto mais novo, de borda reta e selada
@@ -261,7 +261,7 @@ async function place(name, list, o = {}) {
   if (!list.length) return; const g = await gltf(name.includes('/') ? name : `assets/${name}.glb`); g.scene.updateMatrixWorld(true);
   const chunks = new Map(); for (const p of list) { const k = Math.floor((p.x + SX / 2) / 60) * 1000 + Math.floor((p.z + 2000) / 60); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
   const meshes = []; g.scene.traverse((m) => { if (m.isMesh) meshes.push(m); });
-  for (const m of meshes) { if (m.material.envMapIntensity !== undefined) m.material.envMapIntensity = o.env ?? .75; if (m.material.alphaTest > 0 || m.material.transparent) { m.material.alphaTest = .2; m.material.transparent = false; m.material.side = THREE.DoubleSide; m.material.alphaToCoverage = true; if (o.tint) m.material.color.set(o.tint); m.userData.leaf = true; }
+  for (const m of meshes) { if (m.material.envMapIntensity !== undefined) m.material.envMapIntensity = o.env ?? .75; if (m.material.alphaTest > 0 || m.material.transparent) { m.material.alphaTest = .2; m.material.transparent = false; m.material.side = THREE.DoubleSide; m.material.alphaToCoverage = true; if (o.tint) m.material.color.set(o.tint); m.userData.leaf = true; if (!m.material.userData.fat) { m.material.userData.fat = true; m.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a = clamp(diffuseColor.a * 2.4, 0., 1.); /* a cobertura da folha some nos mips: engorda o alfa para a copa não ficar pelada de longe */'); }; } }
     for (const [k, part] of chunks) { const im = new THREE.InstancedMesh(m.geometry, m.material, part.length);
       const twin = o.twin && m.userData.leaf && opt.q === 'alta'; if (twin) { im.dispose(); }
       const im2 = twin ? new THREE.InstancedMesh(m.geometry, m.material, part.length * 2) : im;
@@ -283,7 +283,7 @@ async function dress() {
       if (i % 2 === 0) posts.push([x + s.nx * .09, s.y + .36, z + s.nz * .09, Math.atan2(s.tx, s.tz)]); if (i % 6 === 0) refl.push([x - s.nx * .1, s.y + .62, z - s.nz * .1, Math.atan2(s.nx, s.nz)]);
     }
     world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(wall.v), new Uint32Array(wall.i), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setRestitution(.05));
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(rail.pos, 3)); g.setIndex(rail.idx); g.computeVertexNormals(); addMesh(g, std({ color: 0xaeb4ba, roughness: .36, metalness: .92, side: THREE.DoubleSide, envMapIntensity: 1.1 }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(rail.pos, 3)); g.setIndex(rail.idx); g.computeVertexNormals(); addMesh(g, std({ color: 0x8f9498, roughness: .56, metalness: .6, side: THREE.DoubleSide, envMapIntensity: .6 }));
     const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(.09, .82, .13), std({ color: 0x8d9398, roughness: .5, metalness: .85 }), posts.length); posts.forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, p[3], 0); D.scale.setScalar(1); D.updateMatrix(); pm.setMatrixAt(i, D.matrix); }); pm.castShadow = true; pm.computeBoundingSphere(); scene.add(pm);
     const rm = new THREE.InstancedMesh(new THREE.PlaneGeometry(.09, .07), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.4, .2), side: THREE.DoubleSide }), refl.length); refl.forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, p[3], 0); D.updateMatrix(); rm.setMatrixAt(i, D.matrix); }); rm.computeBoundingSphere(); scene.add(rm); }
 
@@ -349,7 +349,7 @@ async function dress() {
   const A1 = '../next/assets/';
   await Promise.all([place(A1 + 'namaqualand_cliff_01.glb', L.cliff), place(A1 + 'rock_face_01.glb', L.face1), place(A1 + 'rock_face_02.glb', L.face2), place(A1 + 'rock_07.glb', L.rock7, { cast: false }), place(A1 + 'rock_09.glb', L.rock9, { cast: false, small: true }), place(A1 + 'namaqualand_boulders_01.glb', L.bould),
     place(A1 + 'wild_rooibos_bush.glb', L.roo, { cast: false, small: true }), place(A1 + 'fern_02.glb', L.fern, { cast: false, small: true }), place(A1 + 'quiver_tree_02.glb', L.quiver),
-    place('tree_a', L.treeA, { tint: 0xc4e08a, lod: 'hi', twin: true }), place('tree_a_lod', L.treeA, { tint: 0xc4e08a, lod: 'lo', cast: false }), place('tree_b', L.treeB, { tint: 0xc4e08a, lod: 'hi', twin: true }), place('tree_b_lod', L.treeB, { tint: 0xc4e08a, lod: 'lo', cast: false }), place('bush_a', L.bushA, { tint: 0xc4e08a, cast: false, small: true }), place('bush_b', L.bushB, { tint: 0xc4e08a, cast: false, small: true })]);
+    place('tree_a', L.treeA, { tint: 0xa6c274, lod: 'hi', twin: true }), place('tree_a_lod', L.treeA, { tint: 0xa6c274, lod: 'lo', cast: false }), place('tree_b', L.treeB, { tint: 0xa6c274, lod: 'hi', twin: true }), place('tree_b_lod', L.treeB, { tint: 0xa6c274, lod: 'lo', cast: false }), place('bush_a', L.bushA, { tint: 0xa6c274, cast: false, small: true }), place('bush_b', L.bushB, { tint: 0xa6c274, cast: false, small: true })]);
 }
 
 // ------------------------------------------------------------ carro
@@ -591,8 +591,8 @@ const bodyTilt = { r: 0, p: 0 }; let last = performance.now(), acc = 0, fN = 0, 
 function frame(now) {
   requestAnimationFrame(frame); const paused = state === 'play' && !modes.room && $('menu').classList.contains('open'), dt = paused ? 1e-5 : Math.min(.1, (now - last) / 1000); last = now; const t0 = performance.now();
   if (state === 'home') { // garagem: câmera baixa de três quartos, com um vai e vem lento
-    HOME.t += dt; const gar = document.body.classList.contains('gar'); HOME.g = lerp(HOME.g || 0, gar ? 1 : 0, 1 - Math.exp(-4 * dt)); const a = -.62 + Math.sin(HOME.t * .22) * .07 + HOME.g * (HOME.t * .25), d = 6.3 + HOME.g * .9, w = renderer.domElement.width, h = renderer.domElement.height, wide = w > h * 1.15;
-    camera.position.set(Math.sin(a) * d, .92 + Math.sin(HOME.t * .17) * .05, -Math.cos(a) * d); camera.up.set(0, 1, 0); camera.lookAt(0, .62, 0); camera.fov = wide ? 30 : 48; camera.setViewOffset(w, h, (wide ? -w * .17 : 0) * (1 - HOME.g), (wide ? -h * .04 : h * .12) * (1 - HOME.g) + h * .07 * HOME.g, w, h);
+    HOME.t += dt; const gar = document.body.classList.contains('gar'); HOME.g = lerp(HOME.g || 0, gar ? 1 : 0, 1 - Math.exp(-4 * dt)); HOME.orb = (HOME.orb || 0) + dt * .25 * HOME.g; if (!gar && HOME.g < .02) HOME.orb = 0; const a = -.62 + Math.sin(HOME.t * .22) * .07 + HOME.orb * Math.min(1, HOME.g * 3), d = 6.3 - HOME.g * .7, w = renderer.domElement.width, h = renderer.domElement.height, wide = w > h * 1.15;
+    camera.position.set(Math.sin(a) * d, .92 + Math.sin(HOME.t * .17) * .05, -Math.cos(a) * d); camera.up.set(0, 1, 0); camera.lookAt(0, .62, 0); camera.fov = (wide ? 30 : 48) + HOME.g * 6; camera.setViewOffset(w, h, (wide ? -w * .17 : 0) * (1 - HOME.g), (wide ? -h * .04 : h * .12) * (1 - HOME.g) + h * .07 * HOME.g, w, h);
     U.uTime.value = (now / 1000) % 100; renderer.info.reset(); render(garage); return; }
   prog.xp += veh.speed * dt; if (prog.xp - prog.saved > 400) { prog.saved = prog.xp; store.set('xp', Math.round(prog.xp)); }
   const kD = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0), kS = kD || pad.steer; const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (!kD && pad.steerOn ? 16 : kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);

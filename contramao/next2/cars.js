@@ -22,8 +22,8 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   if (len) fit.scale.setScalar(len / Math.max(size.x, size.z)); fit.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(fit);
   const c = box.getCenter(new THREE.Vector3()); if (len || d.recenter) fit.position.set(-c.x, -box.min.y, -c.z); fit.updateMatrixWorld(true);
   // materiais: pintura com verniz, o resto recebe o reflexo do ambiente
-  const paint = new THREE.MeshPhysicalMaterial({ color: d.color || '#c8ccd0', metalness: .6, roughness: .34, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.2 });
-  src.traverse((x) => { if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = true; const m = x.material; if ((d.paint || []).includes(m.name)) x.material = paint; else if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.1; });
+  const paint = new THREE.MeshPhysicalMaterial({ color: d.color || '#c8ccd0', metalness: .42, roughness: .22, clearcoat: 1, clearcoatRoughness: .025, envMapIntensity: 1.45 });
+  src.traverse((x) => { if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = true; const m = x.material; if ((d.paint || []).includes(m.name)) x.material = paint; else if (/tire|tyre|rubber|gum|pneu|borracha/i.test(m.name)) { m.roughness = .92; m.metalness = 0; m.envMapIntensity = .2; m.transparent = false; m.alphaTest = 0; } else if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.1; });
   // rodas: nós indicados em cars.json, ou achados pelo nome; ficam os mais altos na hierarquia
   const pats = d.wheels, isWheel = (n) => pats ? pats.some((p) => n.name.includes(p)) : WHEEL_RE.test(n.name) && !/steer|volante/i.test(n.name);
   let nodes = []; src.traverse((x) => { if (isWheel(x)) { let p = x.parent, nested = false; while (p) { if (isWheel(p)) nested = true; p = p.parent; } if (!nested) nodes.push(x); } });
