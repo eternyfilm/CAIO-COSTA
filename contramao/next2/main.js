@@ -7,6 +7,7 @@ import RAPIER from '../vendor/rapier.mjs';
 import { createVehicle, stepVehicle, REDLINE, PROFILES } from './vehicle.js';
 import { loadCar, loadRegistry } from './cars.js';
 import { createModes } from './modes.js';
+import { buildOpen } from './world.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -108,6 +109,7 @@ const cityPath = () => { const X = (i) => CITY.X0 + i * CITY.PX, Z = (j) => CITY
     for (let q = 0; q <= 10; q++) { const t = q / 10, u = 1 - t; out.push([u * u * p0[0] + 2 * u * t * b[0] + t * t * p1[0], u * u * p0[1] + 2 * u * t * b[1] + t * t * p1[1], CITY.Y]); } }
   out.unshift([X(0), Z(0) + 170, CITY.Y]); return out; };
 const MAPS = {
+  brasilia: { name: 'Brasília · Mundo Aberto', tag: 'Ruas reais · Ponte JK', desc: 'A região da Ponte JK com a geometria real das ruas: 73 km de vias, o Lago Paranoá, o Lago Sul e o Setor de Clubes. Vire onde quiser.', ctrl: [[304,524,2],[175,199,2],[-12,-148,2],[-181,-400,2],[-384,-645,2],[-548,-766,2],[-1500,-1236,2],[-1544,-1269,2],[-1624,-1345,2],[-1652,-1374,2],[-1650,-1374,2],[-1659,-1382,2],[-1630,-1416,2],[-1618,-1382,2],[-1684,-1333,2],[-1710,-1370,2],[-1678,-1378,2],[-1666,-1366,2],[-1634,-1334,2],[-1627,-1328,2],[-1535,-1244,2],[-1445,-1190,2],[-557,-757,2],[-345,-585,2],[-123,-300,2],[128,125,2],[342,669,2],[531,960,2],[549,1058,2],[546,1159,2],[545,1178,2],[542,1205,2],[541,1216,2],[540,1227,2],[539,1240,2],[515,1275,2],[482,1260,2],[504,1211,2],[532,1213,2],[575,1217,2],[598,1219,2],[593,1280,2],[556,1260,2],[555,1245,2],[562,1146,2],[563,1138,2],[564,1120,2],[564,1081,2],[547,962,2],[363,677,2],[304,526,2]], open: 'maps/brasilia-jk.json' },
   cidade: { name: 'Cidade', tag: 'Ruas e prédios', desc: 'Quarenta e cinco quarteirões, 12 km de ruas e uma avenida principal em circuito. Saia da rota quando quiser: toda rua é dirigível.', ctrl: cityPath(), city: true },
   costa: { name: 'Costa', tag: 'Equilibrado', desc: 'Volta completa da ilha, com curvas médias à beira-mar. Boa para pegar a mão do carro.', ctrl: loop(800, 185, [[5, .07], [9, .035, 1]], [5, 9, 3]) },
   serra: { name: 'Serra', tag: 'Sobe e desce', desc: 'Sobe 70 m até o alto da serra e desce do outro lado. Freio e traçado contam mais que potência.', ctrl: loop(790, 180, [[7, .08], [12, .04, 2]], [6, 70, 1, .6]) },
@@ -115,14 +117,17 @@ const MAPS = {
   mirante: { name: 'Estrada do Mirante', tag: 'Curvas fechadas', desc: 'Uma curva atrás da outra, subindo e descendo. O mapa do drift.', ctrl: loop(780, 175, [[13, .075], [5, .05, 1]], [6, 24, 4], 78) },
 };
 opt.mapa = qs.get('mapa') || store.get('mapa', 'costa'); if (!MAPS[opt.mapa]) opt.mapa = 'costa';
-const CTRL = MAPS[opt.mapa].ctrl, IS_CITY = !!MAPS[opt.mapa].city;
+const IS_CITY = !!MAPS[opt.mapa].city, IS_OPEN = !!MAPS[opt.mapa].open;
+// mundo aberto: os dados (ruas, prédios, água) já vêm processados num arquivo; nada é consultado na internet durante o jogo
+const OD = IS_OPEN ? await (await fetch(MAPS[opt.mapa].open)).json() : null;
+const CTRL = IS_OPEN ? Array.from({ length: OD.route.length / 3 }, (_, i) => [OD.route[i * 3], OD.route[i * 3 + 1], OD.route[i * 3 + 2]]) : MAPS[opt.mapa].ctrl;
 const SX = 2000, SZ = 620, ZC = 40, HM_W = 1000, HM_H = 310;
 const HALF = 4.6, WIDE = 6.2, PAD = 15, STEP = 2;
 const cat = (a, b, c, d, t) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
 const S = []; {
   const n = CTRL.length, P = (i) => CTRL[((i % n) + n) % n], at = (u) => { const i = Math.floor(u), t = u - i; return [0, 1, 2].map((c) => cat(P(i - 1)[c], P(i)[c], P(i + 1)[c], P(i + 2)[c], t)); };
   let last = at(0); S.push({ x: last[0], z: last[1], y: last[2] });
-  if (IS_CITY) { let p = CTRL[0].slice(), need = STEP; for (let k = 1; k <= n; k++) { const b = CTRL[k % n]; let d = Math.hypot(b[0] - p[0], b[1] - p[1]); while (d >= need) { const t = need / d; p = [p[0] + (b[0] - p[0]) * t, p[1] + (b[1] - p[1]) * t]; S.push({ x: p[0], z: p[1], y: CITY.Y }); d -= need; need = STEP; } need -= d; p = b.slice(); } last = [S[S.length - 1].x, S[S.length - 1].z]; }
+  if (IS_CITY || IS_OPEN) { let p = CTRL[0].slice(), need = STEP; for (let k = 1; k <= n; k++) { const b = CTRL[k % n]; let d = Math.hypot(b[0] - p[0], b[1] - p[1]); while (d >= need) { const t = need / d; p = [p[0] + (b[0] - p[0]) * t, p[1] + (b[1] - p[1]) * t, p[2] + (b[2] - p[2]) * t]; S.push({ x: p[0], z: p[1], y: p[2] }); d -= need; need = STEP; } need -= d; p = b.slice(); } last = [S[S.length - 1].x, S[S.length - 1].z]; }
   else for (let k = 1; k < n * 600; k++) { const f = at(k / 600); if (Math.hypot(f[0] - last[0], f[1] - last[1]) >= STEP) { S.push({ x: f[0], z: f[1], y: f[2] }); last = f; } }
   if (Math.hypot(S[0].x - last[0], S[0].z - last[1]) < STEP * .6) S.pop(); S.push({ x: S[0].x, z: S[0].z, y: S[0].y }); // o último ponto repete o primeiro: o circuito fecha
   const M = S.length - 1, W = (i) => S[((i % M) + M) % M];
@@ -134,6 +139,7 @@ function locate(x, z) { let bi = 0, bd = 1e18; for (let i = 0; i < N; i += 8) { 
 // terrenos planos para as construções (lado da serra = lat negativo)
 const SITES = [[.24, -27, 'casa'], [.6, -26, 'casa2'], [.82, 17, 'mirante']].map(([f, off, kind]) => { const s = S[Math.round(f * N)]; return { x: s.x + s.nx * off, z: s.z + s.nz * off, y: s.y + (off < 0 ? 3.2 : -.3), r: kind === 'mirante' ? 7 : 15, kind, yaw: Math.atan2(s.nx * -Math.sign(off), s.nz * -Math.sign(off)) }; });
 function heightAt(x, z) {
+  if (IS_OPEN) return OD.meta.landY;
   if (IS_CITY) { const d = Math.hypot(Math.max(0, Math.abs(x) - 630), Math.max(0, Math.abs(z - ZC) - 268)); return CITY.Y - .5 - sstep(2, 46, d) * 11; } // platô plano da cidade, descendo para o mar em volta
   const L = locate(x, z), D = L.dist, end = false, reach = end ? PAD + 3 : WIDE + 1.4;
   const hLand = L.y + sstep(reach + 5, reach + 38, D) * (2.2 + 5 * noise(x / 38, z / 38)) + sstep(16, 230, D) * (14 + 85 * fbm(x / 190 + 2, z / 190)) + sstep(22, 70, D) * 3 * (fbm(x / 22, z / 22) - .5);
@@ -153,7 +159,7 @@ const GLSL_NOISE = `float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7))
 // ------------------------------------------------------------ terreno (e mapa de altura para a grama)
 say('Montando o terreno…');
 const timeU = { value: 0 }, _unused = 0; let heightTex = null;
-{
+if (!IS_OPEN) {
   const g = new THREE.PlaneGeometry(SX, SZ, 666, 206).rotateX(-Math.PI / 2).translate(0, 0, ZC), pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
   g.computeVertexNormals(); trimesh(g);
@@ -187,7 +193,7 @@ const timeU = { value: 0 }, _unused = 0; let heightTex = null;
 let grassMat = null;
 function buildGrass() {
   const old = scene.getObjectByName('grama'); if (old) { old.geometry.dispose(); scene.remove(old); }
-  const count = IS_CITY ? 0 : QUAL[opt.q].grass, G = 52, base = [], col = [], idx = [], BL = 5;
+  const count = IS_CITY || IS_OPEN ? 0 : QUAL[opt.q].grass, G = 52, base = [], col = [], idx = [], BL = 5;
   for (let b = 0; b < BL; b++) { const a = b / BL * 6.283 + h2(b, 3), r = .05 + h2(b, 5) * .12, cx = Math.cos(a) * r, cz = Math.sin(a) * r, lean = .12 + h2(b, 7) * .2, hgt = .34 + h2(b, 9) * .3, w = .017, k = base.length / 3;
     for (let sgm = 0; sgm <= 2; sgm++) { const t = sgm / 2, y = t * hgt, o = t * t * lean, ww = w * (1 - t * .85); if (sgm < 2) { base.push(cx + Math.cos(a) * o - Math.sin(a) * ww, y, cz + Math.sin(a) * o + Math.cos(a) * ww, cx + Math.cos(a) * o + Math.sin(a) * ww, y, cz + Math.sin(a) * o - Math.cos(a) * ww); col.push(t, t); } else { base.push(cx + Math.cos(a) * o, y, cz + Math.sin(a) * o); col.push(1); } }
     idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4); }
@@ -227,8 +233,11 @@ function buildGrass() {
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), m); sea.position.y = .2; scene.add(sea);
 }
 
+// ------------------------------------------------------------ mundo aberto: terra, ruas, ponte, prédios e árvores a partir do arquivo do mapa
+const stats = { tris: 0, inst: 0 };
+const OW = IS_OPEN ? buildOpen({ THREE, RAPIER, world, scene, TEX, GLSL_NOISE, stats, quality: opt.q }, OD) : null;
 // ------------------------------------------------------------ pista: asfalto com desgaste, remendos, rachaduras e marcas de pneu
-{
+if (!IS_OPEN) {
   const pos = [], uv = [], cv = [], idx = [];
   for (let i = 0; i < N; i++) { const s = S[i]; for (const o of [-WIDE, WIDE]) { pos.push(s.x + s.nx * o, s.y, s.z + s.nz * o); uv.push(o, s.s); cv.push(s.curv); } if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   for (const s of []) { const c0 = pos.length / 3; pos.push(s.x, s.y + .004, s.z); uv.push(3, 0); cv.push(0); for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 2; pos.push(s.x + Math.cos(a) * PAD, s.y + .004, s.z + Math.sin(a) * PAD); uv.push(3, k); cv.push(0); if (k) idx.push(c0, c0 + k + 1, c0 + k); } }
@@ -265,7 +274,7 @@ function buildGrass() {
 }
 
 // ------------------------------------------------------------ modelos escaneados, instanciados em blocos, com dois níveis de detalhe
-const D = new THREE.Object3D(), MX = new THREE.Matrix4(), stats = { inst: 0 }, lodSets = [];
+const D = new THREE.Object3D(), MX = new THREE.Matrix4(), lodSets = [];
 async function place(name, list, o = {}) {
   if (!list.length) return; const g = await gltf(name.includes('/') ? name : `assets/${name}.glb`); g.scene.updateMatrixWorld(true);
   const chunks = new Map(); for (const p of list) { const k = Math.floor((p.x + SX / 2) / 60) * 1000 + Math.floor((p.z + 2000) / 60); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
@@ -332,7 +341,7 @@ function dressCity() {
   { const tx = X0 + 4.5 * PX, tz = Z0 + 2.5 * PZ, tw = new THREE.Mesh(new THREE.BoxGeometry(30, 190, 30), new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: .18, metalness: .85, envMapIntensity: 1.3 })), cr = new THREE.Mesh(new THREE.BoxGeometry(31, 5, 31), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.6, 0) })); tw.position.set(tx, Y + 95, tz); cr.position.set(tx, Y + 186, tz); tw.castShadow = true; scene.add(tw, cr); }
 }
 async function dress() {
-  if (IS_CITY) return dressCity();
+  if (IS_OPEN) return; if (IS_CITY) return dressCity();
   // ---- guard-rail metálico do lado do mar: perfil em W contínuo, postes e refletores
   { const rail = { pos: [], idx: [] }, posts = [], refl = [], PR = [[0, .44], [.075, .53], [.02, .62], [.075, .71], [0, .8]];
     const wall = { v: [], i: [] }; // parede lisa e contínua: raspar na defensa desliza, sem os dentes dos blocos separados
@@ -434,7 +443,7 @@ async function setupCar(id) {
 
   if (CAR) CAR.car.removeFromParent(); if (veh) { world.removeVehicleController(veh.vc); world.removeRigidBody(veh.body); }
   CAR = carCache.get(id); (state === 'play' ? scene : garage).add(CAR.car); store.set('carro', CAR.id);
-  veh = createVehicle(RAPIER, world, { ...startAt(8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak }); applyTune();
+  veh = createVehicle(RAPIER, world, { ...startAt(IS_OPEN ? N - 170 : 8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak }); applyTune();
   for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
 }
 async function useCar(next) { if (carBusy) return; carBusy = true; $('gNome').textContent = 'Carregando…'; const inPlay = state === 'play', at = inPlay ? locate(veh.body.translation().x, veh.body.translation().z).i : 8;
@@ -453,7 +462,7 @@ async function importFiles(files) { for (const f of files) { if (!/\.(glb|gltf)$
     if (CAR.id !== rec.id) { delete REG.cars[rec.id]; dbDo('readwrite', (st) => st.delete(rec.id)).catch(() => {}); } } }
 async function flipImport() { const d = CAR.def; if (!d.imported || carBusy) return; d.flip = !d.flip; const id = CAR.id; try { const rec = await dbDo('readonly', (st) => st.get(id)); if (rec) { rec.flip = d.flip; await dbDo('readwrite', (st) => st.put(rec)); } } catch (e) {} carCache.delete(id); await useCar(id); }
 async function removeImport() { const id = CAR.id; if (!CAR.def.imported || carBusy) return; if (!confirm('Remover "' + CAR.def.name + '" deste aparelho?')) return; await useCar(REG.default); carCache.delete(id); URL.revokeObjectURL(REG.cars[id].file); delete REG.cars[id]; dbDo('readwrite', (st) => st.delete(id)).catch(() => {}); drawCarCard(); }
-function reset(i) { const st = startAt(i ?? clamp(locate(veh.body.translation().x, veh.body.translation().z).i, 4, N - 5)); veh.body.setTranslation(st.pos, true); veh.body.setRotation({ x: 0, y: Math.sin(st.yaw / 2), z: 0, w: Math.cos(st.yaw / 2) }, true); veh.body.setLinvel({ x: 0, y: 0, z: 0 }, true); veh.body.setAngvel({ x: 0, y: 0, z: 0 }, true); veh.gear = 1; camSnap = true; }
+function reset(i) { let st = startAt(i ?? clamp(locate(veh.body.translation().x, veh.body.translation().z).i, 4, N - 5)); if (IS_OPEN && i === undefined) { const t = veh.body.translation(), p = OW.pose(clamp(t.x, OW.area[0] + 30, OW.area[2] - 30), clamp(t.z, OW.area[1] + 30, OW.area[3] - 30)); if (p) st = { pos: { x: p.x, y: p.y, z: p.z }, yaw: p.yaw }; } veh.body.setTranslation(st.pos, true); veh.body.setRotation({ x: 0, y: Math.sin(st.yaw / 2), z: 0, w: Math.cos(st.yaw / 2) }, true); veh.body.setLinvel({ x: 0, y: 0, z: 0 }, true); veh.body.setAngvel({ x: 0, y: 0, z: 0 }, true); veh.gear = 1; camSnap = true; }
 // sombra de contato: mancha escura sob a carroceria e uma mais forte sob cada pneu
 const blob = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); const spot = (cx, cy, rx, ry, a) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g2 = x.createRadialGradient(0, 0, 0, 0, 0, 1); g2.addColorStop(0, `rgba(0,0,0,${a})`); g2.addColorStop(.6, `rgba(0,0,0,${a * .6})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g2; x.fillRect(-1, -1, 2, 2); x.restore(); };
   spot(64, 128, 56, 118, .62); for (const [cx, cy] of [[26, 56], [102, 56], [26, 200], [102, 200]]) spot(cx, cy, 20, 30, .7);
@@ -648,6 +657,7 @@ say('Carregando céu e carro…');
 resize(); addEventListener('resize', resize);
 await Promise.all([setLook(opt.hora), setupCar(qs.get('car') || store.get('carro', '')).catch(() => setupCar(''))]);
 buildGrass(); buildGarage();
+if (IS_OPEN) { $('osm').textContent = OW.credit; say('Montando Brasília…'); const t = veh.body.translation(); OW.warm(t.x, t.z); }
 if (state === 'home') goHome();
 setTimeout(preloadCars, 1500);
 $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 600);
@@ -666,12 +676,13 @@ function frame(now) {
   const kD = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0), kS = kD || pad.steer; const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (!kD && pad.steerOn ? 16 : kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);
   const inp = { steer: steerIn, gas: (keys.ArrowUp || keys.KeyW || pad.gas) ? 1 : 0, brake: (keys.ArrowDown || keys.KeyS || pad.brk) ? 1 : 0, hb: !!(keys.Space || pad.hb), drift: !!(keys.ShiftLeft || keys.ShiftRight || pad.drift) };
   modes.update(dt, inp);
-  { const off = !IS_CITY && Math.abs(locate(veh.body.translation().x, veh.body.translation().z).lat) > WIDE + .6; if (off !== veh.offRoad) { veh.offRoad = off; veh.body.setLinearDamping(off ? .2 : 0); } } // grama tira ritmo sem travar
+  { const off = !IS_CITY && !IS_OPEN && Math.abs(locate(veh.body.translation().x, veh.body.translation().z).lat) > WIDE + .6; if (off !== veh.offRoad) { veh.offRoad = off; veh.body.setLinearDamping(off ? .2 : 0); } } // grama tira ritmo sem travar
   { const q = veh.body.rotation(), upY = 1 - 2 * (q.x * q.x + q.z * q.z), trying = inp.gas && !inp.brake && !inp.hb; stuck.t = (trying && veh.speed < 1.1) || upY < .35 ? stuck.t + dt : 0; if (veh.body.translation().y < -3) stuck.t = 9;
     if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
   const t = veh.body.translation(), q = veh.body.rotation(); CAR.car.position.set(t.x, t.y, t.z); CAR.car.quaternion.set(q.x, q.y, q.z, q.w);
-  if (t.y < -1.5 || locate(t.x, t.z).dist > (IS_CITY ? 700 : 150)) reset();
+  if (IS_OPEN) { OW.update(t.x, t.z); if (t.y < .75) { reset(); toast('Caiu no lago. De volta à rua.', 2); } else if (OW.out(t.x, t.z)) { reset(); toast('Fim da área mapeada', 2); } }
+  else if (t.y < -1.5 || locate(t.x, t.z).dist > (IS_CITY ? 700 : 150)) reset();
   const dv = Math.abs(veh.speed - lastV); if (dv > 2.2) cam.kick = Math.min(.35, dv * .03); lastV = veh.speed;
   CAR.wheels.forEach((w, i) => { w.ang -= veh.fwd / veh.rw * dt * (inp.hb && !w.front ? 0 : 1); w.pivot.position.y = w.y0 - clamp(veh.susp[i], -.12, .14); w.pivot.rotation.y = w.front ? veh.steer : 0; w.spin.rotation.x = w.ang; });
   { const aLat = clamp(veh.body.angvel().y * veh.fwd, -14, 14), k = 1 - Math.exp(-7 * dt); bodyTilt.r = lerp(bodyTilt.r, aLat * .0042, k); bodyTilt.p = lerp(bodyTilt.p, clamp(cam.aLong, -12, 9) * .0009, k); CAR.body.rotation.set(bodyTilt.p, 0, bodyTilt.r); CAR.body.position.y = -Math.abs(bodyTilt.r) * .25; }
@@ -690,6 +701,7 @@ function frame(now) {
   ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
 }
 // ---- minimapa: traçado (e ruas, na cidade) desenhado uma vez; por quadro só os pontos do jogador, rivais e polícia
+const gps = { rt: null, here: null };
 const mini = (() => { const cv = $('mini'), x = cv.getContext('2d'), bg = document.createElement('canvas'), Wm = cv.width, Hm = cv.height; bg.width = Wm; bg.height = Hm;
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of S) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   if (IS_CITY) { x0 = CITY.X0 - 8; x1 = -x0; z0 = CITY.Z0 - 8; z1 = CITY.Z0 + (CITY.NZ - 1) * CITY.PZ + 8; }
@@ -697,8 +709,12 @@ const mini = (() => { const cv = $('mini'), x = cv.getContext('2d'), bg = docume
   b.fillStyle = 'rgba(8,9,11,.62)'; b.fillRect(0, 0, Wm, Hm); b.lineCap = b.lineJoin = 'round';
   if (IS_CITY) { b.strokeStyle = 'rgba(255,255,255,.3)'; b.lineWidth = 2; b.beginPath(); for (let i = 0; i < CITY.NX; i++) { const a = P(CITY.X0 + i * CITY.PX, z0 + 8), c = P(CITY.X0 + i * CITY.PX, z1 - 8); b.moveTo(a[0], a[1]); b.lineTo(c[0], c[1]); } for (let j = 0; j < CITY.NZ; j++) { const a = P(x0 + 8, CITY.Z0 + j * CITY.PZ), c = P(x1 - 8, CITY.Z0 + j * CITY.PZ); b.moveTo(a[0], a[1]); b.lineTo(c[0], c[1]); } b.stroke(); }
   b.strokeStyle = IS_CITY ? '#ffd400' : '#fff'; b.lineWidth = IS_CITY ? 2.5 : 3; b.beginPath(); for (let i = 0; i < N; i += 4) { const a = P(S[i].x, S[i].z); i ? b.lineTo(a[0], a[1]) : b.moveTo(a[0], a[1]); } b.closePath(); b.stroke();
-  let n = 0; return () => { if (n++ % 3) return; x.clearRect(0, 0, Wm, Hm); x.drawImage(bg, 0, 0); const dot = (px, pz, c, r) => { const a = P(px, pz); x.fillStyle = c; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); };
+  let n = 0; if (IS_OPEN) return () => { if (n++ % 3) return; const t = veh.body.translation(), q = veh.body.rotation(), yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)), dots = [];
+    for (const o of modes.npcs) if (o.kind !== 'transito') dots.push([o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a']);
+    OW.drawMini(x, Wm, Hm, t.x, t.z, yaw, dots, gps.rt);
+    if (n % 30 === 1) { const r = OW.nearest(t.x, t.z); if (r) { gps.here = r; $('limite').textContent = r.ms; $('rua').textContent = r.name || ''; } if (gps.rt && Math.hypot(t.x - gps.rt.tx, t.z - gps.rt.tz) < 30) { gps.rt = null; toast('Você chegou ao destino', 2.5); } else if (gps.rt && n % 90 === 1) gps.rt = OW.route(t.x, t.z, gps.rt.tx, gps.rt.tz) || gps.rt; } };
+  return () => { if (n++ % 3) return; x.clearRect(0, 0, Wm, Hm); x.drawImage(bg, 0, 0); const dot = (px, pz, c, r) => { const a = P(px, pz); x.fillStyle = c; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); };
     for (const o of modes.npcs) if (o.kind !== 'transito') dot(o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a', 4);
     const t = veh.body.translation(); dot(t.x, t.z, '#000', 6.5); dot(t.x, t.z, '#ffd400', 4.6); }; })();
-window.__next = { modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);
