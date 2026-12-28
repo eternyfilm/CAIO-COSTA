@@ -53,7 +53,7 @@ export function stepVehicle(c, inp, dt) {
   const aS = Math.abs(c.slip), sliding = inp.hb || inp.drift || (P.drift > 0 && aS > .2 && gas > .4 && !!inp.steer); c.driftT = sliding ? .5 : Math.max(0, c.driftT - dt); const inDrift = c.driftT > 0;
   if (!inDrift && !c.reverse && aS > .1) drive *= clamp(1 - (aS - .1) * 4 * P.tcs, .35, 1);
   // volante sensível à velocidade, partindo da direção em que o carro anda (contraesterço natural)
-  const dMax = .58 / (1 + (sp * .045 + sp * sp * .0005) * P.highSpeed), target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .5) * P.sens, -.62, .62);
+  const dMax = Math.min(.58 / (1 + (sp * .045 + sp * sp * .0005) * P.highSpeed), inDrift ? 1 : 62 / Math.max(sp * sp, 60)) * (1 - .4 * brake), /* não vira além do que o pneu aguenta, e freando sobra aderência para frear */ target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .5) * P.sens, -.62, .62);
   const rate = 3 + 7.5 * P.resp; c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
   // assistência: amortece a guinada quando o ângulo passa do limite (evita o rodopio) e ajuda o carro a assentar ao soltar o volante
   if (P.drift > 0 && sp > 5) { const w = body.angvel(), lim = .64, over = clamp((aS - lim * .75) / (lim * .25), 0, 1), settle = !inp.steer && !inp.hb ? .5 : 0;

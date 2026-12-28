@@ -36,7 +36,7 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     src.traverse((x) => { if (!x.isMesh) return; const b = new THREE.Box3().setFromObject(x); b.getSize(S3); b.getCenter(P); if (S3.y > .45 && S3.y < 1 && Math.abs(S3.y - S3.z) < S3.y * .22 && S3.x < .5 && b.min.y - all.min.y < .14 && Math.abs(P.x) > W * .26) cand.push(x); });
     if (group(cand)) { found = 'forma'; nodes = cand; } else corners.clear(); }
   const wheels = [], spec = [];
-  for (const k of ['FL', 'FR', 'RL', 'RR']) { const q = corners.get(k); if (!q) continue; const ctr = q.box.getCenter(new THREE.Vector3()), sz = q.box.getSize(new THREE.Vector3()), radius = Math.max(sz.y, sz.z) / 2;
+  for (const k of ['FL', 'FR', 'RL', 'RR']) { const q = corners.get(k); if (!q) continue; const ctr = q.box.getCenter(new THREE.Vector3()), sz = q.box.getSize(new THREE.Vector3()), radius = Math.min(.37, Math.max(sz.y, sz.z) / 2); /* a caixa da roda às vezes inclui freio e paralama: raio maior que .37 m alongava as marchas e levantava o carro */
     const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.position.copy(ctr); pivot.add(spin); car.add(pivot);
     for (const n of q.nodes) { // o modelo já preparado traz o seu próprio nó de giro; nos outros, a roda inteira gira
       let own = null; if (d.spin) n.traverse((y) => { if (y.name.startsWith(d.spin)) own = y; });
