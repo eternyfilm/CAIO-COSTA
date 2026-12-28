@@ -520,7 +520,7 @@ function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clear
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
 const AICFG = { dens: store.get('aiDens', 1), agr: store.get('aiAgr', 1), pol: store.get('aiPol', 2) };
-const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, open: OW, quality: opt.q, cfg: () => AICFG, night: () => NIGHT_U.value > .5, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
+const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, open: OW, city: IS_CITY ? CITY : null, quality: opt.q, cfg: () => AICFG, night: () => NIGHT_U.value > .5, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
   loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
