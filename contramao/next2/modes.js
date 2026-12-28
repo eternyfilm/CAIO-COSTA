@@ -21,12 +21,14 @@ export function createModes(ctx) {
   function addNpc(o) {
     const c = cloneCar(o.color || COLORS[npcs.length % COLORS.length]), n = { ...c, s: o.s, lat: o.lat || 0, latT: o.lat || 0, v: o.v || 0, dir: o.dir || 1, kind: o.kind, skill: o.skill || 1, ang: 0, done: 0 };
     if (o.solid !== false) { n.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); world.createCollider(RAPIER.ColliderDesc.cuboid(.9, .6, 2.25).setTranslation(0, .7, 0).setFriction(.3), n.body); }
-    if (o.kind === 'policia') { const bar = new THREE.Group(), g = new THREE.BoxGeometry(.34, .1, .22); n.lights = [new THREE.MeshBasicMaterial({ color: 0xff2020 }), new THREE.MeshBasicMaterial({ color: 0x2050ff })]; n.lights.forEach((m, i) => { const b = new THREE.Mesh(g, m); b.position.set(i ? .22 : -.22, M.proto.dim.y + .05, .1); bar.add(b); }); n.obj.add(bar); }
+    if (o.kind === 'policia') { const bar = new THREE.Group(), g = new THREE.BoxGeometry(.42, .09, .2); n.lights = [new THREE.MeshBasicMaterial({ color: 0xff2020 }), new THREE.MeshBasicMaterial({ color: 0x2050ff })]; n.lights.forEach((m, i) => { const b = new THREE.Mesh(g, m); b.position.set(i ? .22 : -.22, 1.43, .15); bar.add(b); }); n.obj.add(bar); }
     scene.add(n.obj); npcs.push(n); place(n, 0); return n;
   }
   function removeNpc(n) { scene.remove(n.obj); n.mat.dispose(); if (n.body) world.removeRigidBody(n.body); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1); }
   function clearNpcs() { while (npcs.length) removeNpc(npcs[0]); }
-  const sample = (s) => { const f = clamp(s / STEP, 0, N - 1.001), i = Math.floor(f), t = f - i, a = S[i], b = S[i + 1]; return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), tx: a.tx, tz: a.tz, nx: a.nx, nz: a.nz, curv: a.curv }; };
+  const wrap = (d) => ((d + LEN / 2) % LEN + LEN) % LEN - LEN / 2; // diferença de posição no circuito, pelo caminho mais curto
+  const sample = (s) => { s = ((s % LEN) + LEN) % LEN; let i = Math.min(N - 2, Math.floor(s / STEP)); while (i > 0 && S[i].s > s) i--; while (i < N - 2 && S[i + 1].s <= s) i++; const a = S[i], b = S[i + 1], t = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1); return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), tx: a.tx, tz: a.tz, nx: a.nx, nz: a.nz, curv: a.curv }; };
+  const sampleOld = (s) => { const f = clamp(s / STEP, 0, N - 1.001), i = Math.floor(f), t = f - i, a = S[i], b = S[i + 1]; return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), tx: a.tx, tz: a.tz, nx: a.nx, nz: a.nz, curv: a.curv }; };
   function place(n, dt) {
     const p = sample(n.s), x = p.x + p.nx * n.lat, z = p.z + p.nz * n.lat, yaw = Math.atan2(-p.tx * n.dir, -p.tz * n.dir);
     n.obj.position.set(x, p.y, z); n.obj.rotation.y = yaw; n.x = x; n.z = z; n.y = p.y;
@@ -48,23 +50,23 @@ export function createModes(ctx) {
     g.position.set(p.x, p.y, p.z); g.rotation.y = Math.atan2(p.tx, p.tz); scene.add(g); return g;
   }
   async function startRace() {
-    await proto(); const s0 = S[8].s, R = M.race = { t: -3.2, go: false, finish: LEN - 26, done: false, order: [], pos: 5 }; arch = buildArch(R.finish);
+    await proto(); const s0 = S[8].s, R = M.race = { t: -3.2, go: false, finish: s0 + LEN, done: false, order: [], pos: 5, ps: s0, last: null }; arch = buildArch(s0 + 30); R.finish = s0 + 30 + LEN;
     [[10, -2.3, .97], [10, 2.3, .93], [20, -2.3, .89], [20, 2.3, .85]].forEach(([d, lat, skill], i) => addNpc({ kind: 'rival', s: s0 + d, lat, skill, color: COLORS[i] }));
     $('count').style.display = 'grid'; hud('CORRIDA', 'Prepare-se');
   }
   function updateRace(dt, inp) {
-    const R = M.race; if (!R) return; R.t += dt; const P = playerS();
+    const R = M.race; if (!R) return; R.t += dt; const P = playerS(); if (R.last !== null) R.ps += wrap(P.s - R.last); R.last = P.s; P.s = R.ps; // posição acumulada: passa de uma volta sem zerar
     if (!R.go) { inp.gas = 0; inp.brake = 0; inp.hb = true; const n = Math.ceil(-R.t); $('count').textContent = n > 3 ? '' : n > 0 ? n : 'VAI'; if (R.t >= 0) { R.go = true; setTimeout(() => { $('count').style.display = 'none'; }, 700); } }
     for (const n of npcs) { if (n.kind !== 'rival') continue;
       if (R.go && !n.done) { const vt = Math.min(64 * n.skill, curveSpeed(n.s, 1, 11.5 * n.skill)); n.v += clamp(vt - n.v, -13 * dt, 7.2 * n.skill * dt);
         for (const o of npcs) if (o !== n && o.s > n.s && o.s - n.s < 7 && Math.abs(o.lat - n.lat) < 1.7) n.v = Math.min(n.v, o.v); // não atravessa o rival da frente
         if (P.s > n.s && P.s - n.s < 7 && Math.abs(P.lat - n.lat) < 1.7) n.v = Math.min(n.v, Math.max(ctx.veh().speed, 4));
         n.s += n.v * dt; if (n.s >= R.finish) { n.done = R.t; R.order.push('r'); } }
-      else if (n.done) { n.v = Math.max(0, n.v - 9 * dt); n.s = Math.min(LEN - 6, n.s + n.v * dt); }
+      else if (n.done) { n.v = Math.max(0, n.v - 9 * dt); n.s += n.v * dt; }
       place(n, dt); }
     if (R.done) return;
     R.pos = 1 + npcs.filter((n) => n.kind === 'rival' && (n.done || n.s > P.s)).length;
-    if (R.go) hud(R.pos + 'º / 5', fmt(R.t) + '  ·  ' + Math.max(0, Math.round(R.finish - P.s)) + ' m');
+    if (R.go) hud(R.pos + 'º / 5', fmt(R.t) + '  ·  faltam ' + (Math.max(0, R.finish - P.s) / 1000).toFixed(2).replace('.', ',') + ' km');
     if (R.go && P.s >= R.finish) { R.done = true; const pos = 1 + R.order.length, gain = [9000, 6000, 4000, 2500, 1500][pos - 1]; prog.xp += gain; ctx.saveProg(); result(pos + 'º LUGAR', 'Tempo ' + fmt(R.t) + '  ·  +' + (gain / 10).toLocaleString('pt-BR') + ' moedas', pos === 1 ? 'Vitória' : 'Corrida'); }
   }
   const fmt = (t) => { t = Math.max(0, t); return Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0'); };
@@ -72,29 +74,31 @@ export function createModes(ctx) {
 
   // ---------------------------------------------------------- vida real
   async function startVida() {
-    await proto(); const V = M.vida = { heat: 0, wanted: false, cop: null, lost: 0, held: 0, hitT: 0, fines: 0 }, per = clamp(Math.round(LEN / 170), 2, 5);
-    for (let d = 0; d < 2; d++) for (let i = 0; i < per; i++) { const dir = d ? -1 : 1, s = 60 + (i + (d ? .5 : 0)) * (LEN - 120) / per; if (Math.abs(s - S[8].s) < 30) continue; addNpc({ kind: 'transito', dir, s, lat: dir * 2.3, v: 17, skill: .8 + ((i * 37 + d * 11) % 10) / 40, color: COLORS[(i * 2 + d * 3 + 2) % COLORS.length] }); }
+    await proto(); const V = M.vida = { heat: 0, wanted: false, cop: null, lost: 0, held: 0, hitT: 0, fines: 0 }, per = clamp(Math.round(LEN / 300), 4, 9);
+    for (let d = 0; d < 2; d++) for (let i = 0; i < per; i++) { const dir = d ? -1 : 1, s = (i + (d ? .5 : 0)) * LEN / per; if (Math.abs(wrap(s - S[8].s)) < 40) continue; addNpc({ kind: 'transito', dir, s, lat: dir * 2.3, v: 17, skill: .8 + ((i * 37 + d * 11) % 10) / 40, color: COLORS[(i * 2 + d * 3 + 2) % COLORS.length] }); }
     $('limite').style.display = 'grid'; hud('VIDA REAL', 'Limite de 80 km/h');
   }
   function updateVida(dt) {
     const V = M.vida; if (!V) return; const P = playerS(), veh = ctx.veh(), kmh = veh.speed * 3.6; V.hitT = Math.max(0, V.hitT - dt);
     for (const n of npcs) { if (n.kind !== 'transito') continue;
       let vt = Math.min(19.5 * n.skill, curveSpeed(n.s, n.dir, 4.5));
-      for (const o of npcs) { const ds = (o.s - n.s) * n.dir; if (o !== n && o.dir === n.dir && ds > 0 && ds < 16) vt = Math.min(vt, o.v * (ds / 16)); }
-      const dp = (P.s - n.s) * n.dir; if (dp > 0 && dp < 18 && Math.abs(P.lat - n.lat) < 1.9) vt = Math.min(vt, Math.max(0, (dp - 6) / 12) * 19);
+      for (const o of npcs) { const ds = wrap(o.s - n.s) * n.dir; if (o !== n && o.dir === n.dir && ds > 0 && ds < 16) vt = Math.min(vt, o.v * (ds / 16)); }
+      const dp = wrap(P.s - n.s) * n.dir; if (dp > 0 && dp < 18 && Math.abs(P.lat - n.lat) < 1.9) vt = Math.min(vt, Math.max(0, (dp - 6) / 12) * 19);
       n.v += clamp(vt - n.v, -16 * dt, 3.5 * dt); n.s += n.v * n.dir * dt;
-      if (n.s > LEN - 22 || n.s < 22) { const far = n.dir > 0 ? 24 : LEN - 24; if (Math.abs(P.s - far) > 60) { n.s = far; n.v = 14; } else n.v = 0; } // some numa ponta e volta pela outra, longe do jogador
+      n.s = ((n.s % LEN) + LEN) % LEN;
       place(n, dt);
       if (V.hitT <= 0 && Math.hypot(P.x - n.x, P.z - n.z) < 2.7 && Math.abs(veh.speed - n.v) > 3) { V.hitT = 2; V.heat += .6; ctx.toast('Batida no trânsito', 2); } }
     // excesso de velocidade esquenta; andar na linha esfria
     if (kmh > 92) V.heat += dt * (kmh > 130 ? .5 : .28); else if (!V.wanted) V.heat = Math.max(0, V.heat - dt * .08);
     $('limite').classList.toggle('acima', kmh > 82);
-    if (!V.wanted && V.heat >= 1) { V.wanted = true; V.lost = 0; const dir = veh.fwd >= 0 ? (playerDir() || 1) : 1; V.cop = addNpc({ kind: 'policia', color: '#f2f2ee', dir, s: clamp(P.s - dir * 70, 20, LEN - 20), lat: dir * 2.3, v: 20 }); ctx.toast('Polícia atrás de você', 2.5); ctx.siren(true); }
-    if (V.wanted && V.cop) { const c = V.cop, ds = P.s - c.s, ad = Math.abs(ds); c.dir = ds >= 0 ? 1 : -1;
-      const vt = ad < 7 ? Math.min(veh.speed, 12) : Math.min(47, veh.speed + 9, curveSpeed(c.s, c.dir, 13)); c.v += clamp(vt - c.v, -18 * dt, 8 * dt); if (ad > 2.5) c.s = clamp(c.s + c.v * c.dir * dt, 6, LEN - 6);
+    if (!V.wanted && V.heat >= 1) { V.wanted = true; V.lost = 0; const dir = playerDir() || 1; V.pd = dir; V.cop = addNpc({ kind: 'policia', color: '#f2f2ee', dir, s: P.s - dir * 80, lat: dir * 2.3, v: Math.max(10, veh.speed * .8) }); ctx.toast('Polícia atrás de você', 2.5); ctx.siren(true); }
+    if (V.wanted && V.cop) { const c = V.cop, pd = playerDir(); if (pd && veh.speed > 3) V.pd = pd; const dirP = V.pd || 1;
+      // a viatura persegue por trás e nunca passa à frente: o alvo dela é um ponto 9 m atrás do jogador
+      const gap = wrap(P.s - dirP * 9 - c.s) * dirP, ad = Math.abs(wrap(P.s - c.s)); c.dir = dirP;
+      const vt = gap > 0 ? Math.min(50, veh.speed + gap * .9, curveSpeed(c.s, c.dir, 14)) : 0; c.v += clamp(vt - c.v, -30 * dt, 9 * dt); c.s += Math.min(c.v * dt, Math.max(0, gap)) * dirP;
       c.lat = lerp(c.lat, clamp(P.lat, -3.6, 3.6), 1 - Math.exp(-(ad < 30 ? 2 : .6) * dt)); place(c, dt);
       const on = Math.floor(M.t * 5) % 2; c.lights[0].color.setRGB(on ? 6 : .3, .05, .05); c.lights[1].color.setRGB(.05, .1, on ? .3 : 6);
-      V.held = ad < 12 && veh.speed < 3 ? V.held + dt : 0; V.lost = ad > 150 ? V.lost + dt : 0;
+      V.held = ad < 16 && veh.speed < 3 ? V.held + dt : 0; V.lost = ad > 150 ? V.lost + dt : 0;
       hud('PROCURADO', 'Polícia a ' + Math.round(ad) + ' m');
       if (V.held > 1.4) { const fine = Math.min(prog.xp, 4000); prog.xp -= fine; ctx.saveProg(); V.fines++; endChase(V); ctx.toast('Multado: ' + (fine / 10).toLocaleString('pt-BR') + ' moedas', 3.5); }
       else if (V.lost > 5) { prog.xp += 2500; ctx.saveProg(); endChase(V); ctx.toast('Você despistou a polícia: +250 moedas', 3.5); } }

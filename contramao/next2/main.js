@@ -98,11 +98,14 @@ const gltf = (p) => new Promise((ok, no) => gltfL.load(p.startsWith('http') ? p 
 
 // ------------------------------------------------------------ estrada: 500 m, do ponto A ao ponto B
 // Cada mapa é uma estrada (pontos x, z, altura) sobre o mesmo gerador de terreno: mar de um lado, serra do outro.
+// Todo mapa é um circuito fechado em volta de uma serra, com o mar por fora: não tem começo nem fim.
+// a, b: meios-eixos (m); w: [ondas, força] das curvas; y: [altura base, variação, ondas de sobe e desce]
+const loop = (a, b, w, y, n = 44) => Array.from({ length: n }, (_, k) => { const t = k / n * Math.PI * 2, m = 1 + w.reduce((acc, [f, g, ph = 0]) => acc + g * Math.sin(f * t + ph), 0); return [a * Math.cos(t) * m, 40 - b * Math.sin(t) * m, y[0] + y[1] * (.5 - .5 * Math.cos(y[2] * t + (y[3] || 0)))]; });
 const MAPS = {
-  costa: { name: 'Costa', tag: 'Equilibrado', desc: 'Curvas médias à beira-mar, boa para pegar a mão do carro.', ctrl: [[-940, 10, 4], [-800, -40, 5], [-660, 30, 7], [-520, 70, 10], [-380, 0, 12], [-240, -50, 9], [-100, 10, 6], [40, 60, 8], [180, 10, 12], [320, -40, 14], [460, 20, 11], [600, 60, 8], [740, 10, 6], [940, -10, 5]] },
-  serra: { name: 'Serra', tag: 'Subida técnica', desc: 'Sobe quase 110 m em ziguezague. Freio e traçado contam mais que potência.', ctrl: [[-940, 60, 6], [-840, -30, 12], [-740, 50, 19], [-640, 120, 27], [-540, 40, 35], [-440, -40, 43], [-340, 30, 51], [-240, 110, 59], [-140, 40, 67], [-40, -30, 75], [60, 40, 82], [160, 110, 89], [260, 40, 95], [360, -30, 100], [480, 40, 105], [620, 90, 109], [780, 30, 112], [940, -10, 114]] },
-  veloz: { name: 'Litoral Veloz', tag: 'Alta velocidade', desc: 'Retas longas e curvas abertas. É aqui que se vê a velocidade final.', ctrl: [[-960, 30, 5], [-700, -20, 6], [-440, 40, 8], [-180, 0, 7], [80, -40, 6], [340, 10, 8], [600, 50, 7], [960, -10, 6]] },
-  mirante: { name: 'Estrada do Mirante', tag: 'Curvas fechadas', desc: 'Sobe, desce e não dá descanso. O mapa do drift.', ctrl: [[-940, -40, 5], [-860, 50, 9], [-770, -30, 14], [-690, 70, 20], [-600, 0, 26], [-520, 90, 22], [-430, 10, 16], [-350, 80, 12], [-260, -20, 16], [-180, 70, 22], [-90, 0, 28], [0, 90, 32], [90, 10, 27], [170, 80, 21], [260, -10, 15], [340, 70, 11], [430, 0, 15], [520, 80, 20], [600, 10, 25], [690, 90, 19], [780, 20, 12], [860, 70, 8], [940, 20, 6]] },
+  costa: { name: 'Costa', tag: 'Equilibrado', desc: 'Volta completa da ilha, com curvas médias à beira-mar. Boa para pegar a mão do carro.', ctrl: loop(800, 185, [[5, .07], [9, .035, 1]], [5, 9, 3]) },
+  serra: { name: 'Serra', tag: 'Sobe e desce', desc: 'Sobe 70 m até o alto da serra e desce do outro lado. Freio e traçado contam mais que potência.', ctrl: loop(790, 180, [[7, .08], [12, .04, 2]], [6, 70, 1, .6]) },
+  veloz: { name: 'Litoral Veloz', tag: 'Alta velocidade', desc: 'Curvas longas e abertas, sem nenhuma freada forte. É aqui que se vê a velocidade final.', ctrl: loop(860, 205, [[3, .03]], [5, 4, 2], 32) },
+  mirante: { name: 'Estrada do Mirante', tag: 'Curvas fechadas', desc: 'Uma curva atrás da outra, subindo e descendo. O mapa do drift.', ctrl: loop(780, 175, [[13, .075], [5, .05, 1]], [6, 24, 4], 78) },
 };
 opt.mapa = qs.get('mapa') || store.get('mapa', 'costa'); if (!MAPS[opt.mapa]) opt.mapa = 'costa';
 const CTRL = MAPS[opt.mapa].ctrl;
@@ -110,19 +113,21 @@ const SX = 2000, SZ = 620, ZC = 40, HM_W = 1000, HM_H = 310;
 const HALF = 4.6, WIDE = 6.2, PAD = 15, STEP = 2;
 const cat = (a, b, c, d, t) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
 const S = []; {
-  const n = CTRL.length, P = (i) => CTRL[clamp(i, 0, n - 1)], at = (u) => { const i = Math.min(n - 2, Math.floor(u)), t = u - i; return [0, 1, 2].map((c) => cat(P(i - 1)[c], P(i)[c], P(i + 1)[c], P(i + 2)[c], t)); };
+  const n = CTRL.length, P = (i) => CTRL[((i % n) + n) % n], at = (u) => { const i = Math.floor(u), t = u - i; return [0, 1, 2].map((c) => cat(P(i - 1)[c], P(i)[c], P(i + 1)[c], P(i + 2)[c], t)); };
   let last = at(0); S.push({ x: last[0], z: last[1], y: last[2] });
-  for (let k = 1; k <= (n - 1) * 600; k++) { const f = at(k / 600); if (Math.hypot(f[0] - last[0], f[1] - last[1]) >= STEP) { S.push({ x: f[0], z: f[1], y: f[2] }); last = f; } }
-  let acc = 0; S.forEach((s, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z); s.tx = (b.x - a.x) / l; s.tz = (b.z - a.z) / l; s.nx = -s.tz; s.nz = s.tx; s.s = acc; if (i < S.length - 1) acc += Math.hypot(S[i + 1].x - s.x, S[i + 1].z - s.z); });
-  S.forEach((s, i) => { const a = S[Math.max(0, i - 4)], b = S[Math.min(S.length - 1, i + 4)]; s.curv = angDiff(Math.atan2(b.tx, b.tz), Math.atan2(a.tx, a.tz)) / 16; }); // curvatura (rad/m), positiva = curva para a esquerda
+  for (let k = 1; k < n * 600; k++) { const f = at(k / 600); if (Math.hypot(f[0] - last[0], f[1] - last[1]) >= STEP) { S.push({ x: f[0], z: f[1], y: f[2] }); last = f; } }
+  if (Math.hypot(S[0].x - last[0], S[0].z - last[1]) < STEP * .6) S.pop(); S.push({ x: S[0].x, z: S[0].z, y: S[0].y }); // o último ponto repete o primeiro: o circuito fecha
+  const M = S.length - 1, W = (i) => S[((i % M) + M) % M];
+  let acc = 0; S.forEach((s, i) => { const a = W(i - 1), b = W(i + 1), l = Math.hypot(b.x - a.x, b.z - a.z); s.tx = (b.x - a.x) / l; s.tz = (b.z - a.z) / l; s.nx = -s.tz; s.nz = s.tx; s.s = acc; if (i < S.length - 1) acc += Math.hypot(S[i + 1].x - s.x, S[i + 1].z - s.z); });
+  S.forEach((s, i) => { const a = W(i - 4), b = W(i + 4); s.curv = angDiff(Math.atan2(b.tx, b.tz), Math.atan2(a.tx, a.tz)) / 16; }); // curvatura (rad/m), positiva = curva para a esquerda
 }
 const N = S.length, LEN = S[N - 1].s;
-function locate(x, z) { let bi = 0, bd = 1e18; for (let i = 0; i < N; i += 8) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } for (let i = Math.max(0, bi - 8), e = Math.min(N - 1, bi + 8); i <= e; i++) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } const s = S[bi], al = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[clamp(bi + (al >= 0 ? 1 : -1), 0, N - 1)]; return { i: bi, s, lat: (x - s.x) * s.nx + (z - s.z) * s.nz, y: lerp(s.y, o.y, clamp(Math.abs(al) / STEP, 0, 1)), dist: Math.sqrt(bd) }; }
+function locate(x, z) { let bi = 0, bd = 1e18; for (let i = 0; i < N; i += 8) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } for (let k = -8, b0 = bi; k <= 8; k++) { const i = (((b0 + k) % (N - 1)) + N - 1) % (N - 1), d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } const s = S[bi], al = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[clamp(bi + (al >= 0 ? 1 : -1), 0, N - 1)]; return { i: bi, s, lat: (x - s.x) * s.nx + (z - s.z) * s.nz, y: lerp(s.y, o.y, clamp(Math.abs(al) / STEP, 0, 1)), dist: Math.sqrt(bd) }; }
 // terrenos planos para as construções (lado da serra = lat negativo)
 const SITES = [[.24, -27, 'casa'], [.6, -26, 'casa2'], [.82, 17, 'mirante']].map(([f, off, kind]) => { const s = S[Math.round(f * N)]; return { x: s.x + s.nx * off, z: s.z + s.nz * off, y: s.y + (off < 0 ? 3.2 : -.3), r: kind === 'mirante' ? 7 : 15, kind, yaw: Math.atan2(s.nx * -Math.sign(off), s.nz * -Math.sign(off)) }; });
 function heightAt(x, z) {
-  const L = locate(x, z), D = L.dist, end = L.i === 0 || L.i === N - 1, reach = end ? PAD + 3 : WIDE + 1.4;
-  const hLand = L.y + sstep(reach, reach + 9, D) * (2.2 + 5 * noise(x / 38, z / 38)) + sstep(16, 230, D) * (14 + 85 * fbm(x / 190 + 2, z / 190)) + sstep(10, 60, D) * 3 * (fbm(x / 22, z / 22) - .5);
+  const L = locate(x, z), D = L.dist, end = false, reach = end ? PAD + 3 : WIDE + 1.4;
+  const hLand = L.y + sstep(reach + 5, reach + 38, D) * (2.2 + 5 * noise(x / 38, z / 38)) + sstep(16, 230, D) * (14 + 85 * fbm(x / 190 + 2, z / 190)) + sstep(22, 70, D) * 3 * (fbm(x / 22, z / 22) - .5);
   const hSea = L.y - sstep(reach, 52, D) * (L.y + 4.5) + sstep(reach, 30, D) * sstep(60, 30, D) * 3.5 * (fbm(x / 16, z / 16) - .45) - sstep(52, 160, D) * 9;
   const w = end ? 30 + D * .5 : 2; let h = lerp(hSea, hLand, sstep(-w, w, -L.lat));
   for (const p of SITES) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 10) h = lerp(p.y, h, sstep(p.r, p.r + 10, d)); }
@@ -145,7 +150,7 @@ const timeU = { value: 0 }, _unused = 0; let heightTex = null;
   g.computeVertexNormals(); trimesh(g);
   // textura com a altura (R) e o quanto de grama cabe ali (G): a grama em volume lê isto no shader
   const hm = new Uint16Array(HM_W * HM_H * 4), toH = THREE.DataUtils.toHalfFloat;
-  for (let j = 0; j < HM_H; j++) for (let i = 0; i < HM_W; i++) { const x = (i + .5) / HM_W * SX - SX / 2, z = (j + .5) / HM_H * SZ - SZ / 2 + ZC, h = heightAt(x, z), L = locate(x, z), end = L.i === 0 || L.i === N - 1; let m = sstep(end ? PAD + .5 : WIDE + .3, (end ? PAD : WIDE) + 2.2, L.dist) * sstep(2.2, 3.6, h); for (const p of SITES) m *= sstep(p.r - 3, p.r + 1, Math.hypot(x - p.x, z - p.z)); const k = (j * HM_W + i) * 4; hm[k] = toH(h); hm[k + 1] = toH(m); hm[k + 3] = toH(1); }
+  for (let j = 0; j < HM_H; j++) for (let i = 0; i < HM_W; i++) { const x = (i + .5) / HM_W * SX - SX / 2, z = (j + .5) / HM_H * SZ - SZ / 2 + ZC, h = heightAt(x, z), L = locate(x, z), end = false; let m = sstep(end ? PAD + .5 : WIDE + .3, (end ? PAD : WIDE) + 2.2, L.dist) * sstep(2.2, 3.6, h); for (const p of SITES) m *= sstep(p.r - 3, p.r + 1, Math.hypot(x - p.x, z - p.z)); const k = (j * HM_W + i) * 4; hm[k] = toH(h); hm[k + 1] = toH(m); hm[k + 3] = toH(1); }
   heightTex = new THREE.DataTexture(hm, HM_W, HM_H, THREE.RGBAFormat, THREE.HalfFloatType); heightTex.magFilter = heightTex.minFilter = THREE.LinearFilter; heightTex.needsUpdate = true;
   for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i)) > SX / 2 - 1 || Math.abs(pos.getZ(i) - ZC) > SZ / 2 - 1) pos.setY(i, pos.getY(i) - 14);
   const m = new THREE.MeshStandardMaterial({ roughness: .96, metalness: 0 });
@@ -217,7 +222,7 @@ function buildGrass() {
 {
   const pos = [], uv = [], cv = [], idx = [];
   for (let i = 0; i < N; i++) { const s = S[i]; for (const o of [-WIDE, WIDE]) { pos.push(s.x + s.nx * o, s.y, s.z + s.nz * o); uv.push(o, s.s); cv.push(s.curv); } if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-  for (const s of [S[0], S[N - 1]]) { const c0 = pos.length / 3; pos.push(s.x, s.y + .004, s.z); uv.push(3, 0); cv.push(0); for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 2; pos.push(s.x + Math.cos(a) * PAD, s.y + .004, s.z + Math.sin(a) * PAD); uv.push(3, k); cv.push(0); if (k) idx.push(c0, c0 + k + 1, c0 + k); } }
+  for (const s of []) { const c0 = pos.length / 3; pos.push(s.x, s.y + .004, s.z); uv.push(3, 0); cv.push(0); for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 2; pos.push(s.x + Math.cos(a) * PAD, s.y + .004, s.z + Math.sin(a) * PAD); uv.push(3, k); cv.push(0); if (k) idx.push(c0, c0 + k + 1, c0 + k); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aCurv', new THREE.Float32BufferAttribute(cv, 1)); g.setIndex(idx); g.computeVertexNormals(); trimesh(g, 1);
   const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(1, 1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.onBeforeCompile = (sh) => {
@@ -254,7 +259,7 @@ function buildGrass() {
 const D = new THREE.Object3D(), MX = new THREE.Matrix4(), stats = { inst: 0 }, lodSets = [];
 async function place(name, list, o = {}) {
   if (!list.length) return; const g = await gltf(name.includes('/') ? name : `assets/${name}.glb`); g.scene.updateMatrixWorld(true);
-  const chunks = new Map(); for (const p of list) { const k = Math.floor((p.x + SX / 2) / 60); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
+  const chunks = new Map(); for (const p of list) { const k = Math.floor((p.x + SX / 2) / 60) * 1000 + Math.floor((p.z + 2000) / 60); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
   const meshes = []; g.scene.traverse((m) => { if (m.isMesh) meshes.push(m); });
   for (const m of meshes) { if (m.material.envMapIntensity !== undefined) m.material.envMapIntensity = o.env ?? .75; if (m.material.alphaTest > 0 || m.material.transparent) { m.material.alphaTest = .2; m.material.transparent = false; m.material.side = THREE.DoubleSide; m.material.alphaToCoverage = true; if (o.tint) m.material.color.set(o.tint); m.userData.leaf = true; }
     for (const [k, part] of chunks) { const im = new THREE.InstancedMesh(m.geometry, m.material, part.length);
@@ -262,7 +267,7 @@ async function place(name, list, o = {}) {
       const im2 = twin ? new THREE.InstancedMesh(m.geometry, m.material, part.length * 2) : im;
       part.forEach((p, i) => { for (let c = 0; c < (twin ? 2 : 1); c++) { D.position.set(p.x, p.y + c * .12, p.z); D.rotation.set(p.rx || 0, (p.ry || 0) + c * .42, p.rz || 0, 'YXZ'); D.scale.setScalar((p.s || 1) * (c ? .93 : 1)); D.updateMatrix(); MX.multiplyMatrices(D.matrix, m.matrixWorld); im2.setMatrixAt(i * (twin ? 2 : 1) + c, MX); } });
       im2.castShadow = o.cast !== false; im2.receiveShadow = true; im2.computeBoundingSphere(); scene.add(im2);
-      lodSets.push({ mesh: im2, cx: k * 60 - SX / 2 + 30, kind: o.small ? 'small' : o.lod || 'all' }); } }
+      lodSets.push({ mesh: im2, cx: Math.floor(k / 1000) * 60 - SX / 2 + 30, cz: (k % 1000) * 60 - 2000 + 30, kind: o.small ? 'small' : o.lod || 'all' }); } }
   if (o.lod !== 'lo') stats.inst += list.length; (stats.by ??= {})[name.split('/').pop()] = list.length;
 }
 const onGround = (x, z, sink = 0) => ({ x, z, y: heightAt(x, z) - sink });
@@ -318,7 +323,7 @@ async function dress() {
     const prop = (name, x, z, ry, sc = 1.25) => { const src = g.scene.getObjectByName(name); if (!src) return; const o = src.clone(true), holder = new THREE.Group(); src.parent.updateWorldMatrix(true, false); const w = new THREE.Group(); w.applyMatrix4(src.parent.matrixWorld); w.add(o); holder.add(w); const b = new THREE.Box3().setFromObject(holder), c = b.getCenter(new THREE.Vector3()); w.position.x -= c.x; w.position.z -= c.z; w.position.y -= b.min.y; holder.scale.setScalar(sc); holder.position.set(x, heightAt(x, z), z); holder.rotation.y = ry; holder.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } }); scene.add(holder); const sz = b.getSize(new THREE.Vector3()).multiplyScalar(sc / 2); world.createCollider(RAPIER.ColliderDesc.cuboid(Math.max(sz.x, .1), Math.max(sz.y, .1), Math.max(sz.z, .1)).setTranslation(x, holder.position.y + sz.y, z).setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) })); return holder; };
     const rel = (p, dx, dz) => [p.x + Math.cos(p.yaw) * dx + Math.sin(p.yaw) * dz, p.z - Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz];
     for (const p of SITES) { if (p.kind === 'mirante') { const a = prop('bench', ...rel(p, 1.6, -3.6), p.yaw), b = prop('trash_bin', ...rel(p, -4.4, -3.8), p.yaw); } else { prop('bench', ...rel(p, -5.5, 7.6), p.yaw + Math.PI); prop('bin', ...rel(p, 7.2, 7.4), p.yaw); } }
-    for (const [i, sgn] of [[0, -1], [N - 1, 1]]) { const s = S[i]; for (let k = -2; k <= 2; k++) { const x = s.x + s.tx * sgn * (PAD - 2.2 - Math.abs(k) * .5) + s.nx * k * 3.2, z = s.z + s.tz * sgn * (PAD - 2.2 - Math.abs(k) * .5) + s.nz * k * 3.2; prop(k % 2 ? 'road_block' : 'rioad_bloc', x, z, Math.atan2(s.tx, s.tz) + Math.PI / 2, 1.5); } for (let k = 0; k < 5; k++) { const a = (k - 2) * .5, x = s.x + s.tx * sgn * Math.cos(a) * (PAD - 5) + s.nx * Math.sin(a) * (PAD - 5), z = s.z + s.tz * sgn * Math.cos(a) * (PAD - 5) + s.nz * Math.sin(a) * (PAD - 5); prop('cone', x, z, k, 1.2); } }
+    for (const [i, sgn] of []) { const s = S[i]; for (let k = -2; k <= 2; k++) { const x = s.x + s.tx * sgn * (PAD - 2.2 - Math.abs(k) * .5) + s.nx * k * 3.2, z = s.z + s.tz * sgn * (PAD - 2.2 - Math.abs(k) * .5) + s.nz * k * 3.2; prop(k % 2 ? 'road_block' : 'rioad_bloc', x, z, Math.atan2(s.tx, s.tz) + Math.PI / 2, 1.5); } for (let k = 0; k < 5; k++) { const a = (k - 2) * .5, x = s.x + s.tx * sgn * Math.cos(a) * (PAD - 5) + s.nx * Math.sin(a) * (PAD - 5), z = s.z + s.tz * sgn * Math.cos(a) * (PAD - 5) + s.nz * Math.sin(a) * (PAD - 5); prop('cone', x, z, k, 1.2); } }
   } catch (e) { console.warn('objetos de rua', e.message); }
 
   // ---- vegetação e pedras
@@ -357,6 +362,7 @@ function drawPlate() { const c = plate.canvas; c.width = 512; c.height = 168; co
 function addPlates(c) { drawPlate(); c.car.updateMatrixWorld(true); const ray = new THREE.Raycaster(), mat = new THREE.MeshStandardMaterial({ map: plate.tex, roughness: .45, metalness: .1 }), geo = new THREE.PlaneGeometry(.4, .13), P = c.def.plate || {};
   for (const [dir, yf] of [[1, P.rear ?? .42], [-1, P.front ?? .27]]) { if (yf === false) continue; const y = c.dim.y * yf; ray.set(new THREE.Vector3(0, y, dir * (c.dim.z / 2 + 1)), new THREE.Vector3(0, 0, -dir)); const hit = ray.intersectObject(c.body, true)[0]; if (!hit) continue;
     const m = new THREE.Mesh(geo, mat); m.position.set(0, y, hit.point.z + dir * .014); if (dir < 0) m.rotation.y = Math.PI; c.body.add(m); } }
+const stuck = { t: 0 };
 const carIds = () => Object.keys(REG.cars).filter((k) => !REG.cars[k].hidden);
 const carCache = new Map(); let REG = null, carBusy = false;
 const carLoading = new Map();
@@ -425,7 +431,7 @@ function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clear
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
 const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
-  loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) w.spin.userData.spin = true; c.car.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return c; } });
+  loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); c.car.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
   try { await goPlay(); await modes.start(mode, arg); } catch (e) { modes.stop(); toast((mode === 'online' ? 'Não deu para conectar: ' : 'Não deu para iniciar o modo: ') + e.message + '. Você está no modo Livre.', 5); } carBusy = false; }
@@ -455,17 +461,17 @@ function refreshMenu() {
   chips($('mStats'), [[true, 'Mostrar'], [false, 'Ocultar']], opt.stats, () => { toggleStats(); refreshMenu(); });
 }
 $('hJogar').addEventListener('click', () => play(opt.modo)); $('hConfig').addEventListener('click', toggleMenu); $('mHome').addEventListener('click', goHome);
-$('hGaragem').addEventListener('click', () => { document.body.classList.add('gar'); }); $('gVoltar').addEventListener('click', () => { document.body.classList.remove('gar'); }); $('gJogar').addEventListener('click', () => play(opt.modo));
+$('hGaragem').addEventListener('click', () => { document.body.classList.add('gar'); }); $('gVoltar').addEventListener('click', () => { document.body.classList.remove('gar'); }); $('gJogar').addEventListener('click', () => { document.body.classList.remove('gar'); });
 $('gPlaca').value = plate.text; $('gPlaca').addEventListener('input', () => { const v = $('gPlaca').value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); $('gPlaca').value = v; plate.text = v || 'COS7A26'; store.set('placa', plate.text); drawPlate(); });
 function drawTrack(cv, ctrl) { const x = cv.getContext('2d'), W = cv.width, Hh = cv.height, xs = ctrl.map((p) => p[0]), zs = ctrl.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), zm = (Math.min(...zs) + Math.max(...zs)) / 2, k = (W - 24) / (x1 - x0), P = ctrl.map((p) => [12 + (p[0] - x0) * k, Hh / 2 + (p[1] - zm) * k * 1.6]);
-  x.clearRect(0, 0, W, Hh); x.lineCap = x.lineJoin = 'round'; const path = () => { x.beginPath(); x.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length - 1; i++) x.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); x.lineTo(P[P.length - 1][0], P[P.length - 1][1]); };
-  path(); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 9; x.stroke(); path(); x.strokeStyle = '#ffd400'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#fff'; for (const p of [P[0], P[P.length - 1]]) { x.beginPath(); x.arc(p[0], p[1], 5, 0, 7); x.fill(); } }
-function mapLen(ctrl) { let l = 0; for (let i = 1; i < ctrl.length; i++) l += Math.hypot(ctrl[i][0] - ctrl[i - 1][0], ctrl[i][1] - ctrl[i - 1][1]); return l * .97; }
+  x.clearRect(0, 0, W, Hh); x.lineCap = x.lineJoin = 'round'; const path = () => { x.beginPath(); x.moveTo((P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2); for (let i = 1; i < P.length - 1; i++) x.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); x.quadraticCurveTo(P[P.length - 1][0], P[P.length - 1][1], (P[P.length - 1][0] + P[0][0]) / 2, (P[P.length - 1][1] + P[0][1]) / 2); x.quadraticCurveTo(P[0][0], P[0][1], (P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2); };
+  path(); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 9; x.stroke(); path(); x.strokeStyle = '#ffd400'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#fff'; for (const p of [[(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2]]) { x.beginPath(); x.arc(p[0], p[1], 5, 0, 7); x.fill(); } }
+function mapLen(ctrl) { let l = 0; for (let i = 0; i < ctrl.length; i++) { const b = ctrl[(i + 1) % ctrl.length]; l += Math.hypot(ctrl[i][0] - b[0], ctrl[i][1] - b[1]); } return l * 1.01; }
 for (const [k, m] of Object.entries(MAPS)) { const b = document.createElement('button'); b.className = k === opt.mapa ? 'on' : ''; const ys = m.ctrl.map((p) => p[2]), up = Math.round(Math.max(...ys) - Math.min(...ys));
-  b.innerHTML = '<canvas width="520" height="150"></canvas><small></small><b></b><span></span><i></i>'; b.children[1].textContent = m.tag; b.children[2].textContent = m.name; b.children[3].textContent = m.desc; b.children[4].textContent = (mapLen(m.ctrl) / 1000).toFixed(1).replace('.', ',') + ' km  ·  desnível ' + up + ' m' + (k === opt.mapa ? '  ·  atual' : '');
+  b.innerHTML = '<canvas width="520" height="150"></canvas><small></small><b></b><span></span><i></i>'; b.children[1].textContent = m.tag; b.children[2].textContent = m.name; b.children[3].textContent = m.desc; b.children[4].textContent = (mapLen(m.ctrl) / 1000).toFixed(1).replace('.', ',') + ' km por volta  ·  desnível ' + up + ' m' + (k === opt.mapa ? '  ·  atual' : '');
   drawTrack(b.firstChild, m.ctrl); b.addEventListener('click', () => { if (k === opt.mapa) { $('mapas').classList.remove('open'); return; } store.set('mapa', k); b.children[4].textContent = 'Carregando…'; const u = new URL(location.href); u.searchParams.delete('mapa'); location.href = u.href; }); $('mapaLista').appendChild(b); }
 $('hMapa').addEventListener('click', () => $('mapas').classList.add('open')); $('mapaFechar').addEventListener('click', () => $('mapas').classList.remove('open'));
-$('hMapaTxt').textContent = MAPS[opt.mapa].name; $('hMapaSub').textContent = (LEN / 1000).toFixed(1).replace('.', ',') + ' km · ' + MAPS[opt.mapa].tag;
+$('hMapaTxt').textContent = MAPS[opt.mapa].name; $('hMapaSub').textContent = (LEN / 1000).toFixed(1).replace('.', ',') + ' km por volta · ' + MAPS[opt.mapa].tag;
 $('gPrev').addEventListener('click', () => swapCar(-1)); $('gNext').addEventListener('click', () => swapCar(1));
 $('hModo').addEventListener('click', () => { const ids = Object.keys(MODOS); opt.modo = ids[(ids.indexOf(opt.modo) + 1) % ids.length]; store.set('modo', opt.modo); drawModo(); }); drawModo();
 // multiplayer: sala por código; o convite é o link desta página com a sala e o mapa
@@ -537,6 +543,8 @@ function frame(now) {
   prog.xp += veh.speed * dt; if (prog.xp - prog.saved > 400) { prog.saved = prog.xp; store.set('xp', Math.round(prog.xp)); }
   const kS = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0); const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);
   const inp = { steer: steerIn, gas: (keys.ArrowUp || keys.KeyW || pad.gas) ? 1 : 0, brake: (keys.ArrowDown || keys.KeyS || pad.brk) ? 1 : 0, hb: !!(keys.Space || pad.hb), drift: !!(keys.ShiftLeft || keys.ShiftRight) };
+  { const q = veh.body.rotation(), upY = 1 - 2 * (q.x * q.x + q.z * q.z), trying = inp.gas || inp.brake; stuck.t = (trying && veh.speed < 1.1) || upY < .35 ? stuck.t + dt : 0; if (veh.body.translation().y < -3) stuck.t = 9;
+    if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   modes.update(dt, inp);
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
   const t = veh.body.translation(), q = veh.body.rotation(); CAR.car.position.set(t.x, t.y, t.z); CAR.car.quaternion.set(q.x, q.y, q.z, q.w);
@@ -549,7 +557,7 @@ function frame(now) {
   updateCam(dt); if (window.__next.peek) { const p = window.__next.peek; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(p[3], p[4], p[5]); }
   timeU.value = now / 1000; U.uTime.value = (now / 1000) % 100;
   if (grassMat && grassMat.userData.sh) grassMat.userData.sh.uniforms.uCamXZ.value.set(camera.position.x + FW.x * 22, camera.position.z + FW.z * 22);
-  for (const s of lodSets) { const d = Math.abs(s.cx - camera.position.x), Qq = QUAL[opt.q]; const lim = Qq.far * 3 + 260; s.mesh.visible = s.kind === 'small' ? d < Qq.far : s.kind === 'hi' ? d < Qq.lod : s.kind === 'all' ? d < lim : d >= Qq.lod && d < lim; }
+  for (const s of lodSets) { const d = Math.hypot(s.cx - camera.position.x, s.cz - camera.position.z), Qq = QUAL[opt.q]; const lim = Qq.far * 3 + 260; s.mesh.visible = s.kind === 'small' ? d < Qq.far : s.kind === 'hi' ? d < Qq.lod : s.kind === 'all' ? d < lim : d >= Qq.lod && d < lim; }
   // máscara do motion blur em volta do carro, e intensidade pela velocidade
   PV.set(t.x, t.y + .6, t.z).project(camera); U.uCar.value.set(PV.x * .5 + .5, PV.y * .5 + .5, camMode === 2 ? 0 : .2 * (5 / cam.dist) * (55 / camera.fov)); const k01 = Math.min(1, veh.speed / 80);
   U.uBlur.value = opt.blur ? Math.min(1, (1 / 60) / Math.max(dt, 1e-3)) * .55 * sstep(8, 45, veh.speed) : 0; U.uSpeed.value = k01;
