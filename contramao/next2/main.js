@@ -328,7 +328,7 @@ async function dress() {
 
   // ---- vegetação e pedras
   const L = { cliff: [], face1: [], face2: [], rock7: [], rock9: [], bould: [], roo: [], fern: [], quiver: [], treeA: [], treeB: [], bushA: [], bushB: [] };
-  const free = (x, z, r) => SITES.every((p) => Math.hypot(x - p.x, z - p.z) > p.r + r);
+  const free = (x, z, r) => Math.abs(locate(x, z).lat) > WIDE + 1.1 && SITES.every((p) => Math.hypot(x - p.x, z - p.z) > p.r + r); // nada nasce em cima de outro trecho da pista
   for (let i = 5; i < N - 5; i++) { const s = S[i], P = (o) => [s.x + s.nx * o, s.z + s.nz * o];
     if (i % 7 === 0) { const r = h2(i, 1), [x, z] = P(-(WIDE + 4.6 + r * 2.5)); if (free(x, z, 6)) (r < .36 ? L.face1 : r < .72 ? L.face2 : L.cliff).push({ ...onGround(x, z, .8), ry: Math.atan2(s.nx, s.nz) + (h2(i, 2) - .5) * .5, s: r < .72 ? 1.4 + h2(i, 3) * .8 : .9 + h2(i, 3) * .4 }); }
     if (i % 3 === 1) { const [x, z] = P(WIDE + 3 + h2(i, 4) * 26), y = heightAt(x, z); if (y > .4 && free(x, z, 2)) (h2(i, 5) < .5 ? L.bould : L.rock7).push({ x, y: y - .25, z, ry: h2(i, 6) * 6.28, s: h2(i, 5) < .5 ? 2.2 + h2(i, 7) * 3 : 7 + h2(i, 7) * 9 }); }
@@ -445,7 +445,7 @@ function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clear
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
 const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
-  loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); c.car.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return c; } });
+  loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); c.car.traverse((o) => { if (o.isMesh) o.castShadow = true; }); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
   try { await goPlay(); await modes.start(mode, arg); } catch (e) { modes.stop(); toast((mode === 'online' ? 'Não deu para conectar: ' : 'Não deu para iniciar o modo: ') + e.message + '. Você está no modo Livre.', 5); } carBusy = false; }
