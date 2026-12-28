@@ -22,9 +22,11 @@ export function createModes(ctx) {
     const c = cloneCar(o.color || COLORS[npcs.length % COLORS.length]), n = { ...c, s: o.s, lat: o.lat || 0, latT: o.lat || 0, v: o.v || 0, dir: o.dir || 1, kind: o.kind, skill: o.skill || 1, ang: 0, done: 0 };
     if (o.solid !== false) { n.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); world.createCollider(RAPIER.ColliderDesc.cuboid(.9, .6, 2.25).setTranslation(0, .7, 0).setFriction(.3).setCollisionGroups(0x0002ffff), n.body); }
     if (o.kind === 'policia') { const bar = new THREE.Group(), g = new THREE.BoxGeometry(.42, .09, .2); n.lights = [new THREE.MeshBasicMaterial({ color: 0xff2020 }), new THREE.MeshBasicMaterial({ color: 0x2050ff })]; n.lights.forEach((m, i) => { const b = new THREE.Mesh(g, m); b.position.set(i ? .22 : -.22, 1.43, .15); bar.add(b); }); n.obj.add(bar); }
+    { const mk = () => new THREE.MeshBasicMaterial({ color: 0x220000 }), L = n.lamp = { brake: mk(), head: mk(), bl: mk(), br: mk() }, g = new THREE.BoxGeometry(.36, .1, .08), g2 = new THREE.BoxGeometry(.13, .09, .09), add = (geo, m, x, y, z) => { const b = new THREE.Mesh(geo, m); b.position.set(x, y, z); n.obj.add(b); };
+      for (const sx of [-1, 1]) { add(g, L.brake, sx * .6, .88, 2.3); add(g, L.head, sx * .64, .68, -2.31); add(g2, sx < 0 ? L.bl : L.br, sx * .88, .84, 2.24); add(g2, sx < 0 ? L.bl : L.br, sx * .88, .66, -2.24); } }
     scene.add(n.obj); npcs.push(n); place(n, 0); return n;
   }
-  function removeNpc(n) { scene.remove(n.obj); n.mat.dispose(); if (n.body) world.removeRigidBody(n.body); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1); }
+  function removeNpc(n) { scene.remove(n.obj); n.mat.dispose(); if (n.lamp) for (const k in n.lamp) n.lamp[k].dispose(); if (n.body) world.removeRigidBody(n.body); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1); }
   function clearNpcs() { while (npcs.length) removeNpc(npcs[0]); }
   const wrap = (d) => ((d + LEN / 2) % LEN + LEN) % LEN - LEN / 2; // diferença de posição no circuito, pelo caminho mais curto
   const sample = (s) => { s = ((s % LEN) + LEN) % LEN; let i = Math.min(N - 2, Math.floor(s / STEP)); while (i > 0 && S[i].s > s) i--; while (i < N - 2 && S[i + 1].s <= s) i++; const a = S[i], b = S[i + 1], t = clamp((s - a.s) / Math.max(1e-6, b.s - a.s), 0, 1); return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), tx: a.tx, tz: a.tz, nx: a.nx, nz: a.nz, curv: a.curv }; };
@@ -125,41 +127,82 @@ export function createModes(ctx) {
     if (n.body) { n.body.setNextKinematicTranslation({ x: n.x, y: n.y, z: n.z }); n.body.setNextKinematicRotation({ x: 0, y: Math.sin(n.yaw / 2), z: 0, w: Math.cos(n.yaw / 2) }); } }
   function gPlace(n, dt) { const e = OW.edges[n.e], p = eAt(e, n.s), Tx = p.tx * n.dir, Tz = p.tz * n.dir, lo = laneOff(e, n); n.off = n.off === undefined ? lo : lerp(n.off, lo, 1 - Math.exp(-2 * dt)); n.Tx = Tx; n.Tz = Tz; put(n, p.x - Tz * n.off, p.y, p.z + Tx * n.off, Math.atan2(-Tx, -Tz), dt); }
   const gCurve = (n, aLat) => { const e = OW.edges[n.e], a = eAt(e, n.s), b = eAt(e, n.s + n.dir * 9), c = Math.abs(aDiff(Math.atan2(b.tx, b.tz), Math.atan2(a.tx, a.tz))) / 9; return Math.sqrt(aLat / Math.max(c, .0015)); };
-  function pState() { const v = ctx.veh(), t = v.body.translation(), q = v.body.rotation(); return { x: t.x, y: t.y, z: t.z, fx: -2 * (q.x * q.z + q.w * q.y), fz: -(1 - 2 * (q.x * q.x + q.y * q.y)), v: Math.abs(v.speed) }; }
+  function pState() { const v = ctx.veh(), t = v.body.translation(), q = v.body.rotation(); const lv = v.body.linvel(); return { x: t.x, y: t.y, z: t.z, fx: -2 * (q.x * q.z + q.w * q.y), fz: -(1 - 2 * (q.x * q.x + q.y * q.y)), v: Math.abs(v.speed), vx: lv.x, vz: lv.z }; }
   function onGraph(n, hit, dir) { n.e = hit.e; n.s = hit.s; n.dir = dir; n.x = n.z = n.yaw = n.off = undefined; n.path = null; n.dead = false; gPlace(n, 0); }
-  async function startVidaOpen() { await proto(); M.vida = { heat: 0, wanted: false, cop: null, lost: 0, held: 0, hitT: 0, fines: 0, lim: 60, tick: 0, here: null, want: ctx.quality === 'baixa' ? 9 : 14 }; $('limite').style.display = 'grid'; hud('VIDA REAL', ''); }
-  function spawnTraffic(P) { const a = Math.random() * 6.283, r = 130 + Math.random() * 210, hit = OW.nearest(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 3); if (!hit || hit.d > 60 || Math.hypot(hit.x - P.x, hit.z - P.z) < 110) return;
-    const n = addNpc({ kind: 'transito', s: 0, v: 9, skill: .75 + Math.random() * .3, color: COLORS[Math.floor(Math.random() * COLORS.length)] }); n.lane = Math.floor(Math.random() * 8); onGraph(n, hit, OW.edges[hit.e].ow || Math.random() < .5 ? 1 : -1); }
-  function spawnCop(V, P) { let hit = null; // nasce sempre atrás do capô, fora do campo da câmera
-    for (const [back, side] of [[110, 0], [80, 0], [150, 0], [95, 60], [95, -60], [55, 0]]) { const h = OW.nearest(P.x - P.fx * back + P.fz * side, P.z - P.fz * back - P.fx * side, 4); if (h && h.d < 45 && (h.x - P.x) * P.fx + (h.z - P.z) * P.fz < -28) { hit = h; break; } }
-    if (!hit) return; V.wanted = true; V.lost = 0; V.held = 0; const c = V.cop = addNpc({ kind: 'policia', color: '#f2f2ee', s: 0, v: Math.max(10, P.v * .8) }); c.lane = 1; c.free = false; c.rep = 0;
-    onGraph(c, hit, OW.edges[hit.e].ow || hit.tx * P.fx + hit.tz * P.fz >= 0 ? 1 : -1); ctx.toast('Polícia atrás de você', 2.5); ctx.siren(true); }
+  // ---- motoristas: cada carro sorteia um perfil e fica com ele (nome, fatia, velocidade, folga em s, distância parado, aceleração, freio, reação em s, vontade de trocar de faixa)
+  const AI = [['cauteloso', .20, .85, 2.0, 3.5, 1.6, 3.0, .9, .12], ['normal', .45, 1.0, 1.5, 2.8, 2.2, 4.0, .6, .4], ['apressado', .15, 1.15, 1.1, 2.3, 2.8, 4.5, .45, .7], ['agressivo', .08, 1.3, .8, 1.9, 3.4, 5.5, .35, .95], ['distraido', .07, .92, 1.6, 2.6, 1.9, 6.0, 1.5, .08], ['esportivo', .05, 1.4, 1.0, 2.2, 4.2, 6.5, .3, .8]];
+  function pickProfile() { let r = Math.random(), k = 0; while (k < AI.length - 1 && r > AI[k][1]) { r -= AI[k][1]; k++; } const p = AI[k], j = () => .92 + Math.random() * .16, ag = [.9, 1, 1.15][ctx.cfg().agr]; return { name: p[0], vf: p[2] * j() * ag, T: p[3] * j() / ag, s0: p[4], a: p[5] * j(), b: p[6], rt: p[7] * j(), lc: Math.min(1, p[8] * ag) }; }
+  const want = () => Math.round((ctx.quality === 'baixa' ? 10 : 16) * [.5, 1, 1.6][ctx.cfg().dens]);
+  const copCfg = () => [null, { max: 2, v: 42, pat: 1 }, { max: 3, v: 50, pat: 2 }, { max: 5, v: 58, pat: 3 }][ctx.cfg().pol];
+  function randomSpot(P, rmin, rmax) { const a = Math.random() * 6.283, r = rmin + Math.random() * (rmax - rmin), hit = OW.nearest(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 3); return hit && hit.d < 60 && Math.hypot(hit.x - P.x, hit.z - P.z) > rmin * .8 ? hit : null; }
+  // (re)coloca um carro na malha com motorista novo: o mesmo objeto 3D é reaproveitado quando o carro fica longe (pool)
+  function seed(n, hit) { n.ai = n.kind === 'policia' ? { name: 'patrulha', vf: .85, T: 1.6, s0: 3, a: 2.4, b: 4.5, rt: .5, lc: .3 } : pickProfile(); n.lane = Math.floor(Math.random() * 8); n.acc = 0; n.think = Math.random() * .5; n.blink = 0; n.blinkT = 0; n.stun = 0; n.v = 6; n.free = false; n.dead = false; onGraph(n, hit, OW.edges[hit.e].ow || Math.random() < .5 ? 1 : -1); }
+  function lights(n, braking) { const L = n.lamp; if (!L) return; const night = ctx.night(), on = Math.floor(M.t * 2.8) % 2; L.brake.color.setRGB(braking ? 5 : night ? .9 : .12, 0, 0); L.head.color.setScalar(night ? 4 : .22); L.bl.color.setRGB(n.blink < 0 && on ? 5 : .15, n.blink < 0 && on ? 2.2 : .07, 0); L.br.color.setRGB(n.blink > 0 && on ? 5 : .15, n.blink > 0 && on ? 2.2 : .07, 0); }
+  // um passo do motorista: decide a aceleração a cada "tempo de reação" (IDM), troca de faixa quando compensa (MOBIL enxuto) e anda
+  function drive(n, dt, P, sirens) { const e = OW.edges[n.e], ai = n.ai, dEnd = n.dir > 0 ? e.L - n.s : n.s, node = n.dir > 0 ? e.b : e.a; n.think -= dt; n.stun = Math.max(0, n.stun - dt);
+    if (n.think <= 0) { n.think = ai.rt * (.8 + Math.random() * .4);
+      let v0 = Math.min(e.ms / 3.6 * ai.vf, gCurve(n, 4 + ai.vf * 1.5)); if (OW.adj[node].length > 1) v0 = Math.min(v0, 5.5 + dEnd * .5);
+      let gap = 1e9, dv = 0; const off0 = n.off ?? 0;
+      for (const o of npcs) { if (o === n || o.e !== n.e || o.dir !== n.dir || o.x === undefined) continue; const ds = (o.s - n.s) * n.dir; if (ds > 0 && ds - 4.8 < gap && Math.abs((o.off ?? 0) - off0) < 1.7) { gap = ds - 4.8; dv = n.v - o.v; } }
+      const dx = P.x - n.x, dz = P.z - n.z, f = dx * n.Tx + dz * n.Tz, lp = -dx * n.Tz + dz * n.Tx; if (f > 0 && Math.abs(lp) < 2 && f - 4.8 < gap) { gap = f - 4.8; dv = n.v - (P.vx * n.Tx + P.vz * n.Tz); }
+      // semáforo amarelo ou vermelho: a linha de parada vale como um carro parado
+      if (OW.isSignal(node) && dEnd < 60 && dEnd > 3 && dEnd - 5 < gap && OW.sigState(node, Math.abs(n.Tx) > Math.abs(n.Tz)) !== 2) { gap = dEnd - 5; dv = n.v; }
+      // sirene por perto: encosta na faixa da direita e reduz
+      let yielding = false; for (const c of sirens) if (c !== n && Math.hypot(c.x - n.x, c.z - n.z) < 70) yielding = true; if (yielding) { v0 *= .45; if (e.ow && n.lane % e.ln !== e.ln - 1) { n.lane = e.ln - 1; n.blink = 1; n.blinkT = 2; } }
+      const sStar = ai.s0 + Math.max(0, n.v * ai.T + n.v * dv / (2 * Math.sqrt(ai.a * ai.b))); n.acc = clamp(ai.a * (1 - Math.pow(n.v / Math.max(v0, .5), 4) - (gap < 1e8 ? (sStar / Math.max(gap, .3)) ** 2 : 0)), -9, ai.a);
+      if (e.ow && e.ln > 1 && !yielding && n.blinkT <= 0 && gap < n.v * ai.T * 1.4 + 6 && dv > 1 && Math.random() < ai.lc) { const cur = n.lane % e.ln;
+        for (const d of Math.random() < .5 ? [-1, 1] : [1, -1]) { const t = cur + d; if (t < 0 || t >= e.ln) continue; const off = -e.w + .42 + (t + .5) * (2 * e.w - .84) / e.ln; let free = !(Math.abs(f) < 12 && Math.abs(lp - (off - off0)) < 2);
+          for (const o of npcs) { if (o === n || o.e !== n.e || o.dir !== n.dir || Math.abs((o.off ?? 0) - off) > 1.7) continue; const ds = (o.s - n.s) * n.dir; if (ds > -(8 + o.v * .8) && ds < 9 + n.v * .5) free = false; }
+          if (free) { n.lane = t; n.blink = d; n.blinkT = 2.6; break; } } } }
+    if (n.stun) n.acc = -9;
+    n.v = Math.max(0, n.v + n.acc * dt); n.blinkT = Math.max(0, n.blinkT - dt); if (n.blinkT <= 0) n.blink = 0; gAdvance(n, n.v * dt); gPlace(n, dt); lights(n, n.acc < -1.2 || n.v < .4); }
+  // linha de visada: um raio da viatura até o jogador; prédio no caminho esconde o carro
+  function los(c, P, d) { const ox = c.x, oy = c.y + 1.3, oz = c.z, dx = P.x - ox, dy = P.y + .7 - oy, dz = P.z - oz, l = Math.hypot(dx, dy, dz) || 1; return !world.castRay(new RAPIER.Ray({ x: ox, y: oy, z: oz }, { x: dx / l, y: dy / l, z: dz / l }), Math.max(0, l - 3), true, undefined, undefined, undefined, undefined, (col) => (col.collisionGroups() >>> 16) === 2 && !col.parent()); }
+  function rejoin(c, dx, dz) { const r = OW.nearest(c.x, c.z); if (!r) return; const keep = [c.x, c.z, c.yaw]; onGraph(c, r, OW.edges[r.e].ow || r.tx * dx + r.tz * dz >= 0 ? 1 : -1); [c.x, c.z, c.yaw] = keep; c.free = false; c.rep = 0; }
+  async function startVidaOpen() { await proto(); M.vida = { open: true, heat: 0, wanted: false, stars: 0, bumps: 0, chaseT: 0, unseen: 0, lk: null, held: 0, hitT: 0, fines: 0, lim: 60, tick: 0, here: null, f: 0 }; $('limite').style.display = 'grid'; hud('VIDA REAL', ''); }
+  function spawnCop(V, P, back = 110) { let hit = null; // reforço sem viatura por perto: entra por trás, longe e fora do campo da câmera
+    for (const [b, side] of [[back, 0], [back - 30, 0], [back + 40, 0], [back, 60], [back, -60]]) { const h = OW.nearest(P.x - P.fx * b + P.fz * side, P.z - P.fz * b - P.fx * side, 4); if (h && h.d < 45 && (h.x - P.x) * P.fx + (h.z - P.z) * P.fz < -28) { hit = h; break; } }
+    if (!hit) return null; const c = addNpc({ kind: 'policia', color: '#f2f2ee', s: 0 }); seed(c, hit); c.dir = OW.edges[hit.e].ow || hit.tx * P.fx + hit.tz * P.fz >= 0 ? 1 : -1; c.v = Math.max(10, P.v * .8); c.st = 'persegue'; c.rep = 0; return c; }
+  function endChaseOpen(V) { const pc = copCfg(); let kept = 0; for (const c of npcs.filter((n) => n.kind === 'policia')) { if (c.st === 'patrulha') { kept++; continue; } if (pc && kept < pc.pat) { kept++; c.st = 'patrulha'; if (c.free) rejoin(c, 1, 0); c.path = null; } else removeNpc(c); }
+    V.wanted = false; V.heat = 0; V.stars = 0; V.bumps = 0; V.chaseT = 0; V.unseen = 0; V.held = 0; V.lk = null; ctx.siren(false); }
+  // viatura em perseguição: pela malha enquanto está longe ou sem ver o jogador; direto nele quando está perto e à vista
+  function copStep(c, k, dt, P, V, pc, seen) { const T = seen || !V.lk ? P : V.lk, dx = T.x - c.x, dz = T.z - c.z, d = Math.hypot(dx, dz), dP = Math.hypot(P.x - c.x, P.z - c.z), vt = Math.min(pc.v, T.v + Math.max(0, d - 9) * .8 + 2), side = [0, 3.4, -3.4, 6.5, -6.5][k % 5]; c.rep = (c.rep || 0) - dt; if (c.dead) { c.dead = false; c.free = true; }
+    if (c.sees && (dP < 55 || (c.free && dP < 85))) { c.free = true; const tx = P.x - P.fx * (8 + (k > 0 ? 3 : 0)) + P.fz * side - c.x, tz = P.z - P.fz * (8 + (k > 0 ? 3 : 0)) - P.fx * side - c.z, td = Math.hypot(tx, tz) || 1, v2 = td < 1.5 || dP < 5.8 ? 0 : Math.min(vt, td * 2.2); if (dP < 5.8) c.v = 0; c.v += clamp(v2 - c.v, -34 * dt, 7 * dt);
+      const st = Math.min(c.v * dt, td), nx = c.x + tx / td * st, nz = c.z + tz / td * st, r = OW.nearest(nx, nz); put(c, nx, r && r.d < 30 ? r.y : c.y, nz, td > 2 ? Math.atan2(-tx, -tz) : c.yaw, dt, true); }
+    else { if (c.free) rejoin(c, dx, dz);
+      if (c.rep <= 0) { c.rep = .8; const e = OW.edges[c.e], ahead = V.stars >= 3 && k > 0 && k === V.nChase - 1 && seen && dP > 90, h = ahead ? OW.nearest(P.x + P.fx * 140, P.z + P.fz * 140, 4) : OW.nearest(T.x, T.z); // de 3 estrelas em diante, a última viatura corta caminho para um ponto à frente
+        if (h && h.e === c.e) { c.path = null; if (!e.ow && (h.s - c.s) * c.dir < -6) c.dir = -c.dir; } else if (h) { const eh = OW.edges[h.e], n0 = c.dir > 0 ? e.b : e.a, n1 = eh.ow || h.s < eh.L / 2 ? eh.a : eh.b; c.path = n0 === n1 ? [] : OW.path(n0, n1); } }
+      const search = !seen && d < 30; c.v += clamp((search ? 9 : Math.min(vt, gCurve(c, 13))) - c.v, -30 * dt, 7 * dt); if (search) c.path = null; gAdvance(c, c.v * dt); gPlace(c, dt); }
+    const on = Math.floor(M.t * 6 + k) % 2; c.lights[0].color.setRGB(on ? 7 : .3, .05, .05); c.lights[1].color.setRGB(.05, .1, on ? .3 : 7); lights(c, c.v < .5); return dP; }
   function vidaOpen(dt, V) {
-    const P = pState(), veh = ctx.veh(), kmh = P.v * 3.6; V.hitT = Math.max(0, V.hitT - dt); V.tick -= dt;
-    if (V.tick <= 0) { V.tick = .35; const r = OW.nearest(P.x, P.z); V.here = r; V.lim = r && r.d < 25 ? r.ms : 60; let c = 0; for (const n of npcs) if (n.kind === 'transito') c++; if (c < V.want) spawnTraffic(P); }
-    for (let i = npcs.length - 1; i >= 0; i--) { const n = npcs[i]; if (n.kind !== 'transito') continue; const dx = P.x - n.x, dz = P.z - n.z;
-      if (Math.hypot(dx, dz) > 430 || n.dead) { removeNpc(n); continue; }
-      const e = OW.edges[n.e], dEnd = n.dir > 0 ? e.L - n.s : n.s, node = n.dir > 0 ? e.b : e.a; n.stun = Math.max(0, (n.stun || 0) - dt);
-      let vt = Math.min(e.ms / 3.6 * n.skill, gCurve(n, 4.5)); if (OW.adj[node].length > 1) vt = Math.min(vt, 6 + dEnd * .5);
-      for (const o of npcs) { if (o === n || o.e !== n.e || o.dir !== n.dir) continue; const ds = (o.s - n.s) * n.dir; if (ds > 0 && ds < 15) vt = Math.min(vt, o.v * ds / 15); }
-      const f = dx * n.Tx + dz * n.Tz, l = Math.abs(-dx * n.Tz + dz * n.Tx); if (f > 0 && f < 20 && l < 2) vt = Math.min(vt, Math.max(0, (f - 7) / 13) * 16); if (n.stun) vt = 0;
-      n.v += clamp(vt - n.v, -18 * dt, 3.2 * dt); gAdvance(n, n.v * dt); gPlace(n, dt);
-      // batida: caixa do tamanho do carro (não distância entre centros); quem apanha para, e o jogador não é arremessado
-      if (V.hitT <= 0 && Math.abs(f) < 3.7 && l < 1.85 && Math.abs(P.y - n.y) < 2 && Math.abs(P.v - n.v) > 3) { V.hitT = 2; V.heat += .6; n.stun = 2.5; n.v = 0; ctx.toast('Batida no trânsito', 2); const lv = veh.body.linvel(), sp = Math.hypot(lv.x, lv.z), k = sp > P.v ? P.v / sp : 1; veh.body.setLinvel({ x: lv.x * k, y: Math.min(lv.y, 1.5), z: lv.z * k }, true); } }
-    const over = kmh - V.lim; if (over > 10) V.heat += dt * Math.min(.5, .1 + over * .007); else if (!V.wanted) V.heat = Math.max(0, V.heat - dt * .08);
+    const P = pState(), veh = ctx.veh(), kmh = P.v * 3.6, pc = copCfg(); V.hitT = Math.max(0, V.hitT - dt); V.tick -= dt; V.f++; const ticked = V.tick <= 0;
+    const cops = npcs.filter((n) => n.kind === 'policia'), chasing = cops.filter((c) => c.st !== 'patrulha');
+    if (ticked) { V.tick = .3; const r = OW.nearest(P.x, P.z); V.here = r; V.lim = r && r.d < 25 ? r.ms : 60; let c = 0; for (const n of npcs) if (n.kind === 'transito') c++;
+      if (c < want()) { const hit = randomSpot(P, 130, 340); if (hit) seed(addNpc({ kind: 'transito', s: 0, color: COLORS[Math.floor(Math.random() * COLORS.length)] }), hit); }
+      if (pc && cops.length < pc.pat && !V.wanted) { const hit = randomSpot(P, 220, 420); if (hit) { const k = addNpc({ kind: 'policia', color: '#f2f2ee', s: 0 }); k.st = 'patrulha'; seed(k, hit); } }
+      if (!pc) { for (const c of cops) removeNpc(c); if (V.wanted) endChaseOpen(V); } }
+    const over = kmh - V.lim;
+    for (let i = npcs.length - 1; i >= 0; i--) { const n = npcs[i]; if (n.kind !== 'transito' && !(n.kind === 'policia' && n.st === 'patrulha')) continue; const dx = P.x - n.x, dz = P.z - n.z, d = Math.hypot(dx, dz);
+      if (d > 450 || n.dead) { const hit = randomSpot(P, 150, 340); if (hit) seed(n, hit); else if (n.dead) removeNpc(n); continue; }
+      // longe do jogador o motorista pensa e anda a um terço da frequência
+      if (d > 230) { if ((V.f + i) % 3 === 0) drive(n, dt * 3, P, chasing); } else drive(n, dt, P, chasing);
+      const f = dx * n.Tx + dz * n.Tz, l = Math.abs(-dx * n.Tz + dz * n.Tx);
+      if (V.hitT <= 0 && Math.abs(f) < 3.7 && l < 1.85 && Math.abs(P.y - n.y) < 2 && Math.abs(P.v - n.v) > 3) { V.hitT = 2; V.heat += n.kind === 'policia' ? 1 : .6; if (V.wanted) V.bumps++; n.stun = 2.5; n.v = 0; ctx.toast(n.kind === 'policia' ? 'Você bateu numa viatura' : 'Batida no trânsito', 2); const lv = veh.body.linvel(), sp = Math.hypot(lv.x, lv.z), k = sp > P.v ? P.v / sp : 1; veh.body.setLinvel({ x: lv.x * k, y: Math.min(lv.y, 1.5), z: lv.z * k }, true); }
+      // patrulha: só reage ao que enxerga, e depois de um tempo de reação
+      if (n.kind === 'policia' && !V.wanted && d < 120 && (over > 10 || V.hitT > 1.4)) { if (ticked) n.eye = los(n, P); n.note = n.eye ? (n.note || 0) + dt : 0; if (n.note > .9) { n.st = 'persegue'; n.note = 0; n.rep = 0; V.wanted = true; V.stars = 1; V.chaseT = 0; V.unseen = 0; ctx.toast('A patrulha viu você', 2.5); ctx.siren(true); } } else if (n.kind === 'policia') n.note = 0; }
+    if (over > 10) V.heat += dt * Math.min(.5, .1 + over * .007); else if (!V.wanted) V.heat = Math.max(0, V.heat - dt * .08);
     $('limite').classList.toggle('acima', over > 2);
-    if (!V.wanted && V.heat >= 1) spawnCop(V, P);
-    if (V.wanted && V.cop) { const c = V.cop, dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), vt = Math.min(58, P.v + Math.max(0, d - 9) * .8 + 2); c.rep -= dt; if (c.dead) { c.dead = false; c.free = true; }
-      if (d < 55 || (c.free && d < 85)) { // perto: larga a malha e vai direto, mirando um ponto 8 m atrás do jogador (nunca à frente)
-        c.free = true; const tx = P.x - P.fx * 8 - c.x, tz = P.z - P.fz * 8 - c.z, td = Math.hypot(tx, tz) || 1, v2 = td < 1.5 || d < 5.8 ? 0 : Math.min(vt, td * 2.2); if (d < 5.8) c.v = 0; /* nunca entra no carro do jogador: viatura cinemática encostando levanta o carro */ c.v += clamp(v2 - c.v, -34 * dt, 10 * dt);
-        const st = Math.min(c.v * dt, td), nx = c.x + tx / td * st, nz = c.z + tz / td * st, r = OW.nearest(nx, nz); put(c, nx, r && r.d < 30 ? r.y : c.y, nz, td > 2 ? Math.atan2(-tx, -tz) : c.yaw, dt, true); }
-      else { if (c.free) { c.free = false; const r = OW.nearest(c.x, c.z); if (r) { const keep = [c.x, c.z, c.yaw]; onGraph(c, r, OW.edges[r.e].ow || r.tx * dx + r.tz * dz >= 0 ? 1 : -1); [c.x, c.z, c.yaw] = keep; c.rep = 0; } }
-        if (c.rep <= 0) { c.rep = .8; const e = OW.edges[c.e], h = OW.nearest(P.x, P.z); if (h && h.e === c.e) { c.path = null; if (!e.ow && (h.s - c.s) * c.dir < -6) c.dir = -c.dir; } else if (h) { const eh = OW.edges[h.e], n0 = c.dir > 0 ? e.b : e.a, n1 = eh.ow || h.s < eh.L / 2 ? eh.a : eh.b; c.path = n0 === n1 ? [] : OW.path(n0, n1); } }
-        c.v += clamp(Math.min(vt, gCurve(c, 14)) - c.v, -30 * dt, 10 * dt); gAdvance(c, c.v * dt); gPlace(c, dt); }
-      const on = Math.floor(M.t * 5) % 2; c.lights[0].color.setRGB(on ? 6 : .3, .05, .05); c.lights[1].color.setRGB(.05, .1, on ? .3 : 6);
-      V.held = d < 16 && P.v < 3 ? V.held + dt : 0; V.lost = d > 200 ? V.lost + dt : 0; hud('PROCURADO', 'Polícia a ' + Math.round(d) + ' m');
-      if (V.held > 1.4) { const fine = Math.min(prog.xp, 4000); prog.xp -= fine; ctx.saveProg(); V.fines++; endChase(V); ctx.toast('Multado: ' + Math.round(fine / 10).toLocaleString('pt-BR') + ' moedas', 3.5); }
-      else if (V.lost > 5) { prog.xp += 2500; ctx.saveProg(); endChase(V); ctx.toast('Você despistou a polícia: +250 moedas', 3.5); } }
+    // denúncia: sem patrulha vendo, o excesso acumulado chama a viatura mais próxima (ou um reforço que entra por trás)
+    if (pc && !V.wanted && V.heat >= 1) { let best = null, bd = 700; for (const c of cops) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } } if (best) { best.st = 'persegue'; best.rep = 0; } else best = spawnCop(V, P); if (best) { V.wanted = true; V.stars = 1; V.chaseT = 0; V.unseen = 0; V.lk = { x: P.x, z: P.z, v: P.v }; ctx.toast('Polícia a caminho', 2.5); ctx.siren(true); } }
+    if (V.wanted && pc) { V.chaseT += dt; V.stars = clamp(Math.max(V.stars, 1 + (V.chaseT > 25) + (V.chaseT > 55) + (V.chaseT > 100) + (V.chaseT > 160) + V.bumps), 1, 5); const tgt = Math.min(pc.max, V.stars);
+      if (ticked && chasing.length < tgt) { const pat = cops.find((c) => c.st === 'patrulha' && Math.hypot(c.x - P.x, c.z - P.z) < 700); if (pat) { pat.st = 'persegue'; pat.rep = 0; } else spawnCop(V, P, 150 + chasing.length * 30); }
+      let seen = false, dmin = 1e9; for (const c of chasing) { if (ticked || c.sees === undefined) c.sees = Math.hypot(c.x - P.x, c.z - P.z) < 150 && los(c, P); if (c.sees) seen = true; }
+      if (seen) { V.unseen = 0; V.lk = { x: P.x, z: P.z, v: P.v }; } else V.unseen += dt; V.nChase = chasing.length;
+      chasing.forEach((c, k) => { dmin = Math.min(dmin, copStep(c, k, dt, P, V, pc, seen)); });
+      V.held = dmin < 16 && P.v < 3 ? V.held + dt : 0; const stars = '★'.repeat(V.stars) + '☆'.repeat(5 - V.stars);
+      hud('PROCURADO ' + stars, seen ? 'Polícia a ' + Math.round(dmin) + ' m' : 'Fora de vista · ' + Math.max(0, Math.ceil(14 - V.unseen)) + ' s');
+      if (V.held > 1.4) { const fine = Math.min(prog.xp, 2500 * V.stars); prog.xp -= fine; ctx.saveProg(); V.fines++; endChaseOpen(V); ctx.toast('Multado: ' + Math.round(fine / 10).toLocaleString('pt-BR') + ' moedas', 3.5); }
+      else if (V.unseen > 14) { const gain = 1500 * V.stars; prog.xp += gain; ctx.saveProg(); endChaseOpen(V); ctx.toast('Você despistou a polícia: +' + gain / 10 + ' moedas', 3.5); } }
     else hud('VIDA REAL', over > 2 ? 'Acima do limite de ' + V.lim + ' km/h' : 'Limite de ' + V.lim + ' km/h');
   }
   function endChase(V) { if (V.cop) removeNpc(V.cop); V.cop = null; V.wanted = false; V.heat = 0; V.held = 0; V.lost = 0; ctx.siren(false); }

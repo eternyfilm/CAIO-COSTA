@@ -102,6 +102,9 @@ export function buildOpen(ctx, D) {
     const lm = lamps.map((m, k) => new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 8, 6).translate(0, 5.03 - k * .33, .17), m, n * 2));
     D.signals.forEach(([x, z], i) => { const ox = x + 5.2 * (hash(x, z) > .5 ? 1 : -1), oz = z + 5.2 * (hash(z, x) > .5 ? 1 : -1); M.position.set(ox, LAND, oz); M.rotation.set(0, 0, 0); M.updateMatrix(); pole.setMatrixAt(i, M.matrix); box.setMatrixAt(i, M.matrix); for (const l of lm) { l.setMatrixAt(i * 2, M.matrix); M.rotation.y = Math.PI; M.updateMatrix(); l.setMatrixAt(i * 2 + 1, M.matrix); M.rotation.y = 0; M.updateMatrix(); } });
     for (const o of [pole, box, ...lm]) { o.frustumCulled = false; scene.add(o); } }
+  // semáforo: dois eixos alternados num ciclo de 16 s (verde 7, amarelo 2, vermelho 7). Estado: 2 verde, 1 amarelo, 0 vermelho
+  const sigNode = new Set(); { const at = new Map(); NODES.forEach((p, i) => at.set(Math.round(p[0]) + ',' + Math.round(p[1]), i)); for (const [x, z] of D.signals || []) { const i = at.get(Math.round(x) + ',' + Math.round(z)); if (i !== undefined) sigNode.add(i); } }
+  const isSignal = (n) => sigNode.has(n), sigState = (n, axisX) => { const ph = (performance.now() / 1000 + (axisX ? 0 : 8)) % 16; return ph < 7 ? 2 : ph < 9 ? 1 : 0; };
   const tick = (t) => { const ph = t % 16, on = ph < 7 ? 2 : ph < 9 ? 1 : 0; lamps[0].color.setRGB(on === 0 ? 5 : .12, 0, 0); lamps[1].color.setRGB(on === 1 ? 4 : .1, on === 1 ? 2.6 : .07, 0); lamps[2].color.setRGB(0, on === 2 ? 4 : .1, on === 2 ? 1 : 0); };
   // ------------------------------------------------------------ índice espacial dos trechos: rua mais próxima, limite de velocidade, resgate
   const CELL = 60, GW = Math.ceil((AX1 - AX0) / CELL), GH = Math.ceil((AZ1 - AZ0) / CELL), grid = new Map();
@@ -189,5 +192,5 @@ export function buildOpen(ctx, D) {
     g.save(); g.translate(W / 2, H / 2); g.rotate(-yaw); g.fillStyle = '#000'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill(); g.fillStyle = '#ffd400'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6.5); g.lineTo(0, 3.5); g.lineTo(-5.5, 6.5); g.closePath(); g.fill(); g.restore(); }
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  return { tick, update, warm, nearest, pose, out, route, path, drawMini, map, MK, area: D.area, LAND, edges: E, nodes: NODES, adj, credit: D.meta.credito, info: () => ({ setores: active, vias: E.length }) };
+  return { isSignal, sigState, tick, update, warm, nearest, pose, out, route, path, drawMini, map, MK, area: D.area, LAND, edges: E, nodes: NODES, adj, credit: D.meta.credito, info: () => ({ setores: active, vias: E.length }) };
 }
