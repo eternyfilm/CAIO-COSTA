@@ -16,7 +16,7 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     src.updateMatrixWorld(true); const s0 = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()), tilt = new THREE.Group(); fit.add(tilt); tilt.add(src);
     if (s0.x < s0.y && s0.x <= s0.z) tilt.rotation.z = Math.PI / 2; else if (s0.z < s0.y && s0.z < s0.x) tilt.rotation.x = -Math.PI / 2;
     fit.updateMatrixWorld(true); const s1 = new THREE.Box3().setFromObject(fit).getSize(new THREE.Vector3()), L = Math.max(s1.x, s1.z);
-    fit.rotation.y = (s1.x > s1.z ? Math.PI / 2 : Math.PI) + (d.flip ? Math.PI : 0); // o padrão do formato é a frente em +z autoLen = L > 2.6 && L < 6.2 ? L : 4.5; const wrap = new THREE.Group(); wrap.add(fit); fit.updateMatrixWorld(true); }
+    fit.rotation.y = (s1.x > s1.z ? Math.PI / 2 : Math.PI) + (d.flip ? Math.PI : 0); autoLen = L > 2.6 && L < 6.2 ? L : 4.5; const wrap = new THREE.Group(); wrap.add(fit); fit.updateMatrixWorld(true); }
   else if (d.yaw) src.rotation.y = d.yaw * Math.PI / 180; fit.updateMatrixWorld(true); const len = d.length || autoLen;
   let box = new THREE.Box3().setFromObject(fit); const size = box.getSize(new THREE.Vector3());
   if (len) fit.scale.setScalar(len / Math.max(size.x, size.z)); fit.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(fit);
