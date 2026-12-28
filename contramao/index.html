@@ -7,7 +7,7 @@
 <style>html, body { margin: 0; height: 100%; background: #07080a; color: #fff; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; display: grid; place-items: center; } a { color: #ffd400; }</style>
 </head>
 <body>
-<p>Abrindo o Costa Run… <a href="./next2/">toque aqui se não abrir</a>. A versão anterior, com multiplayer, está em <a href="./classico.html">classico.html</a>.</p>
-<script>/* links antigos com parâmetros (convites do multiplayer) continuam abrindo a versão anterior */ location.replace((location.search || location.hash ? './classico.html' : './next2/') + location.search + location.hash);</script>
+<p>Abrindo o Costa Run… <a href="./next2/">toque aqui se não abrir</a>.</p>
+<script>location.replace('./next2/' + location.search + location.hash);</script>
 </body>
 </html>

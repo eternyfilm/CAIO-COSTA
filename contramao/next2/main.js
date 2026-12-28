@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import RAPIER from '../vendor/rapier.mjs';
 import { createVehicle, stepVehicle, REDLINE, PROFILES } from './vehicle.js';
 import { loadCar, loadRegistry } from './cars.js';
+import { createModes } from './modes.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -98,13 +99,14 @@ const gltf = (p) => new Promise((ok, no) => gltfL.load(p.startsWith('http') ? p 
 // ------------------------------------------------------------ estrada: 500 m, do ponto A ao ponto B
 // Cada mapa é uma estrada (pontos x, z, altura) sobre o mesmo gerador de terreno: mar de um lado, serra do outro.
 const MAPS = {
-  costa: { name: 'Costa', sub: '500 m · curvas médias', ctrl: [[-250, 10, 4], [-170, -9, 4.6], [-90, 4, 6.4], [-10, 22, 9.2], [70, 12, 12], [150, -11, 10.2], [250, 0, 6.5]] },
-  serra: { name: 'Serra', sub: '1,1 km · subida sinuosa', ctrl: [[-360, 60, 6], [-280, -20, 10], [-200, 40, 16], [-120, 110, 24], [-40, 40, 32], [40, -40, 38], [120, 30, 46], [200, 100, 52], [280, 30, 58], [360, -20, 62]] },
-  veloz: { name: 'Litoral Veloz', sub: '800 m · alta velocidade', ctrl: [[-380, 30, 5], [-250, -10, 6], [-120, 25, 8], [0, 5, 7], [120, -20, 6], [250, 10, 8], [380, -10, 6]] },
-  mirante: { name: 'Estrada do Mirante', sub: '900 m · curvas fechadas', ctrl: [[-340, -40, 5], [-260, 40, 9], [-170, -30, 14], [-90, 60, 20], [0, 0, 26], [80, 80, 22], [160, 10, 16], [240, 70, 10], [330, 20, 6]] },
+  costa: { name: 'Costa', tag: 'Equilibrado', desc: 'Curvas médias à beira-mar, boa para pegar a mão do carro.', ctrl: [[-940, 10, 4], [-800, -40, 5], [-660, 30, 7], [-520, 70, 10], [-380, 0, 12], [-240, -50, 9], [-100, 10, 6], [40, 60, 8], [180, 10, 12], [320, -40, 14], [460, 20, 11], [600, 60, 8], [740, 10, 6], [940, -10, 5]] },
+  serra: { name: 'Serra', tag: 'Subida técnica', desc: 'Sobe quase 110 m em ziguezague. Freio e traçado contam mais que potência.', ctrl: [[-940, 60, 6], [-840, -30, 12], [-740, 50, 19], [-640, 120, 27], [-540, 40, 35], [-440, -40, 43], [-340, 30, 51], [-240, 110, 59], [-140, 40, 67], [-40, -30, 75], [60, 40, 82], [160, 110, 89], [260, 40, 95], [360, -30, 100], [480, 40, 105], [620, 90, 109], [780, 30, 112], [940, -10, 114]] },
+  veloz: { name: 'Litoral Veloz', tag: 'Alta velocidade', desc: 'Retas longas e curvas abertas. É aqui que se vê a velocidade final.', ctrl: [[-960, 30, 5], [-700, -20, 6], [-440, 40, 8], [-180, 0, 7], [80, -40, 6], [340, 10, 8], [600, 50, 7], [960, -10, 6]] },
+  mirante: { name: 'Estrada do Mirante', tag: 'Curvas fechadas', desc: 'Sobe, desce e não dá descanso. O mapa do drift.', ctrl: [[-940, -40, 5], [-860, 50, 9], [-770, -30, 14], [-690, 70, 20], [-600, 0, 26], [-520, 90, 22], [-430, 10, 16], [-350, 80, 12], [-260, -20, 16], [-180, 70, 22], [-90, 0, 28], [0, 90, 32], [90, 10, 27], [170, 80, 21], [260, -10, 15], [340, 70, 11], [430, 0, 15], [520, 80, 20], [600, 10, 25], [690, 90, 19], [780, 20, 12], [860, 70, 8], [940, 20, 6]] },
 };
 opt.mapa = qs.get('mapa') || store.get('mapa', 'costa'); if (!MAPS[opt.mapa]) opt.mapa = 'costa';
 const CTRL = MAPS[opt.mapa].ctrl;
+const SX = 2000, SZ = 620, ZC = 40, HM_W = 1000, HM_H = 310;
 const HALF = 4.6, WIDE = 6.2, PAD = 15, STEP = 2;
 const cat = (a, b, c, d, t) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
 const S = []; {
@@ -115,7 +117,7 @@ const S = []; {
   S.forEach((s, i) => { const a = S[Math.max(0, i - 4)], b = S[Math.min(S.length - 1, i + 4)]; s.curv = angDiff(Math.atan2(b.tx, b.tz), Math.atan2(a.tx, a.tz)) / 16; }); // curvatura (rad/m), positiva = curva para a esquerda
 }
 const N = S.length, LEN = S[N - 1].s;
-function locate(x, z) { let bi = 0, bd = 1e18; for (let i = 0; i < N; i++) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } const s = S[bi], al = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[clamp(bi + (al >= 0 ? 1 : -1), 0, N - 1)]; return { i: bi, s, lat: (x - s.x) * s.nx + (z - s.z) * s.nz, y: lerp(s.y, o.y, clamp(Math.abs(al) / STEP, 0, 1)), dist: Math.sqrt(bd) }; }
+function locate(x, z) { let bi = 0, bd = 1e18; for (let i = 0; i < N; i += 8) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } for (let i = Math.max(0, bi - 8), e = Math.min(N - 1, bi + 8); i <= e; i++) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } const s = S[bi], al = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[clamp(bi + (al >= 0 ? 1 : -1), 0, N - 1)]; return { i: bi, s, lat: (x - s.x) * s.nx + (z - s.z) * s.nz, y: lerp(s.y, o.y, clamp(Math.abs(al) / STEP, 0, 1)), dist: Math.sqrt(bd) }; }
 // terrenos planos para as construções (lado da serra = lat negativo)
 const SITES = [[.24, -27, 'casa'], [.6, -26, 'casa2'], [.82, 17, 'mirante']].map(([f, off, kind]) => { const s = S[Math.round(f * N)]; return { x: s.x + s.nx * off, z: s.z + s.nz * off, y: s.y + (off < 0 ? 3.2 : -.3), r: kind === 'mirante' ? 7 : 15, kind, yaw: Math.atan2(s.nx * -Math.sign(off), s.nz * -Math.sign(off)) }; });
 function heightAt(x, z) {
@@ -136,9 +138,9 @@ const GLSL_NOISE = `float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7))
 
 // ------------------------------------------------------------ terreno (e mapa de altura para a grama)
 say('Montando o terreno…');
-const timeU = { value: 0 }, SX = 900, SZ = 620, ZC = 40, HM_W = 450, HM_H = 310; let heightTex = null;
+const timeU = { value: 0 }, _unused = 0; let heightTex = null;
 {
-  const g = new THREE.PlaneGeometry(SX, SZ, 300, 206).rotateX(-Math.PI / 2).translate(0, 0, ZC), pos = g.attributes.position;
+  const g = new THREE.PlaneGeometry(SX, SZ, 666, 206).rotateX(-Math.PI / 2).translate(0, 0, ZC), pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
   g.computeVertexNormals(); trimesh(g);
   // textura com a altura (R) e o quanto de grama cabe ali (G): a grama em volume lê isto no shader
@@ -252,7 +254,7 @@ function buildGrass() {
 const D = new THREE.Object3D(), MX = new THREE.Matrix4(), stats = { inst: 0 }, lodSets = [];
 async function place(name, list, o = {}) {
   if (!list.length) return; const g = await gltf(name.includes('/') ? name : `assets/${name}.glb`); g.scene.updateMatrixWorld(true);
-  const chunks = new Map(); for (const p of list) { const k = Math.floor((p.x + 450) / 60); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
+  const chunks = new Map(); for (const p of list) { const k = Math.floor((p.x + SX / 2) / 60); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
   const meshes = []; g.scene.traverse((m) => { if (m.isMesh) meshes.push(m); });
   for (const m of meshes) { if (m.material.envMapIntensity !== undefined) m.material.envMapIntensity = o.env ?? .75; if (m.material.alphaTest > 0 || m.material.transparent) { m.material.alphaTest = .2; m.material.transparent = false; m.material.side = THREE.DoubleSide; m.material.alphaToCoverage = true; if (o.tint) m.material.color.set(o.tint); m.userData.leaf = true; }
     for (const [k, part] of chunks) { const im = new THREE.InstancedMesh(m.geometry, m.material, part.length);
@@ -260,7 +262,7 @@ async function place(name, list, o = {}) {
       const im2 = twin ? new THREE.InstancedMesh(m.geometry, m.material, part.length * 2) : im;
       part.forEach((p, i) => { for (let c = 0; c < (twin ? 2 : 1); c++) { D.position.set(p.x, p.y + c * .12, p.z); D.rotation.set(p.rx || 0, (p.ry || 0) + c * .42, p.rz || 0, 'YXZ'); D.scale.setScalar((p.s || 1) * (c ? .93 : 1)); D.updateMatrix(); MX.multiplyMatrices(D.matrix, m.matrixWorld); im2.setMatrixAt(i * (twin ? 2 : 1) + c, MX); } });
       im2.castShadow = o.cast !== false; im2.receiveShadow = true; im2.computeBoundingSphere(); scene.add(im2);
-      if (o.lod || o.small) lodSets.push({ mesh: im2, cx: k * 60 - 420, kind: o.small ? 'small' : o.lod }); } }
+      lodSets.push({ mesh: im2, cx: k * 60 - SX / 2 + 30, kind: o.small ? 'small' : o.lod || 'all' }); } }
   if (o.lod !== 'lo') stats.inst += list.length; (stats.by ??= {})[name.split('/').pop()] = list.length;
 }
 const onGround = (x, z, sink = 0) => ({ x, z, y: heightAt(x, z) - sink });
@@ -355,16 +357,21 @@ function drawPlate() { const c = plate.canvas; c.width = 512; c.height = 168; co
 function addPlates(c) { drawPlate(); c.car.updateMatrixWorld(true); const ray = new THREE.Raycaster(), mat = new THREE.MeshStandardMaterial({ map: plate.tex, roughness: .45, metalness: .1 }), geo = new THREE.PlaneGeometry(.4, .13), P = c.def.plate || {};
   for (const [dir, yf] of [[1, P.rear ?? .42], [-1, P.front ?? .27]]) { if (yf === false) continue; const y = c.dim.y * yf; ray.set(new THREE.Vector3(0, y, dir * (c.dim.z / 2 + 1)), new THREE.Vector3(0, 0, -dir)); const hit = ray.intersectObject(c.body, true)[0]; if (!hit) continue;
     const m = new THREE.Mesh(geo, mat); m.position.set(0, y, hit.point.z + dir * .014); if (dir < 0) m.rotation.y = Math.PI; c.body.add(m); } }
+const carIds = () => Object.keys(REG.cars).filter((k) => !REG.cars[k].hidden);
 const carCache = new Map(); let REG = null, carBusy = false;
+const carLoading = new Map();
+function fetchCar(id) { if (carCache.has(id)) return Promise.resolve(); if (!carLoading.has(id)) carLoading.set(id, (async () => { const c = await loadCar(gltf, import.meta.url, id); if (!c.ok) throw new Error('o modelo "' + c.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json'); c.paint.color.set(store.get('cor.' + c.id, c.def.color || '#c8ccd0')); addPlates(c); c.car.visible = false; garage.add(c.car); renderer.compile(garage, camera); c.car.removeFromParent(); c.car.visible = true; carCache.set(id, c); })().finally(() => carLoading.delete(id))); return carLoading.get(id); }
+async function preloadCars() { for (const id of carIds()) { try { await fetchCar(id); } catch (e) {} await new Promise((r) => setTimeout(r, 300)); } }
 async function setupCar(id) {
-  REG = await loadRegistry(import.meta.url); id = REG.cars[id] ? id : REG.default;
-  if (!carCache.has(id)) { const c = await loadCar(gltf, import.meta.url, id); if (!c.ok) throw new Error('o modelo "' + c.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json'); c.paint.color.set(store.get('cor.' + c.id, c.def.color || '#c8ccd0')); addPlates(c); carCache.set(id, c); }
+  REG = await loadRegistry(import.meta.url); id = REG.cars[id] && !REG.cars[id].hidden ? id : REG.default;
+  await fetchCar(id);
+
   if (CAR) CAR.car.removeFromParent(); if (veh) { world.removeVehicleController(veh.vc); world.removeRigidBody(veh.body); }
   CAR = carCache.get(id); (state === 'play' ? scene : garage).add(CAR.car); store.set('carro', CAR.id);
   veh = createVehicle(RAPIER, world, { ...startAt(8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak }); applyTune();
   for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
 }
-async function swapCar(dir) { if (carBusy) return; carBusy = true; const ids = Object.keys(REG.cars), next = ids[(ids.indexOf(CAR.id) + dir + ids.length) % ids.length]; $('gNome').textContent = 'Carregando…';
+async function swapCar(dir) { if (carBusy) return; carBusy = true; const ids = carIds(), next = ids[(ids.indexOf(CAR.id) + dir + ids.length) % ids.length]; $('gNome').textContent = 'Carregando…';
   try { await setupCar(next); placeInGarage(); drawCarCard(); } catch (e) { $('gNome').textContent = e.message; } carBusy = false; }
 function reset(i) { const st = startAt(i ?? clamp(locate(veh.body.translation().x, veh.body.translation().z).i, 4, N - 5)); veh.body.setTranslation(st.pos, true); veh.body.setRotation({ x: 0, y: Math.sin(st.yaw / 2), z: 0, w: Math.cos(st.yaw / 2) }, true); veh.body.setLinvel({ x: 0, y: 0, z: 0 }, true); veh.body.setAngvel({ x: 0, y: 0, z: 0 }, true); veh.gear = 1; camSnap = true; }
 // sombra de contato: mancha escura sob a carroceria e uma mais forte sob cada pneu
@@ -410,10 +417,20 @@ function garageUniforms() { U.uFog.value.set(.012, .012, .016); U.uGlow.value.se
 // progresso real: cada metro rodado vale experiência, e o nível sai dela
 const prog = { xp: store.get('xp', 0), nome: store.get('nome', 'PILOTO'), saved: 0 };
 function drawProfile() { const lvl = 1 + Math.floor(Math.sqrt(prog.xp / 2000)), a = (lvl - 1) ** 2 * 2000, b = lvl ** 2 * 2000; $('pNome').textContent = prog.nome; $('pNivelTxt').textContent = 'NV. ' + lvl; $('pBar').style.width = clamp((prog.xp - a) / (b - a), 0, 1) * 100 + '%'; $('pMoedas').textContent = Math.floor(prog.xp / 10).toLocaleString('pt-BR'); }
-function drawCarCard() { const d = CAR.def, ids = Object.keys(REG.cars); $('gNome').textContent = ((d.brand || '') + ' ' + (d.name || CAR.id)).toUpperCase(); $('gPos').textContent = (ids.indexOf(CAR.id) + 1) + ' / ' + ids.length; $('creditos').textContent = [...Object.values(REG.cars).map((c) => c.credit), 'Objetos de rua: syedraza (Sketchfab), CC BY 4.0', 'Vegetação, pedras, texturas e céus: Poly Haven, CC0'].filter(Boolean).join(' · '); $('cMarca').textContent = (d.brand || '').toUpperCase(); $('cNome').textContent = (d.name || CAR.id).toUpperCase(); $('cSpec').textContent = [d.year, d.cv ? d.cv + ' CV' : '', d.drive].filter(Boolean).join('  •  '); }
+function drawCarCard() { const d = CAR.def, ids = carIds(); $('gNome').textContent = ((d.brand || '') + ' ' + (d.name || CAR.id)).toUpperCase(); $('gPos').textContent = (ids.indexOf(CAR.id) + 1) + ' / ' + ids.length; $('creditos').textContent = [...Object.values(REG.cars).map((c) => c.credit).filter(Boolean), 'Objetos de rua: syedraza (Sketchfab), CC BY 4.0', 'Vegetação, pedras, texturas e céus: Poly Haven, CC0'].filter(Boolean).join(' · '); $('cMarca').textContent = (d.brand || '').toUpperCase(); $('cNome').textContent = (d.name || CAR.id).toUpperCase(); $('cSpec').textContent = [d.year, d.cv ? d.cv + ' CV' : '', d.drive].filter(Boolean).join('  •  '); }
 function placeInGarage() { garage.add(CAR.car, blob); CAR.car.position.set(0, 0, 0); CAR.car.rotation.set(0, 0, 0); CAR.body.rotation.set(0, 0, 0); CAR.body.position.y = 0; CAR.wheels.forEach((w) => { w.pivot.position.y = w.y0; w.pivot.rotation.y = w.front ? .32 : 0; }); blob.position.set(0, .012, 0); blob.rotation.set(0, 0, 0); blob.quaternion.identity(); blob.scale.set(CAR.dim.x * 1.25, 1, CAR.dim.z * 1.14); }
-function goHome() { state = 'home'; document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
-async function goPlay() { if (carBusy) return; state = 'play'; document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
+function toast(msg, sec = 3) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, sec * 1000); }
+let sirenNode = null;
+function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clearInterval(sirenNode.i); sirenNode = null; } return; } if (sirenNode || !opt.som) return; const A = window.AudioContext || window.webkitAudioContext; siren.ctx = siren.ctx || new A(); const c = siren.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; g.gain.value = .035; o.connect(g).connect(c.destination); o.start(); let hi = false; sirenNode = { o, i: setInterval(() => { hi = !hi; o.frequency.setTargetAtTime(hi ? 960 : 700, c.currentTime, .08); }, 420) }; } catch (e) {} }
+const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
+opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
+const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
+  loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) w.spin.userData.spin = true; c.car.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return c; } });
+function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
+async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
+  try { await goPlay(); await modes.start(mode, arg); } catch (e) { modes.stop(); toast((mode === 'online' ? 'Não deu para conectar: ' : 'Não deu para iniciar o modo: ') + e.message + '. Você está no modo Livre.', 5); } carBusy = false; }
+function goHome() { modes.stop(); state = 'home'; document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
+async function goPlay() { state = 'play'; document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
 
 // ------------------------------------------------------------ entrada e menu
 const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0 }; let steerIn = 0, camMode = store.get('cam', 0), camSnap = true; const lookAround = { yaw: 0, pitch: 0, id: null, x: 0, y: 0, idle: 9 };
@@ -437,20 +454,40 @@ function refreshMenu() {
   chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; store.set('cam', k); refreshMenu(); });
   chips($('mStats'), [[true, 'Mostrar'], [false, 'Ocultar']], opt.stats, () => { toggleStats(); refreshMenu(); });
 }
-$('hJogar').addEventListener('click', goPlay); $('hConfig').addEventListener('click', toggleMenu); $('mHome').addEventListener('click', goHome);
-$('hGaragem').addEventListener('click', () => { document.body.classList.add('gar'); }); $('gVoltar').addEventListener('click', () => { document.body.classList.remove('gar'); }); $('gJogar').addEventListener('click', goPlay);
+$('hJogar').addEventListener('click', () => play(opt.modo)); $('hConfig').addEventListener('click', toggleMenu); $('mHome').addEventListener('click', goHome);
+$('hGaragem').addEventListener('click', () => { document.body.classList.add('gar'); }); $('gVoltar').addEventListener('click', () => { document.body.classList.remove('gar'); }); $('gJogar').addEventListener('click', () => play(opt.modo));
 $('gPlaca').value = plate.text; $('gPlaca').addEventListener('input', () => { const v = $('gPlaca').value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); $('gPlaca').value = v; plate.text = v || 'COS7A26'; store.set('placa', plate.text); drawPlate(); });
-$('hMapa').addEventListener('click', () => { const ids = Object.keys(MAPS); store.set('mapa', ids[(ids.indexOf(opt.mapa) + 1) % ids.length]); $('hMapaTxt').textContent = 'Carregando…'; location.reload(); });
-$('hMapaTxt').textContent = MAPS[opt.mapa].name; $('hMapaSub').textContent = MAPS[opt.mapa].sub;
+function drawTrack(cv, ctrl) { const x = cv.getContext('2d'), W = cv.width, Hh = cv.height, xs = ctrl.map((p) => p[0]), zs = ctrl.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), zm = (Math.min(...zs) + Math.max(...zs)) / 2, k = (W - 24) / (x1 - x0), P = ctrl.map((p) => [12 + (p[0] - x0) * k, Hh / 2 + (p[1] - zm) * k * 1.6]);
+  x.clearRect(0, 0, W, Hh); x.lineCap = x.lineJoin = 'round'; const path = () => { x.beginPath(); x.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length - 1; i++) x.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); x.lineTo(P[P.length - 1][0], P[P.length - 1][1]); };
+  path(); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 9; x.stroke(); path(); x.strokeStyle = '#ffd400'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#fff'; for (const p of [P[0], P[P.length - 1]]) { x.beginPath(); x.arc(p[0], p[1], 5, 0, 7); x.fill(); } }
+function mapLen(ctrl) { let l = 0; for (let i = 1; i < ctrl.length; i++) l += Math.hypot(ctrl[i][0] - ctrl[i - 1][0], ctrl[i][1] - ctrl[i - 1][1]); return l * .97; }
+for (const [k, m] of Object.entries(MAPS)) { const b = document.createElement('button'); b.className = k === opt.mapa ? 'on' : ''; const ys = m.ctrl.map((p) => p[2]), up = Math.round(Math.max(...ys) - Math.min(...ys));
+  b.innerHTML = '<canvas width="520" height="150"></canvas><small></small><b></b><span></span><i></i>'; b.children[1].textContent = m.tag; b.children[2].textContent = m.name; b.children[3].textContent = m.desc; b.children[4].textContent = (mapLen(m.ctrl) / 1000).toFixed(1).replace('.', ',') + ' km  ·  desnível ' + up + ' m' + (k === opt.mapa ? '  ·  atual' : '');
+  drawTrack(b.firstChild, m.ctrl); b.addEventListener('click', () => { if (k === opt.mapa) { $('mapas').classList.remove('open'); return; } store.set('mapa', k); b.children[4].textContent = 'Carregando…'; const u = new URL(location.href); u.searchParams.delete('mapa'); location.href = u.href; }); $('mapaLista').appendChild(b); }
+$('hMapa').addEventListener('click', () => $('mapas').classList.add('open')); $('mapaFechar').addEventListener('click', () => $('mapas').classList.remove('open'));
+$('hMapaTxt').textContent = MAPS[opt.mapa].name; $('hMapaSub').textContent = (LEN / 1000).toFixed(1).replace('.', ',') + ' km · ' + MAPS[opt.mapa].tag;
 $('gPrev').addEventListener('click', () => swapCar(-1)); $('gNext').addEventListener('click', () => swapCar(1));
-$('hMulti').addEventListener('click', () => { location.href = new URL('../classico.html', import.meta.url).href; });
+$('hModo').addEventListener('click', () => { const ids = Object.keys(MODOS); opt.modo = ids[(ids.indexOf(opt.modo) + 1) % ids.length]; store.set('modo', opt.modo); drawModo(); }); drawModo();
+// multiplayer: sala por código; o convite é o link desta página com a sala e o mapa
+const newRoom = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+const inviteUrl = (room) => location.origin + location.pathname + '?sala=' + room + '&mapa=' + opt.mapa;
+$('hMulti').addEventListener('click', () => { if (!$('oSala').value) $('oSala').value = newRoom(); $('oMapa').textContent = 'Mapa: ' + MAPS[opt.mapa].name; $('online').classList.add('open'); });
+$('oSala').addEventListener('input', () => { $('oSala').value = modes.cleanRoom($('oSala').value).replace(/^GERAL$/, ''); });
+$('oFechar').addEventListener('click', () => $('online').classList.remove('open')); $('oEntrar').addEventListener('click', () => play('online', $('oSala').value || newRoom()));
+async function copyInvite(room) { const url = inviteUrl(room); try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Costa Run', text: 'Entra na minha sala do Costa Run', url }); return; } await navigator.clipboard.writeText(url); toast('Convite copiado: ' + url, 4); } catch (e) { if (e && e.name === 'AbortError') return; prompt('Copie o convite:', url); } }
+$('oConvite').addEventListener('click', () => { if (!$('oSala').value) $('oSala').value = newRoom(); copyInvite(modes.cleanRoom($('oSala').value)); });
+$('mConvite').addEventListener('click', () => { if (modes.room) copyInvite(modes.room); else toast('Convite só vale no Multiplayer. Volte ao início e abra Multiplayer.', 4); });
+$('rDeNovo').addEventListener('click', () => play(modes.mode)); $('rInicio').addEventListener('click', goHome);
+if (qs.get('sala')) { $('oSala').value = modes.cleanRoom(qs.get('sala')); $('oMapa').textContent = 'Mapa: ' + MAPS[opt.mapa].name; $('oTitulo').textContent = 'Você foi convidado'; $('online').classList.add('open'); }
 $('perfil').addEventListener('click', () => { const n = prompt('Seu nome de piloto', prog.nome); if (n && n.trim()) { prog.nome = n.trim().slice(0, 14).toUpperCase(); store.set('nome', prog.nome); drawProfile(); } });
 for (const hex of ['#aeb1b5', '#f2f2ee', '#101114', '#3a3d42', '#ffd400', '#c1121f', '#1f4fa8', '#2f6b3a']) { const b = document.createElement('button'); b.style.background = hex; b.setAttribute('aria-label', 'Cor ' + hex); b.addEventListener('click', () => { CAR.paint.color.set(hex); store.set('cor.' + CAR.id, hex); }); $('gCores').appendChild(b); }
 $('bMenu').addEventListener('click', toggleMenu); $('mClose').addEventListener('click', toggleMenu); $('mReset').addEventListener('click', () => { reset(); toggleMenu(); }); $('mPadrao').addEventListener('click', () => { opt.tune = {}; store.set('tune.' + opt.perfil, {}); applyTune(); refreshMenu(); });
 
 // ------------------------------------------------------------ som: vento e rodagem, que crescem com a velocidade
 let au = null;
-function audioOn() { if (au) return; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), n = ctx.sampleRate * 2, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const mk = (type, f, q) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q; const gn = ctx.createGain(); gn.gain.value = 0; src.connect(flt); flt.connect(gn); gn.connect(ctx.destination); src.start(); return { flt, gn }; }; au = { ctx, wind: mk('bandpass', 500, .6), road: mk('lowpass', 180, .4) }; } catch (e) { au = {}; } }
+function audioOn() { if (au) return; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), n = ctx.sampleRate * 2, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const mk = (type, f, q) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q; const gn = ctx.createGain(); gn.gain.value = 0; src.connect(flt); flt.connect(gn); gn.connect(ctx.destination); src.start(); return { flt, gn }; }; const out = ctx.createGain(); out.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = 1.1; const sh = ctx.createWaveShaper(), cv = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 255.5 - 1; cv[i] = Math.tanh(x * 2.6); } sh.curve = cv;
+    const eng = [['sawtooth', .5, .55], ['sawtooth', 1, .5], ['square', 1.006, .16], ['sawtooth', 2, .16], ['triangle', .25, .5]].map(([type, mul, g]) => { const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = type; gn.gain.value = g; o.connect(gn); gn.connect(sh); o.start(); return { o, mul }; }); sh.connect(lp); lp.connect(out); out.connect(ctx.destination);
+    au = { ctx, wind: mk('bandpass', 500, .6), road: mk('lowpass', 180, .4), intake: mk('bandpass', 900, 1.2), eng, lp, out }; } catch (e) { au = {}; } }
 
 // ------------------------------------------------------------ câmera: baixa e próxima, com atraso, recuo sob aceleração e FOV por velocidade
 const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, dist: 4.4, fov: 55, aLong: 0, uPrev: 0, kick: 0, roll: 0 }, T3 = new THREE.Vector3(), Q = new THREE.Quaternion(), FW = new THREE.Vector3(), UP = new THREE.Vector3();
@@ -484,6 +521,7 @@ resize(); addEventListener('resize', resize);
 await Promise.all([setLook(opt.hora), setupCar(qs.get('car') || store.get('carro', ''))]);
 buildGrass(); buildGarage();
 if (state === 'home') goHome();
+setTimeout(preloadCars, 1500);
 $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 600);
 dress().then(() => { window.__next.dressed = true; }).catch((e) => { $('toast').textContent = 'Parte do cenário não carregou: ' + e.message; $('toast').style.display = 'block'; });
 if (!TOUCH) setTimeout(() => { $('keys').style.opacity = 0; }, 9000);
@@ -499,25 +537,28 @@ function frame(now) {
   prog.xp += veh.speed * dt; if (prog.xp - prog.saved > 400) { prog.saved = prog.xp; store.set('xp', Math.round(prog.xp)); }
   const kS = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0); const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);
   const inp = { steer: steerIn, gas: (keys.ArrowUp || keys.KeyW || pad.gas) ? 1 : 0, brake: (keys.ArrowDown || keys.KeyS || pad.brk) ? 1 : 0, hb: !!(keys.Space || pad.hb), drift: !!(keys.ShiftLeft || keys.ShiftRight) };
+  modes.update(dt, inp);
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
   const t = veh.body.translation(), q = veh.body.rotation(); CAR.car.position.set(t.x, t.y, t.z); CAR.car.quaternion.set(q.x, q.y, q.z, q.w);
   if (t.y < -1.5 || locate(t.x, t.z).dist > 150) reset();
   const dv = Math.abs(veh.speed - lastV); if (dv > 2.2) cam.kick = Math.min(.35, dv * .03); lastV = veh.speed;
   CAR.wheels.forEach((w, i) => { w.ang -= veh.fwd / veh.rw * dt * (inp.hb && !w.front ? 0 : 1); w.pivot.position.y = w.y0 - clamp(veh.susp[i], -.12, .14); w.pivot.rotation.y = w.front ? veh.steer : 0; w.spin.rotation.x = w.ang; });
-  { const aLat = clamp(veh.body.angvel().y * veh.fwd, -14, 14), k = 1 - Math.exp(-7 * dt); bodyTilt.r = lerp(bodyTilt.r, aLat * .0042, k); bodyTilt.p = lerp(bodyTilt.p, clamp(cam.aLong, -12, 9) * .0028, k); CAR.body.rotation.set(bodyTilt.p, 0, bodyTilt.r); CAR.body.position.y = -Math.abs(bodyTilt.r) * .25; }
+  { const aLat = clamp(veh.body.angvel().y * veh.fwd, -14, 14), k = 1 - Math.exp(-7 * dt); bodyTilt.r = lerp(bodyTilt.r, aLat * .0042, k); bodyTilt.p = lerp(bodyTilt.p, clamp(cam.aLong, -12, 9) * .0009, k); CAR.body.rotation.set(bodyTilt.p, 0, bodyTilt.r); CAR.body.position.y = -Math.abs(bodyTilt.r) * .25; }
   blob.position.set(t.x, t.y + .03, t.z); blob.quaternion.copy(CAR.car.quaternion); blob.scale.set(CAR.dim.x * 1.22, 1, CAR.dim.z * 1.12);
   sun.target.position.set(Math.round(t.x), t.y, Math.round(t.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 260);
   updateCam(dt); if (window.__next.peek) { const p = window.__next.peek; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(p[3], p[4], p[5]); }
   timeU.value = now / 1000; U.uTime.value = (now / 1000) % 100;
   if (grassMat && grassMat.userData.sh) grassMat.userData.sh.uniforms.uCamXZ.value.set(camera.position.x + FW.x * 22, camera.position.z + FW.z * 22);
-  for (const s of lodSets) { const d = Math.abs(s.cx - camera.position.x), Qq = QUAL[opt.q]; s.mesh.visible = s.kind === 'small' ? d < Qq.far : s.kind === 'hi' ? d < Qq.lod : d >= Qq.lod; }
+  for (const s of lodSets) { const d = Math.abs(s.cx - camera.position.x), Qq = QUAL[opt.q]; const lim = Qq.far * 3 + 260; s.mesh.visible = s.kind === 'small' ? d < Qq.far : s.kind === 'hi' ? d < Qq.lod : s.kind === 'all' ? d < lim : d >= Qq.lod && d < lim; }
   // máscara do motion blur em volta do carro, e intensidade pela velocidade
   PV.set(t.x, t.y + .6, t.z).project(camera); U.uCar.value.set(PV.x * .5 + .5, PV.y * .5 + .5, camMode === 2 ? 0 : .2 * (5 / cam.dist) * (55 / camera.fov)); const k01 = Math.min(1, veh.speed / 80);
   U.uBlur.value = opt.blur ? Math.min(1, (1 / 60) / Math.max(dt, 1e-3)) * .55 * sstep(8, 45, veh.speed) : 0; U.uSpeed.value = k01;
-  if (au && au.ctx) { const tt = au.ctx.currentTime; au.wind.gn.gain.setTargetAtTime(.22 * k01 ** 1.6, tt, .1); au.wind.flt.frequency.setTargetAtTime(380 + 1500 * k01, tt, .1); au.road.gn.gain.setTargetAtTime(.3 * Math.min(1, veh.speed / 35), tt, .1); au.road.flt.frequency.setTargetAtTime(120 + 260 * k01, tt, .1); }
+  if (au && au.ctx) { const tt = au.ctx.currentTime; au.wind.gn.gain.setTargetAtTime(.22 * k01 ** 1.6, tt, .1); au.wind.flt.frequency.setTargetAtTime(380 + 1500 * k01, tt, .1); au.road.gn.gain.setTargetAtTime(.3 * Math.min(1, veh.speed / 35), tt, .1); au.road.flt.frequency.setTargetAtTime(120 + 260 * k01, tt, .1);
+    const cyl = CAR.def.cyl || 6, f = veh.rpm / 60 * cyl / 2, g = inp.gas, cut = veh.shiftT > 0 ? .45 : 1; for (const e of au.eng) e.o.frequency.setTargetAtTime(f * e.mul, tt, .03);
+    au.lp.frequency.setTargetAtTime((260 + veh.rpm * (.1 + .22 * g)) * (cyl <= 4 ? 1.25 : 1), tt, .05); au.out.gain.setTargetAtTime(opt.som === false ? 0 : (.055 + .1 * g + .035 * veh.rpm / 7000) * cut, tt, .04); au.intake.gn.gain.setTargetAtTime(.05 * g * veh.rpm / 7000, tt, .08); au.intake.flt.frequency.setTargetAtTime(500 + veh.rpm * .22, tt, .08); }
   renderer.info.reset(); render();
   $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : veh.gear; $('rpm').firstChild.style.width = clamp(veh.rpm / REDLINE, 0, 1) * 100 + '%';
   ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
 }
-window.__next = { gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { modes, play, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);

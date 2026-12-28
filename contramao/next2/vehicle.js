@@ -12,7 +12,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const torqueAt = (rpm) => { const x = clamp(rpm / REDLINE, 0, 1.05); return clamp(.52 + 1.25 * x - 1.05 * x * x + (x > .93 ? -(x - .93) * 4 : 0), 0, 1); };
 
 export function createVehicle(R, world, o) {
-  const mass = o.mass || 1450, rw = o.radius || .34, REST = .32, K = 19;
+  const mass = o.mass || 1450, rw = o.radius || .34, REST = .32, K = 36;
   const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(o.pos.x, o.pos.y, o.pos.z).setRotation({ x: 0, y: Math.sin(o.yaw / 2), z: 0, w: Math.cos(o.yaw / 2) }).setCanSleep(false).setCcdEnabled(true));
   // massa e inércia declaradas à mão: centro de gravidade baixo, como num esportivo
   body.setAdditionalMassProperties(mass, { x: 0, y: .43, z: .05 }, { x: 2300, y: 2650, z: 620 }, { x: 0, y: 0, z: 0, w: 1 });
@@ -20,7 +20,7 @@ export function createVehicle(R, world, o) {
   const vc = world.createVehicleController(body), sag = 9.81 / (4 * K);
   o.wheels.forEach((w, i) => {
     vc.addWheel({ x: w.x, y: rw + REST - sag, z: w.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, REST, rw);
-    vc.setWheelSuspensionStiffness(i, K); vc.setWheelMaxSuspensionTravel(i, .16); vc.setWheelSuspensionCompression(i, 2.1); vc.setWheelSuspensionRelaxation(i, 3.4); vc.setWheelMaxSuspensionForce(i, mass * 9.81 * 1.6);
+    vc.setWheelSuspensionStiffness(i, K); vc.setWheelMaxSuspensionTravel(i, .11); vc.setWheelSuspensionCompression(i, 3.6); vc.setWheelSuspensionRelaxation(i, 5.2); vc.setWheelMaxSuspensionForce(i, mass * 9.81 * 1.6);
     vc.setWheelFrictionSlip(i, w.front ? 1.32 : 1.42); vc.setWheelSideFrictionStiffness(i, 1);
   });
   const peak = o.peak || 520; // N·m

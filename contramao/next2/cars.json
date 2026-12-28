@@ -24,7 +24,8 @@
       "plate": {
         "rear": 0.47,
         "front": 0.31
-      }
+      },
+      "cyl": 6
     },
     "veyron": {
       "brand": "Bugatti",
@@ -50,7 +51,8 @@
       "plate": {
         "rear": 0.3,
         "front": false
-      }
+      },
+      "cyl": 16
     },
     "supra": {
       "name": "Supra MK4",
@@ -73,7 +75,8 @@
       "plate": {
         "rear": 0.42,
         "front": false
-      }
+      },
+      "cyl": 6
     },
     "ka": {
       "brand": "Ford",
@@ -96,7 +99,22 @@
       "plate": {
         "rear": 0.36,
         "front": 0.22
-      }
+      },
+      "cyl": 3
+    },
+    "npc": {
+      "hidden": true,
+      "file": "cars/npc.glb",
+      "length": 4.67,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "body_001"
+      ],
+      "color": "#888888",
+      "credit": ""
     }
   }
 }

@@ -53,6 +53,20 @@
   #bMenu { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 12px; width: 38px; height: 34px; border: 0; background: rgba(0,0,0,.35); color: #fff; font-size: 16px; padding: 0; transform: skewX(-12deg); border-left: 3px solid var(--y); }
   #keys { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 11px; letter-spacing: .04em; opacity: .55; transition: opacity 1.2s; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.7); } .touch #keys { display: none; }
   .home #hud, .home .pad, .home #keys, .home #bMenu { display: none !important; }
+  #online, #result { position: fixed; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.62); z-index: 7; } #online.open, #result.open { display: grid; }
+  #online .box, #result .box { background: rgba(10,11,13,.96); border-left: 5px solid var(--y); padding: clamp(16px, 3.4vh, 30px) clamp(18px, 3vw, 34px); width: min(92vw, 460px); max-height: 92vh; overflow: auto; }
+  #online small, #result small { font: 700 10px/1 -apple-system, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--y); } #online h2, #result h2 { font: italic 900 clamp(22px, 4vw, 38px)/1 var(--f); text-transform: uppercase; margin: 8px 0 10px; } #online p, #result p { font-size: 13px; line-height: 1.45; color: #c9ccd2; margin: 0 0 14px; }
+  #oSala { width: 100%; box-sizing: border-box; background: #15171b; border: 1px solid #3a3d44; color: #fff; font: 900 26px/1 var(--f); letter-spacing: .3em; text-align: center; padding: 12px; margin-bottom: 14px; text-transform: uppercase; -webkit-user-select: text; user-select: text; }
+  #online .row, #result .row { display: flex; gap: 8px; flex-wrap: wrap; } #online button, #result button { flex: 1 1 auto; background: #1c1e23; border: 0; color: #fff; font: italic 900 13px/1 var(--f); text-transform: uppercase; padding: 14px 16px; } #online button.y, #result button.y { background: var(--y); color: #0b0b0b; }
+  #mapas { position: fixed; inset: 0; display: none; background: rgba(4,5,7,.9); z-index: 7; overflow: auto; -webkit-overflow-scrolling: touch; } #mapas.open { display: block; }
+  #mapas .box { max-width: 1080px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left)); } #mapas .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; } #mapas h2 { font: italic 900 clamp(22px, 4vw, 36px)/1 var(--f); text-transform: uppercase; margin: 4px 0 0; } #mapas small { font: 700 10px/1 -apple-system, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--y); }
+  #mapaFechar { background: #1c1e23; border: 0; color: #fff; font: italic 900 13px/1 var(--f); text-transform: uppercase; padding: 13px 18px; }
+  #mapaLista { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; } #mapaLista button { display: flex; flex-direction: column; gap: 5px; text-align: left; background: #111317; border: 0; border-left: 4px solid #2c2f36; color: #fff; padding: 12px 14px 13px; } #mapaLista button.on { border-left-color: var(--y); background: #181a1f; }
+  #mapaLista canvas { position: static; display: block; width: 100%; height: auto; aspect-ratio: 52 / 15; background: #0a0b0d; margin-bottom: 5px; } #mapaLista b { font: italic 900 19px/1 var(--f); text-transform: uppercase; } #mapaLista span { font-size: 12px; line-height: 1.4; color: #c4c7cd; } #mapaLista i { font: 700 10px/1.2 -apple-system, sans-serif; font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: #8d9199; }
+  #modeHud { position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); display: none; text-align: center; background: rgba(8,9,11,.72); border-bottom: 3px solid var(--y); padding: 6px 16px 7px; pointer-events: none; z-index: 3; white-space: nowrap; } #modeHud b { display: block; font: italic 900 clamp(13px, 2vw, 20px)/1.1 var(--f); } #modeHud span { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #d6d8dc; }
+  #limite { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 5px solid #c1121f; color: #111; font: 900 17px/1 Arial, sans-serif; display: none; place-items: center; z-index: 3; pointer-events: none; } #limite.acima { animation: pisca .5s steps(2) infinite; } @keyframes pisca { 50% { background: #ffb3b3; } }
+  #count { position: fixed; inset: 0; display: none; place-items: center; font: italic 900 clamp(70px, 22vh, 190px)/1 var(--f); color: var(--y); text-shadow: 0 6px 30px rgba(0,0,0,.8); pointer-events: none; z-index: 4; }
+  .home #modeHud, .home #limite, .home #count { display: none !important; }
   #toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: rgba(8,9,11,.9); border-left: 4px solid var(--y); font-size: 12px; padding: 9px 14px; display: none; z-index: 6; max-width: 80vw; }
   /* ---------- opções */
   #menu { position: fixed; inset: 0; background: rgba(4,5,7,.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: none; place-items: center; z-index: 5; } #menu.open { display: grid; }
@@ -72,10 +86,21 @@
 <div id="load"><div class="logo">Costa<i>Run</i></div><span id="loadTxt">Carregando…</span></div>
 <div id="stats"></div>
 <div id="toast"></div>
+<div id="online"><div class="box">
+  <small>Multiplayer · até 8 pilotos</small><h2 id="oTitulo">Sala online</h2>
+  <p>Quem entrar com o mesmo código, no mesmo mapa, dirige junto com você. <span id="oMapa"></span></p>
+  <input id="oSala" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala">
+  <div class="row"><button id="oEntrar" class="y">Entrar na sala</button><button id="oConvite">Enviar convite</button><button id="oFechar">Voltar</button></div>
+</div></div>
+<div id="mapas"><div class="box"><div class="top"><div><small>Escolha a estrada</small><h2>Mapas</h2></div><button id="mapaFechar">Voltar</button></div><div id="mapaLista"></div></div></div>
+<div id="modeHud"><b id="mLinha"></b><span id="mSub"></span></div>
+<div id="limite">80</div><div id="count"></div>
+<div id="result"><div class="box"><small id="rTag"></small><h2 id="rTitulo"></h2><p id="rSub"></p><div class="row"><button id="rDeNovo" class="y">De novo</button><button id="rInicio">Início</button></div></div></div>
 <div id="home">
   <div class="logo">Costa<i>Run</i></div>
   <nav id="nav">
     <button id="hJogar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.5v17l14-8.5z"/></svg>Jogar</button>
+    <button id="hModo" class="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4M5 4h13l-2.5 4L18 12H5"/></svg><span><span id="hModoTxt"></span><small id="hModoSub"></small></span></button>
     <button id="hMapa" class="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span><span id="hMapaTxt"></span><small id="hMapaSub"></small></span></button>
     <button id="hGaragem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-8h10v8M7 15h10M7 17.5h10"/></svg>Garagem</button>
     <button id="hMulti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><circle cx="5" cy="10" r="2.2"/><circle cx="19" cy="10" r="2.2"/><path d="M6.5 20c0-3.2 2.4-5.5 5.500-5.500s5.500 2.300 5.500 5.500M1.800 19c0-2.300 1.400-4 3.400-4M22.200 19c0-2.300-1.400-4-3.400-4"/></svg>Multiplayer</button>
@@ -106,7 +131,7 @@
   <div class="row"><span>Motion blur</span><div class="chips" id="mBlur"></div></div>
   <div class="row"><span>Câmera</span><div class="chips" id="mCam"></div></div>
   <div class="row"><span>Painel de diagnóstico</span><div class="chips" id="mStats"></div></div>
-  <div class="foot"><button id="mHome">Tela inicial</button><button id="mReset">Voltar à pista</button><a href="../next/">Abrir a fase 01</a><button id="mClose" class="on">Fechar</button></div>
+  <div class="foot"><button id="mConvite">Convite</button><button id="mHome">Tela inicial</button><button id="mReset">Voltar à pista</button><a href="../next/">Abrir a fase 01</a><button id="mClose" class="on">Fechar</button></div>
   <p id="creditos"></p>
 </div></div>
 <script>window.addEventListener('error', function (e) { var t = e.target && e.target.tagName; if (t === 'LINK' || t === 'IMG') return; var l = document.getElementById('loadTxt'); if (l) l.textContent = 'Erro: ' + (e.message || 'falha ao carregar'); });
