@@ -1,5 +1,5 @@
 {
-  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, e os dados do cartão da tela inicial: brand, name, year, cv, drive.",
+  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), wheelsNot (trechos de nome de peças que ficam paradas dentro da roda, como pinças de freio), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, plate (altura da placa como fração da altura do carro: rear e front; false para não pôr), e os dados do cartão da tela inicial: brand, name, year, cv, drive.",
   "default": "m4",
   "cars": {
     "m4": {
@@ -20,7 +20,37 @@
       "color": "#aeb1b5",
       "mass": 1570,
       "peak": 550,
-      "credit": "Modelo 3D do BMW M4 F82: 3D Cars Studio (Sketchfab), CC BY 4.0"
+      "credit": "BMW M4 F82: 3D Cars Studio (Sketchfab), CC BY 4.0",
+      "plate": {
+        "rear": 0.47,
+        "front": 0.31
+      }
+    },
+    "veyron": {
+      "brand": "Bugatti",
+      "name": "Veyron 16.4",
+      "year": 2005,
+      "cv": 1001,
+      "file": "cars/veyron.glb",
+      "length": 4.46,
+      "yaw": 90,
+      "wheels": [
+        "Tyre"
+      ],
+      "wheelsNot": [
+        "Break"
+      ],
+      "paint": [
+        "Primary_Paint"
+      ],
+      "color": "#1c2f55",
+      "mass": 1890,
+      "peak": 1250,
+      "credit": "Bugatti Veyron: Abdul.Hannan (Sketchfab), CC BY 4.0",
+      "plate": {
+        "rear": 0.3,
+        "front": false
+      }
     },
     "supra": {
       "name": "Supra MK4",
@@ -35,11 +65,38 @@
       "color": "#aeb1b5",
       "mass": 1450,
       "peak": 520,
-      "credit": "Modelo 3D: TRINIKZ, CC BY-NC 4.0",
+      "credit": "Supra: TRINIKZ (Sketchfab), CC BY-NC 4.0",
       "brand": "Toyota",
       "year": 1998,
       "cv": 530,
-      "drive": "RWD"
+      "drive": "RWD",
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      }
+    },
+    "ka": {
+      "brand": "Ford",
+      "name": "Ka 2016",
+      "year": 2016,
+      "cv": 85,
+      "file": "cars/ka.glb",
+      "length": 3.89,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Carro_Pintura"
+      ],
+      "color": "#c1121f",
+      "mass": 1010,
+      "peak": 160,
+      "credit": "Ford Ka: tonielpro520 (Sketchfab), CC BY 4.0",
+      "plate": {
+        "rear": 0.36,
+        "front": 0.22
+      }
     }
   }
 }

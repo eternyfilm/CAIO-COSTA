@@ -4,8 +4,11 @@ import * as THREE from 'three';
 
 const WHEEL_RE = /wheel|tire|tyre|rim|roda/i;
 
+let REG = null;
+export async function loadRegistry(baseUrl) { return REG || (REG = await (await fetch(new URL('cars.json', baseUrl))).json()); }
+
 export async function loadCar(gltfLoad, baseUrl, id) {
-  const reg = await (await fetch(new URL('cars.json', baseUrl))).json(), key = reg.cars[id] ? id : reg.default, d = reg.cars[key];
+  const reg = await loadRegistry(baseUrl), key = reg.cars[id] ? id : reg.default, d = reg.cars[key];
   const g = await gltfLoad(new URL(d.file, baseUrl).href), src = g.scene, car = new THREE.Group(), body = new THREE.Group(); car.add(body);
   // normalização: frente para -Z, comprimento real, pneus no chão, centro na origem
   const fit = new THREE.Group(); fit.add(src); if (d.yaw) src.rotation.y = d.yaw * Math.PI / 180; fit.updateMatrixWorld(true);
@@ -26,7 +29,8 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.position.copy(ctr); pivot.add(spin); car.add(pivot);
     for (const n of q.nodes) { // o modelo já preparado traz o seu próprio nó de giro; nos outros, a roda inteira gira
       let own = null; if (d.spin) n.traverse((y) => { if (y.name.startsWith(d.spin)) own = y; });
-      if (own) { pivot.attach(n); wheels.push({ pivot, spin: own, front: k[0] === 'F', y0: ctr.y, ang: 0, own: true }); } else spin.attach(n); }
+      const fixed = []; if (d.wheelsNot) n.traverse((y) => { if (d.wheelsNot.some((p) => y.name.includes(p))) fixed.push(y); });
+      if (own) { pivot.attach(n); wheels.push({ pivot, spin: own, front: k[0] === 'F', y0: ctr.y, ang: 0, own: true }); } else { spin.attach(n); for (const y of fixed) pivot.attach(y); } }
     if (!wheels.find((w) => w.pivot === pivot)) wheels.push({ pivot, spin, front: k[0] === 'F', y0: ctr.y, ang: 0 });
     spec.push({ x: ctr.x, z: ctr.z, front: k[0] === 'F', radius }); }
   body.add(fit);

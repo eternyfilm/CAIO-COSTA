@@ -5,7 +5,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import RAPIER from '../vendor/rapier.mjs';
 import { createVehicle, stepVehicle, REDLINE, PROFILES } from './vehicle.js';
-import { loadCar } from './cars.js';
+import { loadCar, loadRegistry } from './cars.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -96,7 +96,15 @@ const TEX = { sand: tile('../tex/sand.jpg', true), grass: tile('../tex/grass.jpg
 const gltf = (p) => new Promise((ok, no) => gltfL.load(p.startsWith('http') ? p : url(p), ok, undefined, () => no(new Error('não carregou ' + p))));
 
 // ------------------------------------------------------------ estrada: 500 m, do ponto A ao ponto B
-const CTRL = [[-250, 10, 4], [-170, -9, 4.6], [-90, 4, 6.4], [-10, 22, 9.2], [70, 12, 12], [150, -11, 10.2], [250, 0, 6.5]];
+// Cada mapa é uma estrada (pontos x, z, altura) sobre o mesmo gerador de terreno: mar de um lado, serra do outro.
+const MAPS = {
+  costa: { name: 'Costa', sub: '500 m · curvas médias', ctrl: [[-250, 10, 4], [-170, -9, 4.6], [-90, 4, 6.4], [-10, 22, 9.2], [70, 12, 12], [150, -11, 10.2], [250, 0, 6.5]] },
+  serra: { name: 'Serra', sub: '1,1 km · subida sinuosa', ctrl: [[-360, 60, 6], [-280, -20, 10], [-200, 40, 16], [-120, 110, 24], [-40, 40, 32], [40, -40, 38], [120, 30, 46], [200, 100, 52], [280, 30, 58], [360, -20, 62]] },
+  veloz: { name: 'Litoral Veloz', sub: '800 m · alta velocidade', ctrl: [[-380, 30, 5], [-250, -10, 6], [-120, 25, 8], [0, 5, 7], [120, -20, 6], [250, 10, 8], [380, -10, 6]] },
+  mirante: { name: 'Estrada do Mirante', sub: '900 m · curvas fechadas', ctrl: [[-340, -40, 5], [-260, 40, 9], [-170, -30, 14], [-90, 60, 20], [0, 0, 26], [80, 80, 22], [160, 10, 16], [240, 70, 10], [330, 20, 6]] },
+};
+opt.mapa = qs.get('mapa') || store.get('mapa', 'costa'); if (!MAPS[opt.mapa]) opt.mapa = 'costa';
+const CTRL = MAPS[opt.mapa].ctrl;
 const HALF = 4.6, WIDE = 6.2, PAD = 15, STEP = 2;
 const cat = (a, b, c, d, t) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
 const S = []; {
@@ -109,7 +117,7 @@ const S = []; {
 const N = S.length, LEN = S[N - 1].s;
 function locate(x, z) { let bi = 0, bd = 1e18; for (let i = 0; i < N; i++) { const d = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } } const s = S[bi], al = (x - s.x) * s.tx + (z - s.z) * s.tz, o = S[clamp(bi + (al >= 0 ? 1 : -1), 0, N - 1)]; return { i: bi, s, lat: (x - s.x) * s.nx + (z - s.z) * s.nz, y: lerp(s.y, o.y, clamp(Math.abs(al) / STEP, 0, 1)), dist: Math.sqrt(bd) }; }
 // terrenos planos para as construções (lado da serra = lat negativo)
-const SITES = [[60, -27, 'casa'], [150, -26, 'casa2'], [205, 17, 'mirante']].map(([i, off, kind]) => { const s = S[i]; return { x: s.x + s.nx * off, z: s.z + s.nz * off, y: s.y + (off < 0 ? 3.2 : -.3), r: kind === 'mirante' ? 7 : 15, kind, yaw: Math.atan2(s.nx * -Math.sign(off), s.nz * -Math.sign(off)) }; });
+const SITES = [[.24, -27, 'casa'], [.6, -26, 'casa2'], [.82, 17, 'mirante']].map(([f, off, kind]) => { const s = S[Math.round(f * N)]; return { x: s.x + s.nx * off, z: s.z + s.nz * off, y: s.y + (off < 0 ? 3.2 : -.3), r: kind === 'mirante' ? 7 : 15, kind, yaw: Math.atan2(s.nx * -Math.sign(off), s.nz * -Math.sign(off)) }; });
 function heightAt(x, z) {
   const L = locate(x, z), D = L.dist, end = L.i === 0 || L.i === N - 1, reach = end ? PAD + 3 : WIDE + 1.4;
   const hLand = L.y + sstep(reach, reach + 9, D) * (2.2 + 5 * noise(x / 38, z / 38)) + sstep(16, 230, D) * (14 + 85 * fbm(x / 190 + 2, z / 190)) + sstep(10, 60, D) * 3 * (fbm(x / 22, z / 22) - .5);
@@ -339,12 +347,25 @@ async function dress() {
 say('Carregando o carro…');
 let veh = null, CAR = null;
 const startAt = (i) => { const s = S[i]; return { pos: { x: s.x, y: s.y + .25, z: s.z }, yaw: Math.atan2(-s.tx, -s.tz) }; };
-async function setupCar() {
-  CAR = await loadCar(gltf, import.meta.url, qs.get('car') || ''); scene.add(CAR.car);
-  CAR.paint.color.set(store.get('cor.' + CAR.id, CAR.def.color || '#c8ccd0'));
-  if (!CAR.ok) throw new Error('o modelo "' + CAR.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json');
+// placa personalizada: textura desenhada com o texto escolhido na garagem, encaixada na traseira e na frente por raio
+const plate = { text: store.get('placa', 'COS7A26'), canvas: document.createElement('canvas'), tex: null };
+function drawPlate() { const c = plate.canvas; c.width = 512; c.height = 168; const x = c.getContext('2d'); x.fillStyle = '#f4f4f1'; x.fillRect(0, 0, 512, 168); x.fillStyle = '#123a8c'; x.fillRect(0, 0, 512, 40); x.strokeStyle = '#111'; x.lineWidth = 8; x.strokeRect(4, 4, 504, 160);
+  x.fillStyle = '#fff'; x.font = '700 26px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('COSTA RUN', 256, 22); x.fillStyle = '#111'; x.font = '900 104px "Arial Black", Arial, sans-serif'; x.fillText(plate.text, 256, 108, 470);
+  if (!plate.tex) { plate.tex = new THREE.CanvasTexture(c); plate.tex.colorSpace = THREE.SRGBColorSpace; plate.tex.anisotropy = 8; } plate.tex.needsUpdate = true; }
+function addPlates(c) { drawPlate(); c.car.updateMatrixWorld(true); const ray = new THREE.Raycaster(), mat = new THREE.MeshStandardMaterial({ map: plate.tex, roughness: .45, metalness: .1 }), geo = new THREE.PlaneGeometry(.4, .13), P = c.def.plate || {};
+  for (const [dir, yf] of [[1, P.rear ?? .42], [-1, P.front ?? .27]]) { if (yf === false) continue; const y = c.dim.y * yf; ray.set(new THREE.Vector3(0, y, dir * (c.dim.z / 2 + 1)), new THREE.Vector3(0, 0, -dir)); const hit = ray.intersectObject(c.body, true)[0]; if (!hit) continue;
+    const m = new THREE.Mesh(geo, mat); m.position.set(0, y, hit.point.z + dir * .014); if (dir < 0) m.rotation.y = Math.PI; c.body.add(m); } }
+const carCache = new Map(); let REG = null, carBusy = false;
+async function setupCar(id) {
+  REG = await loadRegistry(import.meta.url); id = REG.cars[id] ? id : REG.default;
+  if (!carCache.has(id)) { const c = await loadCar(gltf, import.meta.url, id); if (!c.ok) throw new Error('o modelo "' + c.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json'); c.paint.color.set(store.get('cor.' + c.id, c.def.color || '#c8ccd0')); addPlates(c); carCache.set(id, c); }
+  if (CAR) CAR.car.removeFromParent(); if (veh) { world.removeVehicleController(veh.vc); world.removeRigidBody(veh.body); }
+  CAR = carCache.get(id); (state === 'play' ? scene : garage).add(CAR.car); store.set('carro', CAR.id);
   veh = createVehicle(RAPIER, world, { ...startAt(8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak }); applyTune();
+  for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
 }
+async function swapCar(dir) { if (carBusy) return; carBusy = true; const ids = Object.keys(REG.cars), next = ids[(ids.indexOf(CAR.id) + dir + ids.length) % ids.length]; $('gNome').textContent = 'Carregando…';
+  try { await setupCar(next); placeInGarage(); drawCarCard(); } catch (e) { $('gNome').textContent = e.message; } carBusy = false; }
 function reset(i) { const st = startAt(i ?? clamp(locate(veh.body.translation().x, veh.body.translation().z).i, 4, N - 5)); veh.body.setTranslation(st.pos, true); veh.body.setRotation({ x: 0, y: Math.sin(st.yaw / 2), z: 0, w: Math.cos(st.yaw / 2) }, true); veh.body.setLinvel({ x: 0, y: 0, z: 0 }, true); veh.body.setAngvel({ x: 0, y: 0, z: 0 }, true); veh.gear = 1; camSnap = true; }
 // sombra de contato: mancha escura sob a carroceria e uma mais forte sob cada pneu
 const blob = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); const spot = (cx, cy, rx, ry, a) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g2 = x.createRadialGradient(0, 0, 0, 0, 0, 1); g2.addColorStop(0, `rgba(0,0,0,${a})`); g2.addColorStop(.6, `rgba(0,0,0,${a * .6})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g2; x.fillRect(-1, -1, 2, 2); x.restore(); };
@@ -383,19 +404,23 @@ function buildGarage() {
   const pmr = new THREE.PMREMGenerator(renderer); garage.environment = pmr.fromScene(garage, .03).texture; pmr.dispose(); garage.environmentIntensity = .7; garage.background = new THREE.Color(0x030304);
   const key = new THREE.SpotLight(0xffffff, 46, 30, .75, .7, 1.4); key.position.set(-2.5, 3.35, -3.5); key.target.position.set(.2, .3, .2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0005; key.shadow.radius = 5;
   const rim = new THREE.SpotLight(0xffd9a0, 14, 30, .5, .9, 1.4); rim.position.set(5, 3.2, 5); rim.target.position.set(0, 1.1, .5);
-  garage.add(key, key.target, new THREE.HemisphereLight(0x8890a0, 0x202020, .25));
+    garage.add(key, key.target, new THREE.HemisphereLight(0xaab0c0, 0x303036, 1.1));
 }
 function garageUniforms() { U.uFog.value.set(.012, .012, .016); U.uGlow.value.set(.012, .012, .016); U.uDen.value = .016; U.uExpo.value = .82; U.uGrade.value.set(1, 1, 1.02); U.uBlur.value = 0; U.uSpeed.value = .6; U.uCar.value.set(.5, .5, 0); }
 // progresso real: cada metro rodado vale experiência, e o nível sai dela
 const prog = { xp: store.get('xp', 0), nome: store.get('nome', 'PILOTO'), saved: 0 };
 function drawProfile() { const lvl = 1 + Math.floor(Math.sqrt(prog.xp / 2000)), a = (lvl - 1) ** 2 * 2000, b = lvl ** 2 * 2000; $('pNome').textContent = prog.nome; $('pNivelTxt').textContent = 'NV. ' + lvl; $('pBar').style.width = clamp((prog.xp - a) / (b - a), 0, 1) * 100 + '%'; $('pMoedas').textContent = Math.floor(prog.xp / 10).toLocaleString('pt-BR'); }
-function drawCarCard() { const d = CAR.def; $('creditos').textContent = [d.credit, 'Objetos de rua: syedraza (Sketchfab), CC BY 4.0', 'Vegetação, pedras, texturas e céus: Poly Haven, CC0'].filter(Boolean).join(' · '); $('cMarca').textContent = (d.brand || '').toUpperCase(); $('cNome').textContent = (d.name || CAR.id).toUpperCase(); $('cSpec').textContent = [d.year, d.cv ? d.cv + ' CV' : '', d.drive].filter(Boolean).join('  •  '); }
-function goHome() { state = 'home'; document.body.classList.add('home'); $('menu').classList.remove('open'); garage.add(CAR.car, blob); CAR.car.position.set(0, 0, 0); CAR.car.rotation.set(0, 0, 0); CAR.body.rotation.set(0, 0, 0); CAR.body.position.y = 0; CAR.wheels.forEach((w) => { w.pivot.position.y = w.y0; w.pivot.rotation.y = w.front ? .32 : 0; }); blob.position.set(0, .012, 0); blob.rotation.set(0, 0, 0); blob.quaternion.identity(); blob.scale.set(CAR.dim.x * 1.25, 1, CAR.dim.z * 1.14); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
-async function goPlay() { state = 'play'; document.body.classList.remove('home'); $('garagem').classList.remove('open'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
+function drawCarCard() { const d = CAR.def, ids = Object.keys(REG.cars); $('gNome').textContent = ((d.brand || '') + ' ' + (d.name || CAR.id)).toUpperCase(); $('gPos').textContent = (ids.indexOf(CAR.id) + 1) + ' / ' + ids.length; $('creditos').textContent = [...Object.values(REG.cars).map((c) => c.credit), 'Objetos de rua: syedraza (Sketchfab), CC BY 4.0', 'Vegetação, pedras, texturas e céus: Poly Haven, CC0'].filter(Boolean).join(' · '); $('cMarca').textContent = (d.brand || '').toUpperCase(); $('cNome').textContent = (d.name || CAR.id).toUpperCase(); $('cSpec').textContent = [d.year, d.cv ? d.cv + ' CV' : '', d.drive].filter(Boolean).join('  •  '); }
+function placeInGarage() { garage.add(CAR.car, blob); CAR.car.position.set(0, 0, 0); CAR.car.rotation.set(0, 0, 0); CAR.body.rotation.set(0, 0, 0); CAR.body.position.y = 0; CAR.wheels.forEach((w) => { w.pivot.position.y = w.y0; w.pivot.rotation.y = w.front ? .32 : 0; }); blob.position.set(0, .012, 0); blob.rotation.set(0, 0, 0); blob.quaternion.identity(); blob.scale.set(CAR.dim.x * 1.25, 1, CAR.dim.z * 1.14); }
+function goHome() { state = 'home'; document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
+async function goPlay() { if (carBusy) return; state = 'play'; document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
 
 // ------------------------------------------------------------ entrada e menu
-const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0 }; let steerIn = 0, camMode = 0, camSnap = true;
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
+const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0 }; let steerIn = 0, camMode = store.get('cam', 0), camSnap = true; const lookAround = { yaw: 0, pitch: 0, id: null, x: 0, y: 0, idle: 9 };
+renderer.domElement.addEventListener('pointerdown', (e) => { if (state !== 'play' || lookAround.id !== null) return; lookAround.id = e.pointerId; lookAround.x = e.clientX; lookAround.y = e.clientY; });
+addEventListener('pointermove', (e) => { if (e.pointerId !== lookAround.id) return; lookAround.yaw = clamp(lookAround.yaw - (e.clientX - lookAround.x) * .008, -Math.PI, Math.PI); lookAround.pitch = clamp(lookAround.pitch + (e.clientY - lookAround.y) * .004, -.25, .7); lookAround.x = e.clientX; lookAround.y = e.clientY; lookAround.idle = 0; });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === lookAround.id) lookAround.id = null; });
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 for (const [id, k] of [['bL', 'l'], ['bR', 'r'], ['bGas', 'gas'], ['bBrk', 'brk'], ['bHb', 'hb']]) { const el = $(id), set = (v) => (e) => { e.preventDefault(); pad[k] = v; el.classList.toggle('hit', !!v); if (v) audioOn(); }; el.addEventListener('pointerdown', set(1)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, set(0)); }
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
@@ -409,12 +434,16 @@ function refreshMenu() {
   chips($('mHora'), Object.entries(LOOKS).map(([k, v]) => [k, v.name]), opt.hora, async (k) => { await setLook(k); refreshMenu(); });
   chips($('mQual'), [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
   chips($('mBlur'), [[true, 'Ligado'], [false, 'Desligado']], opt.blur, (k) => { opt.blur = k; store.set('blur', k); refreshMenu(); });
-  chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; refreshMenu(); });
+  chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; store.set('cam', k); refreshMenu(); });
   chips($('mStats'), [[true, 'Mostrar'], [false, 'Ocultar']], opt.stats, () => { toggleStats(); refreshMenu(); });
 }
 $('hJogar').addEventListener('click', goPlay); $('hConfig').addEventListener('click', toggleMenu); $('mHome').addEventListener('click', goHome);
-$('hGaragem').addEventListener('click', () => { $('garagem').classList.toggle('open'); });
-$('hMulti').addEventListener('click', () => { const t = $('toast'); t.textContent = 'O multiplayer está na versão principal. Entra no Next-Gen depois de validar este protótipo.'; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = 'none'; }, 4200); });
+$('hGaragem').addEventListener('click', () => { document.body.classList.add('gar'); }); $('gVoltar').addEventListener('click', () => { document.body.classList.remove('gar'); }); $('gJogar').addEventListener('click', goPlay);
+$('gPlaca').value = plate.text; $('gPlaca').addEventListener('input', () => { const v = $('gPlaca').value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 7); $('gPlaca').value = v; plate.text = v || 'COS7A26'; store.set('placa', plate.text); drawPlate(); });
+$('hMapa').addEventListener('click', () => { const ids = Object.keys(MAPS); store.set('mapa', ids[(ids.indexOf(opt.mapa) + 1) % ids.length]); $('hMapaTxt').textContent = 'Carregando…'; location.reload(); });
+$('hMapaTxt').textContent = MAPS[opt.mapa].name; $('hMapaSub').textContent = MAPS[opt.mapa].sub;
+$('gPrev').addEventListener('click', () => swapCar(-1)); $('gNext').addEventListener('click', () => swapCar(1));
+$('hMulti').addEventListener('click', () => { location.href = new URL('../classico.html', import.meta.url).href; });
 $('perfil').addEventListener('click', () => { const n = prompt('Seu nome de piloto', prog.nome); if (n && n.trim()) { prog.nome = n.trim().slice(0, 14).toUpperCase(); store.set('nome', prog.nome); drawProfile(); } });
 for (const hex of ['#aeb1b5', '#f2f2ee', '#101114', '#3a3d42', '#ffd400', '#c1121f', '#1f4fa8', '#2f6b3a']) { const b = document.createElement('button'); b.style.background = hex; b.setAttribute('aria-label', 'Cor ' + hex); b.addEventListener('click', () => { CAR.paint.color.set(hex); store.set('cor.' + CAR.id, hex); }); $('gCores').appendChild(b); }
 $('bMenu').addEventListener('click', toggleMenu); $('mClose').addEventListener('click', toggleMenu); $('mReset').addEventListener('click', () => { reset(); toggleMenu(); }); $('mPadrao').addEventListener('click', () => { opt.tune = {}; store.set('tune.' + opt.perfil, {}); applyTune(); refreshMenu(); });
@@ -434,13 +463,14 @@ function updateCam(dt) {
     const vyaw = sp > 5 && veh.fwd > 0 ? Math.atan2(-v.x, -v.z) : yaw, want = yaw + clamp(angDiff(vyaw, yaw), -.9, .9) * .7;
     cam.yaw = camSnap ? want : cam.yaw + angDiff(want, cam.yaw) * (1 - Math.exp(-(3.6 + sp * .06) * dt));
     // a distância quase não cresce com a velocidade: quem dá a sensação é o FOV. A aceleração puxa o carro para longe e a freada traz para perto.
-    const far = camMode === 1, len = CAR.dim.z, dist = (far ? len * 1.5 : len * .92) + k01 * .35 + clamp(cam.aLong, -14, 10) * .045, hgt = (far ? 2.0 : 1.12) - k01 * .12; cam.dist = lerp(cam.dist, dist, camSnap ? 1 : 1 - Math.exp(-3.4 * dt));
-    T3.set(t.x + Math.sin(cam.yaw) * cam.dist, t.y + hgt, t.z + Math.cos(cam.yaw) * cam.dist);
+    const far = camMode === 1, len = CAR.dim.z, dist = (far ? len * 1.55 : len * 1.08) + k01 * .35 + clamp(cam.aLong, -14, 10) * .045, hgt = (far ? 2.05 : 1.32) - k01 * .12 + lookAround.pitch * 3; cam.dist = lerp(cam.dist, dist, camSnap ? 1 : 1 - Math.exp(-3.4 * dt));
+    lookAround.idle += dt; if (lookAround.id === null && lookAround.idle > 1.4) { const kk = 1 - Math.exp(-3.5 * dt); lookAround.yaw = lerp(lookAround.yaw, 0, kk); lookAround.pitch = lerp(lookAround.pitch, 0, kk); }
+    const cy = cam.yaw + lookAround.yaw; T3.set(t.x + Math.sin(cy) * cam.dist, t.y + hgt, t.z + Math.cos(cy) * cam.dist);
     if (camSnap) cam.pos.copy(T3); else { const k = 1 - Math.exp(-14 * dt); cam.pos.x = lerp(cam.pos.x, T3.x, k); cam.pos.z = lerp(cam.pos.z, T3.z, k); cam.pos.y = lerp(cam.pos.y, T3.y, 1 - Math.exp(-5 * dt)); }
     cam.pos.y = Math.max(cam.pos.y, heightAt(cam.pos.x, cam.pos.z) + .45);
     cam.kick *= Math.exp(-6 * dt); const sh = k01 ** 3 * .028 + cam.kick, tt = performance.now() * .001;
     camera.position.copy(cam.pos); camera.position.x += (Math.sin(tt * 31) + Math.sin(tt * 47.3)) * .5 * sh; camera.position.y += (Math.sin(tt * 37.7) + Math.sin(tt * 53.1)) * .5 * sh;
-    T3.set(t.x, t.y + .82, t.z).addScaledVector(FW, 2.2 + sp * .05); T3.x -= Math.cos(yaw) * veh.steer * 2.4; T3.z += Math.sin(yaw) * veh.steer * 2.4;
+    T3.set(t.x, t.y + .82, t.z).addScaledVector(FW, (2.2 + sp * .05) * Math.max(0, Math.cos(lookAround.yaw))); T3.x -= Math.cos(yaw) * veh.steer * 2.4; T3.z += Math.sin(yaw) * veh.steer * 2.4;
     cam.look.lerp(T3, camSnap ? 1 : 1 - Math.exp(-11 * dt)); camera.up.set(0, 1, 0); camera.lookAt(cam.look);
     cam.roll = lerp(cam.roll, clamp(-veh.steer * k01 * .09 - veh.slip * .08, -.06, .06), 1 - Math.exp(-4 * dt)); camera.rotateZ(cam.roll); // inclina de leve para dentro da curva
     cam.fov = lerp(cam.fov, 50 + 24 * k01 ** 1.4 + clamp(cam.aLong, 0, 10) * .4, camSnap ? 1 : 1 - Math.exp(-3 * dt));
@@ -451,9 +481,8 @@ function updateCam(dt) {
 // ------------------------------------------------------------ carga progressiva: pista e carro primeiro, cenário logo depois
 say('Carregando céu e carro…');
 resize(); addEventListener('resize', resize);
-await Promise.all([setLook(opt.hora), setupCar()]);
+await Promise.all([setLook(opt.hora), setupCar(qs.get('car') || store.get('carro', ''))]);
 buildGrass(); buildGarage();
-for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
 if (state === 'home') goHome();
 $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 600);
 dress().then(() => { window.__next.dressed = true; }).catch((e) => { $('toast').textContent = 'Parte do cenário não carregou: ' + e.message; $('toast').style.display = 'block'; });
@@ -464,8 +493,8 @@ const bodyTilt = { r: 0, p: 0 }; let last = performance.now(), acc = 0, fN = 0, 
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; const t0 = performance.now();
   if (state === 'home') { // garagem: câmera baixa de três quartos, com um vai e vem lento
-    HOME.t += dt; const a = -.62 + Math.sin(HOME.t * .22) * .07, d = 6.3, w = renderer.domElement.width, h = renderer.domElement.height, wide = w > h * 1.15;
-    camera.position.set(Math.sin(a) * d, .92 + Math.sin(HOME.t * .17) * .05, -Math.cos(a) * d); camera.up.set(0, 1, 0); camera.lookAt(0, .62, 0); camera.fov = wide ? 30 : 48; camera.setViewOffset(w, h, wide ? -w * .17 : 0, wide ? -h * .04 : h * .12, w, h);
+    HOME.t += dt; const gar = document.body.classList.contains('gar'); HOME.g = lerp(HOME.g || 0, gar ? 1 : 0, 1 - Math.exp(-4 * dt)); const a = -.62 + Math.sin(HOME.t * .22) * .07 + HOME.g * (HOME.t * .25), d = 6.3 + HOME.g * .9, w = renderer.domElement.width, h = renderer.domElement.height, wide = w > h * 1.15;
+    camera.position.set(Math.sin(a) * d, .92 + Math.sin(HOME.t * .17) * .05, -Math.cos(a) * d); camera.up.set(0, 1, 0); camera.lookAt(0, .62, 0); camera.fov = wide ? 30 : 48; camera.setViewOffset(w, h, (wide ? -w * .17 : 0) * (1 - HOME.g), (wide ? -h * .04 : h * .12) * (1 - HOME.g) + h * .07 * HOME.g, w, h);
     U.uTime.value = (now / 1000) % 100; renderer.info.reset(); render(garage); return; }
   prog.xp += veh.speed * dt; if (prog.xp - prog.saved > 400) { prog.saved = prog.xp; store.set('xp', Math.round(prog.xp)); }
   const kS = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0); const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);
@@ -490,5 +519,5 @@ function frame(now) {
   $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : veh.gear; $('rpm').firstChild.style.width = clamp(veh.rpm / REDLINE, 0, 1) * 100 + '%';
   ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
 }
-window.__next = { gltf, THREE, veh, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);

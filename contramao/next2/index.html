@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Costa Run</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Costa Run">
+<meta name="theme-color" content="#07080a">
 <style>
   :root { --y: #ffd400; --ink: #07080a; --f: "Arial Black", "Helvetica Neue", "Segoe UI", system-ui, sans-serif; }
   html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; }
@@ -20,6 +25,7 @@
   #nav button { display: flex; align-items: center; gap: 16px; background: none; border: 0; color: #fff; font: italic 900 clamp(15px, 2.3vw, 30px)/1 var(--f); text-transform: uppercase; letter-spacing: -.01em; padding: clamp(8px, 1.7vh, 16px) 26px clamp(8px, 1.7vh, 16px) 12px; text-align: left; transition: transform .15s, color .15s; }
   #nav button svg { width: 1.35em; height: 1.35em; flex: none; } #nav button:hover, #nav button:active { color: var(--y); transform: translateX(6px); }
   #nav #hJogar { background: var(--y); color: #0b0b0b; clip-path: polygon(7% 0, 100% 0, 93% 100%, 0 100%); padding-left: 34px; padding-right: 60px; min-width: min(30vw, 330px); margin-bottom: clamp(2px, 1vh, 10px); } #nav #hJogar:hover { color: #0b0b0b; filter: brightness(1.08); }
+  #nav .mapa > span { display: flex; flex-direction: column; gap: 4px; } #nav .mapa small { font: 400 10px/1 -apple-system, sans-serif; letter-spacing: .14em; color: var(--y); font-style: normal; }
   #perfil { position: absolute; right: max(3vw, env(safe-area-inset-right)); top: max(4.5vh, 12px); display: flex; align-items: center; gap: 12px; background: none; border: 0; color: #fff; text-align: left; padding: 0; }
   #perfil .av { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--y); display: grid; place-items: center; background: #101114; } #perfil .av svg { width: 24px; height: 24px; }
   #pNome { font: italic 900 16px/1 var(--f); } #pNivel { font-size: 10px; letter-spacing: .12em; opacity: .7; margin-top: 5px; display: flex; align-items: center; gap: 10px; } #pNivel + div { display: none; }
@@ -27,8 +33,13 @@
   #perfil .coin { display: flex; align-items: center; gap: 8px; font: italic 900 15px/1 var(--f); padding-left: 14px; border-left: 1px solid rgba(255,255,255,.3); height: 30px; } #perfil .coin::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--y); box-shadow: inset 0 0 0 2px #b58f00; }
   #card { position: absolute; right: max(3vw, env(safe-area-inset-right)); bottom: max(5vh, 14px); text-align: right; pointer-events: none; }
   #cMarca { font: italic 700 clamp(11px, 1.3vw, 17px)/1 var(--f); letter-spacing: .34em; color: var(--y); } #cNome { font: italic 900 clamp(24px, 4vw, 56px)/1.05 var(--f); letter-spacing: -.02em; } #cSpec { font-size: clamp(10px, 1.05vw, 14px); letter-spacing: .24em; opacity: .8; margin-top: 4px; }
-  #garagem { position: absolute; left: 50%; bottom: max(5vh, 14px); transform: translateX(-50%); display: none; align-items: center; gap: 12px; background: rgba(8,9,11,.82); border-left: 4px solid var(--y); padding: 10px 16px; } #garagem.open { display: flex; }
-  #garagem b { font: italic 900 12px/1 var(--f); letter-spacing: .08em; text-transform: uppercase; } #gCores { display: flex; gap: 8px; } #gCores button { width: 28px; height: 28px; border: 2px solid rgba(255,255,255,.55); transform: skewX(-12deg); padding: 0; }
+  #garagem { position: absolute; left: 0; right: 0; bottom: max(3.5vh, 10px); display: none; align-items: center; justify-content: center; gap: clamp(8px, 2vw, 26px); padding: 0 max(3vw, env(safe-area-inset-left)); flex-wrap: wrap; } .gar #garagem { display: flex; }
+  .gar #nav, .gar #card { display: none; } .gar #home { background: linear-gradient(0deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,0) 38%); }
+  #garagem button { background: rgba(8,9,11,.82); border: 0; color: #fff; font: italic 900 13px/1 var(--f); text-transform: uppercase; padding: 13px 18px; transform: skewX(-12deg); } #garagem #gJogar { background: var(--y); color: #0b0b0b; padding: 13px 26px; }
+  #garagem .sel { display: flex; align-items: center; gap: 10px; } #garagem .sel > div { min-width: clamp(150px, 24vw, 300px); text-align: center; } #gNome { display: block; font: italic 900 clamp(15px, 2.2vw, 26px)/1.1 var(--f); } #gPos { font-size: 10px; letter-spacing: .2em; color: var(--y); }
+  #gPlaca { width: 7.2em; background: #f4f4f1; color: #111; border: 2px solid #111; border-top: 6px solid #123a8c; font: 900 15px/1 var(--f); text-align: center; letter-spacing: .06em; padding: 4px 2px; text-transform: uppercase; -webkit-user-select: text; user-select: text; border-radius: 3px; }
+  #garagem .sel button { color: var(--y); font-size: 16px; padding: 12px 15px; }
+  #garagem .pin { display: flex; align-items: center; gap: 10px; background: rgba(8,9,11,.82); border-left: 4px solid var(--y); padding: 8px 12px; } #garagem .pin b { font: italic 900 11px/1 var(--f); letter-spacing: .08em; text-transform: uppercase; } #gCores { display: flex; gap: 7px; } #garagem #gCores button { width: 26px; height: 26px; border: 2px solid rgba(255,255,255,.55); padding: 0; }
   /* ---------- jogo */
   #hud { position: fixed; right: max(22px, env(safe-area-inset-right)); bottom: 22px; text-align: right; text-shadow: 0 2px 10px rgba(0,0,0,.7); pointer-events: none; }
   .touch #hud { bottom: auto; top: 10px; right: max(66px, calc(env(safe-area-inset-right) + 52px)); }
@@ -65,13 +76,20 @@
   <div class="logo">Costa<i>Run</i></div>
   <nav id="nav">
     <button id="hJogar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.5v17l14-8.5z"/></svg>Jogar</button>
+    <button id="hMapa" class="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span><span id="hMapaTxt"></span><small id="hMapaSub"></small></span></button>
     <button id="hGaragem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-8h10v8M7 15h10M7 17.5h10"/></svg>Garagem</button>
     <button id="hMulti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><circle cx="5" cy="10" r="2.2"/><circle cx="19" cy="10" r="2.2"/><path d="M6.5 20c0-3.2 2.4-5.5 5.500-5.500s5.500 2.300 5.500 5.500M1.800 19c0-2.300 1.400-4 3.400-4M22.200 19c0-2.300-1.400-4-3.400-4"/></svg>Multiplayer</button>
     <button id="hConfig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.500l1.600 2.700 3.100-.5.700 3 2.900 1.200-1.300 2.900 1.300 2.900-2.900 1.200-.7 3-3.100-.5L12 21.500l-1.600-2.700-3.100.5-.7-3-2.900-1.200 1.300-2.900-1.300-2.900 2.900-1.200.7-3 3.100.5z"/></svg>Configurações</button>
   </nav>
   <button id="perfil" aria-label="Trocar o nome do piloto"><span class="av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 13a7 7 0 0114 0v3a2 2 0 01-2 2h-6l-6-3z"/><path d="M11 12h8"/></svg></span><span><div id="pNome">PILOTO</div><div id="pNivel"><span id="pNivelTxt"></span></div></span><span class="bar"><i id="pBar"></i></span><span class="coin" id="pMoedas">0</span></button>
   <div id="card"><div id="cMarca"></div><div id="cNome"></div><div id="cSpec"></div></div>
-  <div id="garagem"><b>Pintura</b><div id="gCores"></div></div>
+  <div id="garagem">
+    <button id="gVoltar">◀ Voltar</button>
+    <div class="sel"><button id="gPrev" aria-label="Carro anterior">◀</button><div><b id="gNome"></b><small id="gPos"></small></div><button id="gNext" aria-label="Próximo carro">▶</button></div>
+    <div class="pin"><b>Pintura</b><div id="gCores"></div></div>
+    <label class="pin"><b>Placa</b><input id="gPlaca" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Texto da placa"></label>
+    <button id="gJogar">Jogar ▶</button>
+  </div>
 </div>
 <div id="hud"><div id="spd">0</div><span id="gear">N</span><small>KM/H</small><div id="rpm"><i></i></div></div>
 <button id="bMenu" aria-label="Opções">☰</button>
