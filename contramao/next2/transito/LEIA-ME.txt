@@ -21,3 +21,8 @@ A inteligência do trânsito e da polícia não muda: ela dirige o veículo, nã
 Rodas: o jogo gira os objetos cujo nome contém wheel, roda, tire, tyre ou pneu.
 Altura: o modelo é apoiado no chão pelo ponto mais baixo.
 Peso: até cerca de 15 mil triângulos e texturas de 1024 px por veículo de trânsito.
+
+ATUALIZAÇÃO: frota realista
+- Ka_2016 (Ford Ka 2016, tonielpro520, Sketchfab, CC BY 4.0), M4_F82 (BMW M4 F82, 3D Cars Studio, Sketchfab, CC BY 4.0) e Patrulha_CR07 (viatura fictícia adaptada do M4). Cada um tem o arquivo detalhado e o "_longe".
+- Em frota.json, "kenney": true marca os modelos provisórios; "pesoRealista" define a proporção no perfil Realista; "alturaFarol" e "alturaLanterna" são frações da altura do carro.
+- O menu tem Frota: Realista (só modelos realistas) ou Completa (inclui os provisórios: ônibus, caminhões, táxi, ambulância).
