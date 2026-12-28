@@ -109,11 +109,11 @@ export function createModes(ctx) {
   }
   async function startRace() {
     await proto(); const s0 = S[8].s, R = M.race = { t: -3.2, go: false, finish: s0 + LEN, done: false, order: [], pos: 5, ps: s0, last: null }; arch = buildArch(s0 + 30); R.finish = s0 + 30 + LEN;
-    [[10, -2.3, .97], [10, 2.3, .93], [20, -2.3, .89], [20, 2.3, .85]].forEach(([d, lat, skill], i) => { const n = addNpc({ kind: 'rival', s: s0 + d, lat, skill, color: COLORS[i] }); n.ai = [{ name: 'agressivo', react: .12, brave: 1.08, defend: .9, err: .05 }, { name: 'esportivo', react: .2, brave: 1.04, defend: .5, err: .02 }, { name: 'normal', react: .38, brave: 1, defend: .25, err: .04 }, { name: 'cauteloso', react: .55, brave: .95, defend: 0, err: .01 }][i]; n.ai.react += Math.random() * .25; n.slip = 0; n.nextErr = 6 + Math.random() * 10; });
+    [[12, -2.4, .97], [21, 2.4, .93], [30, -2.4, .89], [39, 2.4, .85]].forEach(([d, lat, skill], i) => { const n = addNpc({ kind: 'rival', s: s0 + d, lat, skill, color: COLORS[i] }); n.ai = [{ name: 'agressivo', react: .12, brave: 1.08, defend: .9, err: .05 }, { name: 'esportivo', react: .2, brave: 1.04, defend: .5, err: .02 }, { name: 'normal', react: .38, brave: 1, defend: .25, err: .04 }, { name: 'cauteloso', react: .55, brave: .95, defend: 0, err: .01 }][i]; n.ai.react += Math.random() * .25; n.slip = 0; n.nextErr = 6 + Math.random() * 10; });
     $('count').style.display = 'grid'; hud('CORRIDA', 'Prepare-se');
   }
   function updateRace(dt, inp) {
-    const R = M.race; if (!R) return; R.t += dt; const P = playerS(); if (R.last !== null) R.ps += wrap(P.s - R.last); R.last = P.s; P.s = R.ps; // posição acumulada: passa de uma volta sem zerar
+    const R = M.race; if (!R) return; R.t += dt; const P = playerS(); if (R.last !== null) { const d = wrap(P.s - R.last); if (Math.abs(d) < 40) R.ps += d; /* um salto de posição (atalho, teleporte) não vale como avanço */ } R.last = P.s; P.s = R.ps; // posição acumulada: passa de uma volta sem zerar
     if (!R.go) { inp.gas = 0; inp.brake = 0; inp.hb = true; const n = Math.ceil(-R.t); $('count').textContent = n > 3 ? '' : n > 0 ? n : 'VAI'; if (R.t >= 0) { R.go = true; setTimeout(() => { $('count').style.display = 'none'; }, 700); } }
     for (const n of npcs) { if (n.kind !== 'rival') continue;
       if (R.go && !n.done && R.t < n.ai.react) { place(n, dt); continue; } // cada piloto tem seu tempo de reação na largada
@@ -122,7 +122,8 @@ export function createModes(ctx) {
         // quem vem mais rápido troca de faixa para passar (rival ou jogador); só freia se não der tempo de desviar
         let block = null; for (const o of npcs) if (o !== n && o.kind === 'rival' && o.s > n.s && o.s - n.s < 22 && o.v < n.v + 1 && Math.abs(o.lat - n.lat) < 2) { block = o; if (o.s - n.s < 7 && Math.abs(o.lat - n.lat) < 1.7) n.v = Math.min(n.v, o.v); }
         const pv = ctx.veh().speed, pd = P.s - n.s; if (pd > -3 && pd < 34 && pv < n.v + 1 && Math.abs(P.lat - n.lat) < 2.4) { block = { lat: P.lat }; if (pd < 8 && Math.abs(P.lat - n.lat) < 1.9) n.v = Math.min(n.v, Math.max(pv, 0)); }
-        if (block) n.latT = block.lat > 0 ? -2.4 : 2.4; else if (pd < -4 && pd > -20 && pv > n.v - 1 && Math.random() < n.ai.defend * dt * 3) n.latT = clamp(P.lat, -2.4, 2.4); /* fecha a porta de quem vem atrás, conforme o temperamento */ n.lat += clamp(n.latT - n.lat, -3.2 * dt, 3.2 * dt);
+        let want = n.latT; if (block) want = block.lat > 0 ? -2.4 : 2.4; else if (pd < -4 && pd > -20 && pv > n.v - 1 && Math.random() < n.ai.defend * dt * 3) want = clamp(P.lat, -2.4, 2.4);
+        if (want !== n.latT) { const cruza = (P.lat - n.lat) * (P.lat - want) < 0 || Math.abs(P.lat - want) < 1.9, perto = pd > -30 && pd < 14; if (R.t > 4 && !(cruza && perto)) n.latT = want; else if (block && block.v !== undefined) n.v = Math.min(n.v, block.v + 2); /* sem espaço para trocar: segura atrás em vez de cortar a frente do jogador */ } /* fecha a porta de quem vem atrás, conforme o temperamento */ n.lat += clamp(n.latT - n.lat, -3.2 * dt, 3.2 * dt);
         n.s += n.v * dt; if (n.s >= R.finish) { n.done = R.t; R.order.push('r'); } }
       else if (n.done) { n.v = Math.max(0, n.v - 9 * dt); n.s += n.v * dt; }
       place(n, dt); }
@@ -217,7 +218,7 @@ export function createModes(ctx) {
   function vidaOpen(dt, V) {
     const P = pState(), veh = ctx.veh(), kmh = P.v * 3.6, pc = V.livre ? null : copCfg(); V.hitT = Math.max(0, V.hitT - dt); V.tick -= dt; V.f++; const ticked = V.tick <= 0;
     const cops = npcs.filter((n) => n.kind === 'policia'), chasing = cops.filter((c) => c.st === 'persegue'), sirens = chasing.concat(npcs.filter((n) => n.siren));
-    if (ticked) { V.tick = .3; const r = OW.nearest(P.x, P.z); V.here = r; V.lim = r && r.d < 25 ? r.ms : 60; let c = 0; for (const n of npcs) if (n.kind === 'transito') c++;
+    if (ticked) { V.tick = .3; const r = OW.nearest(P.x, P.z); V.here = r; V.lim = r && r.d < 25 && r.ms ? r.ms : 60; if (V.limShown !== V.lim) { V.limShown = V.lim; $('limite').textContent = V.lim; } let c = 0; for (const n of npcs) if (n.kind === 'transito') c++;
       if (c < want()) { const hit = randomSpot(P, 130, 340) || randomSpot(P, 130, 340) || randomSpot(P, 130, 340); if (hit) seed(addNpc({ kind: 'transito', s: 0, color: COLORS[Math.floor(Math.random() * COLORS.length)] }), hit); }
       if (pc && cops.length < pc.pat && !V.wanted) { const hit = randomSpot(P, 220, 420); if (hit) { const k = addNpc({ kind: 'policia', color: '#f2f2ee', s: 0 }); k.st = 'patrulha'; seed(k, hit); } }
       if (!pc) { for (const c of cops) removeNpc(c); if (V.wanted) endChaseOpen(V); } }
