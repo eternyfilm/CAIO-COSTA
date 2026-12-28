@@ -538,13 +538,13 @@ addEventListener('keyup', (e) => { keys[e.code] = false; });
 { const z = $('steerZone'), wheel = $('volante'); let id = null, a0 = 0, acc = 0, last = 0; const ang = (e) => { const r = wheel.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
   const end = (e) => { if (e.pointerId !== id) return; id = null; pad.steer = 0; pad.steerOn = false; };
   z.addEventListener('pointerdown', (e) => { e.preventDefault(); if (id !== null) return; id = e.pointerId; last = ang(e); acc = 0; pad.steerOn = true; try { z.setPointerCapture(id); } catch (err) {} audioOn(); });
-  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const a = ang(e); let d = a - last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; last = a; acc = clamp(acc + d, -1.75, 1.75); const v = acc / 1.75, m = Math.max(0, Math.abs(v) - .04) / .96; pad.steer = -Math.sign(v) * Math.pow(m, 1.25); });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const a = ang(e); let d = a - last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; last = a; acc = clamp(acc + d, -1.05, 1.05); const v = acc / 1.05, m = Math.max(0, Math.abs(v) - .03) / .97; pad.steer = -Math.sign(v) * m; /* 60 graus de dedo já é volante todo */ });
   for (const ev of ['pointerup', 'pointercancel']) z.addEventListener(ev, end); }
 // setas (pisca): ligam no toque, piscam no painel e no carro, e desligam sozinhas depois da curva
 const seta = { on: 0, t: 0, turned: false, lamps: null };
 function setSeta(d) { seta.on = seta.on === d ? 0 : d; seta.t = 0; seta.turned = false; $('sL').classList.toggle('on', seta.on === 1); $('sR').classList.toggle('on', seta.on === -1); }
 $('sL').addEventListener('pointerdown', (e) => { e.preventDefault(); setSeta(1); audioOn(); }); $('sR').addEventListener('pointerdown', (e) => { e.preventDefault(); setSeta(-1); audioOn(); });
-function updateSeta(dt) { $('volante').style.transform = 'rotate(' + (-steerIn * 100).toFixed(1) + 'deg)';
+function updateSeta(dt) { $('volante').style.transform = 'rotate(' + (-steerIn * 95).toFixed(1) + 'deg)';
   if (!seta.lamps || seta.lamps.parent !== CAR.car) { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.2, 0) }), geo = new THREE.BoxGeometry(.16, .07, .1); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const b = new THREE.Mesh(geo, m); b.position.set(sx * CAR.dim.x * .41, -CAR.dim.y * .08, sz * CAR.dim.z * .485); b.userData.side = sx; g.add(b); } seta.lamps = g; CAR.car.add(g); }
   if (seta.on) { seta.t += dt; if (Math.abs(steerIn) > .45 && Math.sign(steerIn) === seta.on) seta.turned = true; else if (seta.turned && Math.abs(steerIn) < .08) setSeta(seta.on); }
   const lit = seta.on && seta.t % .7 < .35; for (const b of seta.lamps.children) b.visible = !!lit && b.userData.side === -seta.on; $('sL').classList.toggle('lit', !!lit && seta.on === 1); $('sR').classList.toggle('lit', !!lit && seta.on === -1);
