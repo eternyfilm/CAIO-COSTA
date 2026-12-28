@@ -1,0 +1,74 @@
+COSTA RUN  /  Biblioteca de veículos e cenário
+28 de dezembro de 2026
+
+28 modelos GLB e 8 conjuntos de materiais. Arquivos para integração e testes.
+Licença das coleções — CC0  https://creativecommons.org/publicdomain/zero/1.0/
+
+CARROS  /  Kenney, Car Kit
+https://kenney.nl/assets/car-kit
+Cópia de distribuição em https://github.com/shorepine/kenney/tree/main/3d/car
+Estes veículos estilizados servem para protótipos e trânsito distante. Para o carro do jogador e viaturas vistas de perto, priorize modelos mais detalhados. Cada GLB inclui a textura colormap.png. Confira escala, eixo frontal e pivôs das rodas antes de registrar cada veículo.
+
+CIDADE E ÁRVORES  /  Poly Haven
+https://polyhaven.com/license
+Os GLBs têm texturas incorporadas. Para os seis modelos com sufixo _mobile, use GLTFLoader com setMeshoptDecoder(MeshoptDecoder). A simplificação reduz detalhes, sobretudo nas folhas. Teste uma árvore isolada antes de replicá-la. Para vegetação distante, use versões com menos polígonos ou planos com recorte de transparência.
+Extraia cada ZIP em uma pasta própria. Mantenha a estrutura interna ao abrir o glTF de referência. Use a textura de cor em sRGB e as de dados em espaço linear. No mapa ARM, vermelho é oclusão, verde é rugosidade e azul é metalicidade.
+Validação estrutural dos GLBs e integridade dos ZIPs. Sem teste de desempenho no iPhone.
+
+INVENTÁRIO
+
+asphalt_02.zip  |  4.66 MiB
+   Rob Tuytel — https://polyhaven.com/a/asphalt_02
+asphalt_04.zip  |  4.57 MiB
+   Jenelle van Heerden, Sergej Majboroda — https://polyhaven.com/a/asphalt_04
+brick_pavement.zip  |  4.57 MiB
+   Charlotte Baglioni — https://polyhaven.com/a/brick_pavement
+concrete_pavement.zip  |  5.04 MiB
+   Charlotte Baglioni — https://polyhaven.com/a/concrete_pavement
+concrete_road_barrier.glb  |  3.58 MiB | 60928 triângulos nas malhas
+   Amal Kumar — https://polyhaven.com/a/concrete_road_barrier
+concrete_road_barrier_02.glb  |  2.79 MiB | 23822 triângulos nas malhas
+   Amal Kumar — https://polyhaven.com/a/concrete_road_barrier_02
+concrete_wall_004.zip  |  3.94 MiB
+   Dario Barresi, Charlotte Baglioni — https://polyhaven.com/a/concrete_wall_004
+ambulance.glb  |  0.09 MiB | 1948 triângulos nas malhas
+delivery-flat.glb  |  0.08 MiB | 1718 triângulos nas malhas
+delivery.glb  |  0.08 MiB | 1620 triângulos nas malhas
+firetruck.glb  |  0.09 MiB | 1911 triângulos nas malhas
+garbage-truck.glb  |  0.11 MiB | 2268 triângulos nas malhas
+hatchback-sports.glb  |  0.07 MiB | 1424 triângulos nas malhas
+police.glb  |  0.08 MiB | 1640 triângulos nas malhas
+race.glb  |  0.06 MiB | 1288 triângulos nas malhas
+sedan-sports.glb  |  0.07 MiB | 1424 triângulos nas malhas
+sedan.glb  |  0.06 MiB | 1368 triângulos nas malhas
+suv-luxury.glb  |  0.07 MiB | 1422 triângulos nas malhas
+suv.glb  |  0.08 MiB | 1810 triângulos nas malhas
+taxi.glb  |  0.07 MiB | 1408 triângulos nas malhas
+tractor.glb  |  0.09 MiB | 2044 triângulos nas malhas
+truck-flat.glb  |  0.08 MiB | 1632 triângulos nas malhas
+truck.glb  |  0.07 MiB | 1418 triângulos nas malhas
+van.glb  |  0.07 MiB | 1418 triângulos nas malhas
+grass_ground.zip  |  5.2 MiB
+   Charlotte Baglioni — https://polyhaven.com/a/grass_ground
+island_tree_01_mobile.glb  |  6.04 MiB | 31087 triângulos nas malhas
+   Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/island_tree_01
+island_tree_02_mobile.glb  |  5.7 MiB | 20970 triângulos nas malhas
+   Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/island_tree_02
+jacaranda_tree_mobile.glb  |  6.69 MiB | 33488 triângulos nas malhas
+   Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/jacaranda_tree
+modular_street_seating.glb  |  7.25 MiB | 25156 triângulos nas malhas
+   Stuart Attenborrow — https://polyhaven.com/a/modular_street_seating
+shrub_01_mobile.glb  |  1.77 MiB | 23382 triângulos nas malhas
+   Rico Cilliers — https://polyhaven.com/a/shrub_01
+shrub_02_mobile.glb  |  1.19 MiB | 4088 triângulos nas malhas
+   Rico Cilliers — https://polyhaven.com/a/shrub_02
+sparse_grass.zip  |  5.48 MiB
+   Amal Kumar — https://polyhaven.com/a/sparse_grass
+street_lamp_01.glb  |  2.36 MiB | 30610 triângulos nas malhas
+   Josh Dean — https://polyhaven.com/a/street_lamp_01
+street_lamp_02.glb  |  2.07 MiB | 20338 triângulos nas malhas
+   Josh Dean — https://polyhaven.com/a/street_lamp_02
+tree_small_02_mobile.glb  |  6.17 MiB | 40703 triângulos nas malhas
+   Rico Cilliers — https://polyhaven.com/a/tree_small_02
+worn_asphalt.zip  |  5.7 MiB
+   Amal Kumar — https://polyhaven.com/a/worn_asphalt

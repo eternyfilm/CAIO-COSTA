@@ -7,7 +7,7 @@ import RAPIER from '../vendor/rapier.mjs';
 import { createVehicle, stepVehicle, REDLINE, PROFILES } from './vehicle.js';
 import { loadCar, loadRegistry } from './cars.js';
 import { createModes } from './modes.js';
-import { buildOpen } from './world.js';
+import { buildOpen, loadKit } from './world.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -237,7 +237,10 @@ function buildGrass() {
 // ------------------------------------------------------------ mundo aberto: terra, ruas, ponte, prédios e árvores a partir do arquivo do mapa
 const stats = { tris: 0, inst: 0 };
 const NIGHT_U = { value: 0 };
-const OW = IS_OPEN ? buildOpen({ THREE, RAPIER, world, scene, TEX, GLSL_NOISE, stats, quality: opt.q, night: NIGHT_U }, OD) : null;
+if (IS_OPEN) { const P = (n, k, srgb, rep = 1) => { const t = tile('tex/pbr/' + n + '_' + k + '.webp', srgb); t.repeat.set(rep, rep); return t; }; // texturas PBR (Poly Haven, CC0)
+  Object.assign(TEX, { pAsf: P('asphalt_04', 'diff', true), pAsfN: P('asphalt_04', 'nor_gl', false, .5), pAsfA: P('asphalt_04', 'arm', false), pWorn: P('worn_asphalt', 'diff', true), pDeck: P('asphalt_02', 'diff', true), pPav: P('concrete_pavement', 'diff', true), pConc: P('concrete_wall_004', 'diff', true), pGrass: P('grass_ground', 'diff', true), pGrassN: P('grass_ground', 'nor_gl', false, .19), pDry: P('sparse_grass', 'diff', true) }); }
+const KIT = IS_OPEN ? await loadKit(THREE, gltf, (p) => { const t = texL.load(url(p)); t.colorSpace = THREE.SRGBColorSpace; return t; }) : null;
+const OW = IS_OPEN ? buildOpen({ THREE, RAPIER, world, scene, TEX, GLSL_NOISE, stats, quality: opt.q, night: NIGHT_U, kit: KIT }, OD) : null;
 // ------------------------------------------------------------ pista: asfalto com desgaste, remendos, rachaduras e marcas de pneu
 if (!IS_OPEN) {
   const pos = [], uv = [], cv = [], idx = [];
@@ -520,7 +523,7 @@ function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clear
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
 const AICFG = { dens: store.get('aiDens', 1), agr: store.get('aiAgr', 1), pol: store.get('aiPol', 2) };
-const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, open: OW, city: IS_CITY ? CITY : null, quality: opt.q, cfg: () => AICFG, night: () => NIGHT_U.value > .5, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
+const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, open: OW, gltf, city: IS_CITY ? CITY : null, quality: opt.q, cfg: () => AICFG, night: () => NIGHT_U.value > .5, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
   loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
@@ -731,5 +734,5 @@ const mini = (() => { const cv = $('mini'), x = cv.getContext('2d'), bg = docume
   return () => { if (n++ % 3) return; x.clearRect(0, 0, Wm, Hm); x.drawImage(bg, 0, 0); const dot = (px, pz, c, r) => { const a = P(px, pz); x.fillStyle = c; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); };
     for (const o of modes.npcs) if (o.kind !== 'transito') dot(o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a', 4);
     const t = veh.body.translation(); dot(t.x, t.z, '#000', 6.5); dot(t.x, t.z, '#ffd400', 4.6); }; })();
-window.__next = { OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);
