@@ -22,11 +22,11 @@ const store = { get: (k, d) => { try { const v = localStorage.getItem('crn2.' + 
 
 // ------------------------------------------------------------ opções
 const QUAL = { // leve: celulares fracos. baixa e média: celulares comuns. alta: celular topo de linha e notebook. ultra: PC com placa dedicada.
-  leve: { nome: 'Leve', base: 'baixa', scale: .75, aa: 0, sh: 512, bloom: false, grass: 0, lod: 32, veg: .3, far: 60, beira: 0 },
-  baixa: { nome: 'Baixa', base: 'baixa', scale: 1, aa: 0, sh: 1024, bloom: false, grass: 14000, lod: 45, veg: .5, far: 80, beira: .35 },
-  media: { nome: 'Média', base: 'media', scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125, beira: .6 },
-  alta: { nome: 'Alta', base: 'alta', scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200, beira: 1 },
-  ultra: { nome: 'Ultra', base: 'alta', scale: 3, aa: 4, sh: 4096, bloom: true, grass: 70000, lod: 120, veg: 1, far: 260, beira: 1 } };
+  leve: { ao: false, nome: 'Leve', base: 'baixa', scale: .75, aa: 0, sh: 512, bloom: false, grass: 0, lod: 32, veg: .3, far: 60, beira: 0 },
+  baixa: { ao: false, nome: 'Baixa', base: 'baixa', scale: 1, aa: 0, sh: 1024, bloom: false, grass: 14000, lod: 45, veg: .5, far: 80, beira: .35 },
+  media: { ao: true, nome: 'Média', base: 'media', scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125, beira: .6 },
+  alta: { ao: true, nome: 'Alta', base: 'alta', scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200, beira: 1 },
+  ultra: { ao: true, nome: 'Ultra', base: 'alta', scale: 3, aa: 4, sh: 4096, bloom: true, grass: 70000, lod: 120, veg: 1, far: 260, beira: 1 } };
 const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
 if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
@@ -57,9 +57,10 @@ const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
 const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
 const bright = mat('uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c=(texture2D(t,vUv+px*vec2(-1,-1)).rgb+texture2D(t,vUv+px*vec2(1,-1)).rgb+texture2D(t,vUv+px*vec2(-1,1)).rgb+texture2D(t,vUv+px*vec2(1,1)).rgb)*.25; float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(min(c*smoothstep(1.1,2.4,l),vec3(12.)),1.); }', { t: { value: null }, px: { value: new THREE.Vector2() } });
 const blur = mat('uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c=texture2D(t,vUv).rgb*.227; c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316; c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.07; gl_FragColor=vec4(c,1.); }', { t: { value: null }, d: { value: new THREE.Vector2() } });
-const U = { tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uFog: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uDen: { value: .001 }, uExpo: { value: .8 }, uBlur: { value: 0 }, uBloom: { value: 0 }, uAspect: { value: 1 }, uCar: { value: new THREE.Vector3() }, uGrade: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 }, uSpeed: { value: 0 } };
+const U = { tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uFog: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uDen: { value: .001 }, uExpo: { value: .8 }, uBlur: { value: 0 }, uBloom: { value: 0 }, uAspect: { value: 1 }, uCar: { value: new THREE.Vector3() }, uGrade: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 }, uSpeed: { value: 0 }, uAO: { value: 0 }, uFogK: { value: 1 }, uCor: { value: 1 }, uProj: { value: new THREE.Matrix4() } };
 const final = mat(`
-  uniform sampler2D tScene, tDepth, tBloom; uniform mat4 uInvProj, uInvView, uPrevVP; uniform vec3 uCam, uSun, uFog, uGlow, uCar, uGrade; uniform float uDen, uExpo, uBlur, uBloom, uAspect, uTime, uSpeed; varying vec2 vUv;
+  uniform sampler2D tScene, tDepth, tBloom; uniform mat4 uInvProj, uInvView, uPrevVP; uniform vec3 uCam, uSun, uFog, uGlow, uCar, uGrade; uniform float uDen, uExpo, uBlur, uBloom, uAspect, uTime, uSpeed, uAO, uFogK, uCor; uniform mat4 uProj; varying vec2 vUv;
+  vec3 vpos(vec2 uv){ vec4 p=uInvProj*vec4(uv*2.-1.,texture2D(tDepth,uv).x*2.-1.,1.); return p.xyz/p.w; }
   vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
   float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
   void main(){
@@ -68,15 +69,21 @@ const final = mat(`
     vec4 pc=uPrevVP*vec4(wp,1.); vec2 vel=(vUv-(pc.xy/pc.w*.5+.5))*uBlur; float vl=length(vel); vel*=min(1.,.045/max(vl,1e-5));
     vec2 cd=(vUv-uCar.xy)*vec2(uAspect,1.); vel*=smoothstep(uCar.z,uCar.z*1.9,length(cd));
     vec3 c=vec3(0.); float j=hash(vUv+uTime)-.5; for(int i=0;i<7;i++){ c+=texture2D(tScene,vUv-vel*((float(i)+j)/6.-.5)).rgb; } c/=7.;
+    // oclusão de ambiente: escurece cantos e o encontro do carro e dos prédios com o chão, a partir da profundidade (8 amostras em espiral, raio de 0,9 m)
+    if(uAO>0.&&d<.99999&&dist<90.){ vec3 nn=normalize(cross(dFdx(v.xyz),dFdy(v.xyz))); float rs=.9*uProj[1][1]*.5/max(-v.z,.5), ao=0., a0=hash(vUv*571.)*6.283;
+      for(int i=0;i<8;i++){ float fi=float(i), a=a0+fi*2.4, r=rs*(.25+.75*(fi+.5)/8.); vec3 sp=vpos(vUv+vec2(cos(a)/uAspect,sin(a))*r)-v.xyz; float l2=dot(sp,sp); ao+=max(dot(nn,sp)*inversesqrt(l2+1e-4)-.12,0.)/(1.+l2*.9); }
+      c*=1.-uAO*min(1.,ao/8.*2.2)*smoothstep(90.,60.,dist); }
     // neblina: mais densa junto ao chão, puxa para a cor do sol quando se olha na direção dele
     float sunA=max(dot(dir,uSun),0.); vec3 fogC=mix(uFog,uGlow*1.6,pow(sunA,6.)*.75);
-    if(d<.99999){ float hf=exp(-max(wp.y,0.)*.012); float f=1.-exp(-dist*uDen*mix(.35,1.,hf)); c=mix(c,fogC*uExpoInv(),f); }
-    else { c=mix(c,fogC*uExpoInv(),smoothstep(.1,-.02,dir.y)*.55); }
+    if(d<.99999){ float hf=exp(-max(wp.y,0.)*.012); float f=1.-exp(-dist*uDen*uFogK*mix(.35,1.,hf)); c=mix(c,fogC*uExpoInv(),f); }
+    else { c=mix(c,fogC*uExpoInv(),smoothstep(.1,-.02,dir.y)*.55*uFogK); }
     c+=texture2D(tBloom,vUv).rgb*uBloom; c*=uExpo;
-    float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.15)*uGrade; c*=mix(vec3(.96,.99,1.06),vec3(1.04,1.,.95),smoothstep(0.,1.1,l));
+    float l=dot(c,vec3(.2126,.7152,.0722)); if(uCor>.5){ c=mix(vec3(l),c,1.15)*uGrade; c*=mix(vec3(.96,.99,1.06),vec3(1.04,1.,.95),smoothstep(0.,1.1,l)); }
     c=aces(c); c=pow(c,vec3(1./2.2));
-    vec2 q=(vUv-.5)*vec2(uAspect,1.); c*=1.-(.2+.12*uSpeed)*smoothstep(.32,.95,length(q)); c+=(hash(vUv*913.+uTime)-.5)*.012;
+    if(uCor>.5){ vec2 q=(vUv-.5)*vec2(uAspect,1.); c*=1.-(.2+.12*uSpeed)*smoothstep(.32,.95,length(q)); c+=(hash(vUv*913.+uTime)-.5)*.012; }
     gl_FragColor=vec4(c,1.); }`.replace(/uExpoInv\(\)/g, '1.'), U);
+// efeitos com liga e desliga (um por técnica), para comparar antes e depois no próprio jogo
+const FX_NOMES = { ao: 'Oclusão de ambiente', sombras: 'Sombras', neblina: 'Neblina e atmosfera', bloom: 'Bloom', cor: 'Cor, vinheta e grão', horizonte: 'Horizonte' }, FX = {}; for (const k in FX_NOMES) FX[k] = store.get('fx.' + k, true);
 let rt = null, rtA = null, rtB = null;
 function resize() {
   const q = QUAL[opt.q], dpr = Math.min(window.devicePixelRatio || 1, q.scale), w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
@@ -100,8 +107,9 @@ function drawMirror() { const M = mirror, cv = renderer.domElement; if (!M.rt) {
 function render(sc = scene) {
   renderer.setRenderTarget(rt); renderer.render(sc, camera);
   const q = QUAL[opt.q];
-  if (q.bloom) { bright.uniforms.t.value = rt.texture; pass(bright, rtA); for (let i = 0; i < 2; i++) { blur.uniforms.t.value = rtA.texture; blur.uniforms.d.value.set(blur.userData.x * (1 + i), 0); pass(blur, rtB); blur.uniforms.t.value = rtB.texture; blur.uniforms.d.value.set(0, blur.userData.y * (1 + i)); pass(blur, rtA); } }
-  U.uBloom.value = q.bloom ? .32 : 0; U.uInvProj.value.copy(camera.projectionMatrixInverse); U.uInvView.value.copy(camera.matrixWorld); U.uCam.value.copy(camera.position);
+  const bl = q.bloom && FX.bloom; U.uAO.value = FX.ao && q.ao ? .7 : 0; U.uFogK.value = FX.neblina ? 1 : 0; U.uCor.value = FX.cor ? 1 : 0; U.uProj.value.copy(camera.projectionMatrix); if (sun.castShadow !== FX.sombras) sun.castShadow = FX.sombras; if (HORIZ) HORIZ.G.visible = FX.horizonte;
+  if (bl) { bright.uniforms.t.value = rt.texture; pass(bright, rtA); for (let i = 0; i < 2; i++) { blur.uniforms.t.value = rtA.texture; blur.uniforms.d.value.set(blur.userData.x * (1 + i), 0); pass(blur, rtB); blur.uniforms.t.value = rtB.texture; blur.uniforms.d.value.set(0, blur.userData.y * (1 + i)); pass(blur, rtA); } }
+  U.uBloom.value = bl ? .32 : 0; U.uInvProj.value.copy(camera.projectionMatrixInverse); U.uInvView.value.copy(camera.matrixWorld); U.uCam.value.copy(camera.position);
   pass(final, null); U.uPrevVP.value.copy(VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   if (sc === scene && mirror.show) drawMirror();
 }
@@ -667,6 +675,7 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   chips($('mCambio'), [['a', 'Automático'], ['m', 'Manual']], veh && veh.manual ? 'm' : 'a', (k) => { veh.manual = k === 'm'; refreshMenu(); });
   chips($('mHora'), Object.entries(LOOKS).map(([k, v]) => [k, v.name]), opt.hora, async (k) => { await setLook(k); refreshMenu(); });
   chips($('mQual'), Object.entries(QUAL).map(([k, v]) => [k, v.nome]), opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
+  { const box = $('mFx'), draw = () => { box.innerHTML = ''; for (const k in FX_NOMES) { const b = document.createElement('button'); b.textContent = FX_NOMES[k]; if (FX[k]) b.className = 'on'; b.onclick = () => { FX[k] = !FX[k]; store.set('fx.' + k, FX[k]); draw(); }; box.appendChild(b); } }; draw(); }
   chips($('mBlur'), [[true, 'Ligado'], [false, 'Desligado']], opt.blur, (k) => { opt.blur = k; store.set('blur', k); refreshMenu(); });
   chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; store.set('cam', k); refreshMenu(); });
   chips($('mMotor'), [[0, 'Mudo'], [1, 'Baixo'], [2, 'Normal'], [3, 'Alto']], opt.motor, (k) => { opt.motor = k; store.set('motor', k); refreshMenu(); });
@@ -893,5 +902,5 @@ const mini = (() => { const cv = $('mini'), x = cv.getContext('2d'), bg = docume
   return () => { if (n++ % 3) return; x.clearRect(0, 0, Wm, Hm); x.drawImage(bg, 0, 0); const dot = (px, pz, c, r) => { const a = P(px, pz); x.fillStyle = c; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); };
     for (const o of modes.npcs) if (o.kind !== 'transito') dot(o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a', 4);
     const t = veh.body.translation(); dot(t.x, t.z, '#000', 6.5); dot(t.x, t.z, '#ffd400', 4.6); }; })();
-window.__next = { perf, get au() { return au; }, scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { perf, FX, get au() { return au; }, scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);

@@ -108,12 +108,13 @@ export function createModes(ctx) {
     g.position.set(p.x, p.y, p.z); g.rotation.y = Math.atan2(p.tx, p.tz); scene.add(g); return g;
   }
   async function startRace() {
-    await proto(); const s0 = S[8].s, R = M.race = { t: -3.2, go: false, finish: s0 + LEN, done: false, order: [], pos: 5, ps: s0, last: null }; arch = buildArch(s0 + 30); R.finish = s0 + 30 + LEN;
-    [[12, -2.4, .97], [21, 2.4, .93], [30, -2.4, .89], [39, 2.4, .85]].forEach(([d, lat, skill], i) => { const n = addNpc({ kind: 'rival', s: s0 + d, lat, skill, color: COLORS[i] }); n.ai = [{ name: 'agressivo', react: .12, brave: 1.08, defend: .9, err: .05 }, { name: 'esportivo', react: .2, brave: 1.04, defend: .5, err: .02 }, { name: 'normal', react: .38, brave: 1, defend: .25, err: .04 }, { name: 'cauteloso', react: .55, brave: .95, defend: 0, err: .01 }][i]; n.ai.react += Math.random() * .25; n.slip = 0; n.nextErr = 6 + Math.random() * 10; });
+    await proto(); const s0 = S[8].s, R = M.race = { t: -3.2, go: false, finish: s0 + LEN, done: false, order: [], pos: 5, ps: s0, raw: s0, last: null, cp: 0, cps: [], miss: 0, toques: 0 }; arch = buildArch(s0 + 30); R.finish = s0 + 30 + LEN; { const k = Math.max(4, Math.round(LEN / 350)); for (let i = 1; i <= k; i++) R.cps.push(s0 + 30 + LEN * i / k); } // pontos de passagem em ordem; o último é a chegada
+    [[12, -2.4, .97], [21, 2.4, .93], [30, -2.4, .89], [39, 2.4, .85]].forEach(([d, lat, skill], i) => { const n = addNpc({ kind: 'rival', solid: false, s: s0 + d, lat, skill, color: COLORS[i] }); n.ai = [{ name: 'agressivo', react: .12, brave: 1.08, defend: .9, err: .05 }, { name: 'esportivo', react: .2, brave: 1.04, defend: .5, err: .02 }, { name: 'normal', react: .38, brave: 1, defend: .25, err: .04 }, { name: 'cauteloso', react: .55, brave: .95, defend: 0, err: .01 }][i]; n.ai.react += Math.random() * .25; n.slip = 0; n.nextErr = 6 + Math.random() * 10; });
     $('count').style.display = 'grid'; hud('CORRIDA', 'Prepare-se');
   }
   function updateRace(dt, inp) {
-    const R = M.race; if (!R) return; R.t += dt; const P = playerS(); if (R.last !== null) { const d = wrap(P.s - R.last); if (Math.abs(d) < 40) R.ps += d; /* um salto de posição (atalho, teleporte) não vale como avanço */ } R.last = P.s; P.s = R.ps; // posição acumulada: passa de uma volta sem zerar
+    const R = M.race; if (!R) return; R.t += dt; const P = playerS(); if (R.last !== null) { const d = wrap(P.s - R.last); if (Math.abs(d) < 40) R.raw += d; /* um salto de posição (atalho, teleporte) não vale como avanço */ } R.last = P.s;
+    { const g = R.cps[R.cp]; if (g !== undefined && R.raw >= g) { if (P.dist <= CP_HALF) { R.cp++; R.miss = 0; } else if (!R.miss) { R.miss = 1; ctx.toast('Ponto de passagem perdido: volte para a pista', 3); } } if (R.miss && g !== undefined && R.raw < g - 2) R.miss = 0; R.ps = g === undefined ? R.raw : Math.min(R.raw, R.miss ? g - .5 : R.raw); } P.s = R.ps; // posição acumulada: passa de uma volta sem zerar
     if (!R.go) { inp.gas = 0; inp.brake = 0; inp.hb = true; const n = Math.ceil(-R.t); $('count').textContent = n > 3 ? '' : n > 0 ? n : 'VAI'; if (R.t >= 0) { R.go = true; setTimeout(() => { $('count').style.display = 'none'; }, 700); } }
     for (const n of npcs) { if (n.kind !== 'rival') continue;
       if (R.go && !n.done && R.t < n.ai.react) { place(n, dt); continue; } // cada piloto tem seu tempo de reação na largada
@@ -130,14 +131,26 @@ export function createModes(ctx) {
         if (Math.abs(dl) < 2.9 && (Math.abs(pd) < 6.5 || (pd < 0 && pd > -18 && pv > n.v + 2))) { /* já abre quando o jogador vem de trás mais rápido */ n.lat = clamp(n.lat - Math.sign(dl || 1) * 3.2 * dt, -3.3, 3.3); n.latT = clamp(n.lat, -3.3, 3.3); n.lc = 1.5; if (pd > 0 && n.v > pv - .5) n.v = Math.max(0, pv - .5); if (pd < -3.2 && Math.abs(dl) < 1.7 && pv > n.v + 1) n.v += (pv - n.v) * Math.min(1, 6 * dt); }
         else n.lat += clamp(n.latT - n.lat, -3.2 * dt, 3.2 * dt);
         n.s += n.v * dt; if (n.s >= R.finish) { n.done = R.t; R.order.push('r'); } }
+      if (R.go) touch(n, R, dt);
       else if (n.done) { n.v = Math.max(0, n.v - 9 * dt); n.s += n.v * dt; }
       place(n, dt); }
     if (R.done) { inp.gas = 0; inp.brake = ctx.veh().speed > 1.5 ? .7 : 0; inp.hb = true; return; }
     R.pos = 1 + npcs.filter((n) => n.kind === 'rival' && (n.done || n.s > P.s)).length;
-    if (R.go) hud(R.pos + 'º / 5', fmt(R.t) + '  ·  faltam ' + (Math.max(0, R.finish - P.s) / 1000).toFixed(2).replace('.', ',') + ' km');
+    if (R.go) hud(R.pos + 'º / 5', R.miss ? 'Volte: ponto de passagem perdido' : fmt(R.t) + '  ·  faltam ' + (Math.max(0, R.finish - P.s) / 1000).toFixed(2).replace('.', ',') + ' km');
     if (R.go && P.s >= R.finish) { R.done = true; const pos = 1 + R.order.length, gain = [9000, 6000, 4000, 2500, 1500][pos - 1]; prog.xp += gain; ctx.saveProg(); result(pos + 'º LUGAR', 'Tempo ' + fmt(R.t) + '  ·  +' + (gain / 10).toLocaleString('pt-BR') + ' moedas', pos === 1 ? 'Vitória' : 'Corrida'); }
   }
+  const CP_HALF = 16; // distância máxima do eixo da pista para um ponto de passagem valer
   const fmt = (t) => { t = Math.max(0, t); return Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0'); };
+  // contato jogador x rival sem parede: as duas caixas se afastam aos poucos e trocam parte da velocidade. O rival cede a maior parte; o jogador sente um empurrão, não uma batida em bloco de concreto.
+  function touch(n, R, dt) { const v = ctx.veh(), b = v.body, t = b.translation(), p = sample(n.s), dx = t.x - n.x, dz = t.z - n.z, lon = dx * p.tx + dz * p.tz, lat = dx * p.nx + dz * p.nz;
+    const oL = 2.05 + n.hl - Math.abs(lon), oW = .9 + n.hw + .12 - Math.abs(lat); if (oL <= 0 || oW <= 0) { n.tq = false; return; } if (!n.tq) { n.tq = true; R.toques++; }
+    const lv = b.linvel(), vt = lv.x * p.tx + lv.z * p.tz, vn = lv.x * p.nx + lv.z * p.nz; let nt = vt, nn = vn;
+    if (oW < oL) { const sd = Math.sign(lat) || 1, room = Math.abs(n.lat - sd * .01) < 3.3 || Math.sign(n.lat) === sd, sh = room ? .7 : 0; // lado a lado: o rival abre 70% do espaço se tiver pista, o jogador o resto
+      if (room) { n.lat = clamp(n.lat - sd * Math.min(oW * sh, 4 * dt), -3.4, 3.4); n.latT = n.lat; n.lc = 1.5; }
+      const fech = -vn * sd; nn = vn + sd * ((fech > 0 ? fech * .85 : 0) + Math.min(2.2, oW * (1 - sh) * 9)) * Math.min(1, 14 * dt); nt = vt - vt * .12 * dt; n.v = Math.max(0, n.v - n.v * .12 * dt); }
+    else if (lon < 0) { const dv = vt - n.v; if (dv > 0) { const k = Math.min(1, 12 * dt); n.v += dv * .6 * k; nt = vt - dv * .4 * k; } nt -= Math.min(1.5, oL * 4) * Math.min(1, 10 * dt); } // jogador bate atrás: o rival ganha 60% da diferença
+    else { const dv = n.v - vt; if (dv > 0) { const k = Math.min(1, 12 * dt); n.v -= dv * .75 * k; nt = vt + dv * .25 * k; } }                                                                   // rival bate atrás: quem freia é ele
+    if (nt !== vt || nn !== vn) b.setLinvel({ x: lv.x + (nt - vt) * p.tx + (nn - vn) * p.nx, y: lv.y, z: lv.z + (nt - vt) * p.tz + (nn - vn) * p.nz }, true); }
   function result(title, sub, tag) { $('rTag').textContent = tag; $('rTitulo').textContent = title; $('rSub').textContent = sub; $('result').classList.add('open'); }
 
   // ---------------------------------------------------------- vida real
@@ -223,7 +236,9 @@ export function createModes(ctx) {
   function vidaOpen(dt, V) {
     const P = pState(), veh = ctx.veh(), kmh = P.v * 3.6, pc = V.livre ? null : copCfg(); V.hitT = Math.max(0, V.hitT - dt); V.tick -= dt; V.f++; const ticked = V.tick <= 0;
     const cops = npcs.filter((n) => n.kind === 'policia'), chasing = cops.filter((c) => c.st === 'persegue'), sirens = chasing.concat(npcs.filter((n) => n.siren));
-    if (ticked) { V.tick = .3; const r = OW.nearest(P.x, P.z); V.here = r; V.lim = r && r.d < 25 && r.ms ? r.ms : 60; if (V.limShown !== V.lim) { V.limShown = V.lim; $('limite').textContent = V.lim; } let c = 0; for (const n of npcs) if (n.kind === 'transito') c++;
+    if (ticked) { V.tick = .3; const r = OW.nearest(P.x, P.z, 9, V.lim); V.here = r; { // só troca de limite quando a via nova se confirma por 1,2 s e segue o sentido do carro: via de serviço paralela e rua cruzada não ficam alternando a placa
+        const b = ctx.veh().body, q = b.rotation(), yw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)), al = r ? Math.abs(-Math.sin(yw) * r.tx - Math.cos(yw) * r.tz) : 0, cand = r && r.d < 25 && r.ms && (al > .6 || ctx.veh().speed < 4) ? r.ms : V.lim || 60;
+        if (V.lim === undefined) V.lim = r && r.d < 25 && r.ms ? r.ms : 60; else if (cand === V.lim) { V.limC = null; V.limN = 0; } else if (cand === V.limC) { if (++V.limN >= (r && r.name ? 4 : 16)) { /* alça ou ligação sem nome só muda a placa se o carro ficar nela por uns 5 s */ V.lim = cand; V.limC = null; V.limN = 0; } } else { V.limC = cand; V.limN = 1; } } if (V.limShown !== V.lim) { V.limShown = V.lim; $('limite').textContent = V.lim; } let c = 0; for (const n of npcs) if (n.kind === 'transito') c++;
       if (c < want()) { const hit = randomSpot(P, 130, 340) || randomSpot(P, 130, 340) || randomSpot(P, 130, 340); if (hit) seed(addNpc({ kind: 'transito', s: 0, color: COLORS[Math.floor(Math.random() * COLORS.length)] }), hit); }
       if (pc && cops.length < pc.pat && !V.wanted) { const hit = randomSpot(P, 220, 420); if (hit) { const k = addNpc({ kind: 'policia', color: '#f2f2ee', s: 0 }); k.st = 'patrulha'; seed(k, hit); } }
       if (!pc) { for (const c of cops) removeNpc(c); if (V.wanted) endChaseOpen(V); } }
