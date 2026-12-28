@@ -97,7 +97,8 @@
   #modeHud { position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); display: none; text-align: center; background: rgba(8,9,11,.72); border-bottom: 3px solid var(--y); padding: 6px 16px 7px; pointer-events: none; z-index: 3; white-space: nowrap; } #modeHud b { display: block; font: italic 900 clamp(13px, 2vw, 20px)/1.1 var(--f); } #modeHud span { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #d6d8dc; }
   #limite { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 5px solid #c1121f; color: #111; font: 900 17px/1 Arial, sans-serif; display: none; place-items: center; z-index: 3; pointer-events: none; } #limite.acima { animation: pisca .5s steps(2) infinite; } @keyframes pisca { 50% { background: #ffb3b3; } }
   #count { position: fixed; inset: 0; display: none; place-items: center; font: italic 900 clamp(70px, 22vh, 190px)/1 var(--f); color: var(--y); text-shadow: 0 6px 30px rgba(0,0,0,.8); pointer-events: none; z-index: 4; }
-  .home #modeHud, .home #limite, .home #count { display: none !important; }
+  .home #modeHud, .home #limite, .home #count, .home #bCorrida { display: none !important; }
+  #bCorrida { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 58px); transform: translateX(-50%); display: none; z-index: 4; background: var(--y); color: #111; border: 0; border-radius: 4px; padding: 10px 18px; font: italic 900 15px/1 var(--f); text-transform: uppercase; letter-spacing: .04em; box-shadow: 0 4px 12px rgba(0,0,0,.5); touch-action: none; }
   #osm { position: fixed; left: 50%; transform: translateX(-50%); top: max(4px, env(safe-area-inset-top)); font: 500 9px/1 system-ui, sans-serif; color: rgba(255,255,255,.7); text-shadow: 0 1px 2px #000; z-index: 2; pointer-events: none; white-space: nowrap; } .home #osm { display: none; }
   #rua { position: fixed; left: max(14px, env(safe-area-inset-left)); top: calc(max(62px, calc(env(safe-area-inset-top) + 52px)) + 122px); font: 700 10px/1 var(--f, system-ui); letter-spacing: .08em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px #000; z-index: 2; pointer-events: none; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .home #rua { display: none; }
   #mini { position: fixed !important; inset: auto !important; left: max(14px, env(safe-area-inset-left)) !important; top: max(62px, calc(env(safe-area-inset-top) + 52px)) !important; width: 112px !important; height: 112px !important; border-radius: 50%; border: 3px solid #2c2d31; box-shadow: 0 0 0 2px var(--y), 0 4px 10px rgba(0,0,0,.5); z-index: 2; pointer-events: none; } .home #mini { display: none !important; }
@@ -121,13 +122,13 @@
 <div id="stats"></div>
 <div id="toast"></div>
 <div id="online"><div class="box">
-  <small>Multiplayer · até 8 pilotos</small><h2 id="oTitulo">Sala online</h2>
-  <p>Quem entrar com o mesmo código, no mesmo mapa, dirige junto com você. <span id="oMapa"></span></p>
-  <input id="oSala" maxlength="8" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala">
-  <div class="row"><button id="oEntrar" class="y">Entrar na sala</button><button id="oConvite">Enviar convite</button><button id="oFechar">Voltar</button></div>
+  <small>Multiplayer · até 8 pilotos</small><h2 id="oTitulo">Jogar com amigos</h2>
+  <p>Recebeu um código? Digite aqui embaixo e entre. Vai chamar a galera? Crie uma sala e mande o convite. Dentro da sala, qualquer piloto toca em <b>Iniciar corrida</b>. <span id="oMapa"></span></p>
+  <input id="oSala" maxlength="8" placeholder="DIGITE O CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala">
+  <div class="row"><button id="oEntrar" class="y">Entrar com o código</button><button id="oCriar">Criar sala nova</button><button id="oConvite">Enviar convite</button><button id="oFechar">Voltar</button></div>
 </div></div>
 <div id="mapas"><div class="box"><div class="top"><div><small>Escolha a estrada</small><h2>Mapas</h2></div><button id="mapaFechar">Voltar</button></div><div id="mapaLista"></div></div></div>
-<div id="modeHud"><b id="mLinha"></b><span id="mSub"></span></div>
+<div id="modeHud"><b id="mLinha"></b><span id="mSub"></span></div><button id="bCorrida">Iniciar corrida</button>
 <canvas id="mini" width="260" height="260"></canvas><div id="rua"></div><div id="osm"></div><div id="limite">60</div><div id="count"></div>
 <div id="result"><div class="box"><small id="rTag"></small><h2 id="rTitulo"></h2><p id="rSub"></p><div class="row"><button id="rDeNovo" class="y">De novo</button><button id="rInicio">Início</button></div></div></div>
 <div id="home">

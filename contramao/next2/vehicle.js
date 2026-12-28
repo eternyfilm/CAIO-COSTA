@@ -2,9 +2,9 @@
 // A física de peso, tração e frenagem é a mesma nos três perfis: o que muda é a aderência lateral, a rapidez
 // do volante e o quanto o jogo ajuda a segurar o carro de lado.
 export const PROFILES = {
-  arcade: { name: 'Arcade', gripF: 1.74, gripR: 1.78, sens: 1.15, resp: .8, smooth: .25, drift: 1, tcs: 1, counter: .9, highSpeed: .75 },
-  sport: { name: 'Sport', gripF: 1.58, gripR: 1.64, sens: 1, resp: .6, smooth: .4, drift: .55, tcs: .7, counter: .7, highSpeed: 1 },
-  realista: { name: 'Realista', gripF: 1.38, gripR: 1.46, sens: .9, resp: .35, smooth: .55, drift: 0, tcs: .25, counter: .35, highSpeed: 1.2 },
+  arcade: { name: 'Arcade', gripF: 2.25, gripR: 2.5, sens: 1.15, resp: .8, smooth: .25, drift: 1, tcs: 1, counter: .9, highSpeed: .75 },
+  sport: { name: 'Sport', gripF: 2.05, gripR: 2.3, sens: 1, resp: .6, smooth: .4, drift: .55, tcs: .7, counter: .7, highSpeed: 1 },
+  realista: { name: 'Realista', gripF: 1.72, gripR: 1.92, sens: .9, resp: .35, smooth: .55, drift: 0, tcs: .25, counter: .35, highSpeed: 1.2 },
 };
 export const GEARS = [3.25, 2.1, 1.52, 1.16, .93, .77], FINAL = 3.6, IDLE = 900, REDLINE = 7300;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -54,7 +54,7 @@ export function stepVehicle(c, inp, dt) {
   const aS = Math.abs(c.slip), sliding = inp.hb || inp.drift || (P.drift > 0 && aS > .2 && gas > .4 && !!inp.steer); c.driftT = sliding ? .5 : Math.max(0, c.driftT - dt); const inDrift = c.driftT > 0;
   if (!inDrift && !c.reverse && aS > .1) drive *= clamp(1 - (aS - .1) * 4 * P.tcs, .35, 1);
   // volante sensível à velocidade, partindo da direção em que o carro anda (contraesterço natural)
-  const dMax = Math.min(.74 / (1 + (sp * .034 + sp * sp * .0004) * P.highSpeed), inDrift ? 1 : 140 / Math.max(sp * sp, 60)), /* não vira além do que o pneu aguenta */ target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .64) * P.sens, -.72, .72);
+  const dMax = Math.min(.74 / (1 + (sp * .03 + sp * sp * .00025) * P.highSpeed), inDrift ? 1 : 210 / Math.max(sp * sp, 60)), /* não vira além do que o pneu aguenta */ target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .64) * P.sens, -.72, .72);
   const rate = 3 + 7.5 * P.resp; c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
   // assistência: amortece a guinada quando o ângulo passa do limite (evita o rodopio) e ajuda o carro a assentar ao soltar o volante
   if (P.drift > 0 && sp > 5) { const w = body.angvel(), lim = .64, over = clamp((aS - lim * .75) / (lim * .25), 0, 1), settle = !inp.steer && !inp.hb ? .5 : 0;

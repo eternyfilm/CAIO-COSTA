@@ -107,13 +107,23 @@ export function createModes(ctx) {
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); fl.position.y = .02; g.add(fl);
     g.position.set(p.x, p.y, p.z); g.rotation.y = Math.atan2(p.tx, p.tz); scene.add(g); return g;
   }
+  // guia da corrida: setas amarelas no chão, ao longo dos próximos 250 m do percurso. Em mapa aberto é o que diz por onde a corrida vai.
+  let guia = null; const GD = new THREE.Object3D();
+  function drawGuide(s0, fim) { if (!guia) { guia = new THREE.InstancedMesh(new THREE.PlaneGeometry(.75, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd400, transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 32); guia.frustumCulled = false; guia.renderOrder = 3; scene.add(guia); }
+    guia.visible = true; const base = Math.ceil((s0 + 9) / 8) * 8; for (let i = 0; i < 32; i++) { const s = base + i * 8, p = sample(s), a = sample(s - 1.5), b = sample(s + 1.5); GD.position.set(p.x, p.y + .07, p.z); GD.rotation.set(Math.atan2(b.y - a.y, 3) * -1, Math.atan2(p.tx, p.tz), 0, 'YXZ'); GD.scale.setScalar(s > fim ? 0 : 1); GD.updateMatrix(); guia.setMatrixAt(i, GD.matrix); } guia.instanceMatrix.needsUpdate = true; }
+  // corrida entre os pilotos da sala: todos vão para o grid, largam na mesma contagem e o primeiro a completar o percurso vence
+  function startNetRace(ids, quem) { const NT = M.net; if (!NT) return; if (arch) { scene.remove(arch); arch = null; } const s0 = S[8].s; let slot = ids.indexOf(NT.id); if (slot < 0) slot = ids.length; slot = Math.min(slot, 7);
+    const sg = s0 + 18 - 9 * Math.floor(slot / 2), lat = slot % 2 ? 2.4 : -2.4, p = sample(sg); ctx.pose(p.x + p.nx * lat, p.y + .25, p.z + p.nz * lat, Math.atan2(-p.tx, -p.tz));
+    const R = M.race = { t: -4.2, go: false, finish: s0 + 30 + LEN, done: false, order: [], pos: 1, ps: sg, raw: sg, last: null, cp: 0, cps: [], miss: 0, toques: 0, net: true }; arch = buildArch(s0 + 30); { const k = Math.max(4, Math.round(LEN / 350)); for (let i = 1; i <= k; i++) R.cps.push(s0 + 30 + LEN * i / k); }
+    for (const [, r] of remotes) { r.s = null; r.done = false; } $('result').classList.remove('open'); $('count').style.display = 'grid'; $('count').textContent = ''; ctx.toast((quem || 'Alguém') + ' iniciou a corrida. Siga as setas amarelas.', 3.5); }
+  function netRace() { const NT = M.net; if (!NT || !NT.ok) return false; if (M.race && !M.race.done && M.race.t < 20) return false; const ids = [NT.id, ...remotes.keys()].sort(); NT.ch.send({ type: 'broadcast', event: 'r', payload: { ids, n: prog.nome } }); startNetRace(ids, 'Você'); return true; }
   async function startRace() {
     await proto(); const s0 = S[8].s, R = M.race = { t: -3.2, go: false, finish: s0 + LEN, done: false, order: [], pos: 5, ps: s0, raw: s0, last: null, cp: 0, cps: [], miss: 0, toques: 0 }; arch = buildArch(s0 + 30); R.finish = s0 + 30 + LEN; { const k = Math.max(4, Math.round(LEN / 350)); for (let i = 1; i <= k; i++) R.cps.push(s0 + 30 + LEN * i / k); } // pontos de passagem em ordem; o último é a chegada
     [[12, -2.4, .97], [21, 2.4, .93], [30, -2.4, .89], [39, 2.4, .85]].forEach(([d, lat, skill], i) => { const n = addNpc({ kind: 'rival', solid: false, s: s0 + d, lat, skill, color: COLORS[i] }); n.ai = [{ name: 'agressivo', react: .12, brave: 1.08, defend: .9, err: .05 }, { name: 'esportivo', react: .2, brave: 1.04, defend: .5, err: .02 }, { name: 'normal', react: .38, brave: 1, defend: .25, err: .04 }, { name: 'cauteloso', react: .55, brave: .95, defend: 0, err: .01 }][i]; n.ai.react += Math.random() * .25; n.slip = 0; n.nextErr = 6 + Math.random() * 10; });
     $('count').style.display = 'grid'; hud('CORRIDA', 'Prepare-se');
   }
   function updateRace(dt, inp) {
-    const R = M.race; if (!R) return; R.t += dt; const P = playerS(); if (R.last !== null) { const d = wrap(P.s - R.last); if (Math.abs(d) < 40) R.raw += d; /* um salto de posição (atalho, teleporte) não vale como avanço */ } R.last = P.s;
+    const R = M.race; if (!R) return; R.t += dt; const P = playerS(); if (!R.done) drawGuide(P.s, R.finish - 6); if (R.last !== null) { const d = wrap(P.s - R.last); if (Math.abs(d) < 40) R.raw += d; /* um salto de posição (atalho, teleporte) não vale como avanço */ } R.last = P.s;
     { const g = R.cps[R.cp]; if (g !== undefined && R.raw >= g) { if (P.dist <= CP_HALF) { R.cp++; R.miss = 0; } else if (!R.miss) { R.miss = 1; ctx.toast('Ponto de passagem perdido: volte para a pista', 3); } } if (R.miss && g !== undefined && R.raw < g - 2) R.miss = 0; R.ps = g === undefined ? R.raw : Math.min(R.raw, R.miss ? g - .5 : R.raw); } P.s = R.ps; // posição acumulada: passa de uma volta sem zerar
     if (!R.go) { inp.gas = 0; inp.brake = 0; inp.hb = true; const n = Math.ceil(-R.t); $('count').textContent = n > 3 ? '' : n > 0 ? n : 'VAI'; if (R.t >= 0) { R.go = true; setTimeout(() => { $('count').style.display = 'none'; }, 700); } }
     for (const n of npcs) { if (n.kind !== 'rival') continue;
@@ -135,9 +145,9 @@ export function createModes(ctx) {
       else if (n.done) { n.v = Math.max(0, n.v - 9 * dt); n.s += n.v * dt; }
       place(n, dt); }
     if (R.done) { inp.gas = 0; inp.brake = ctx.veh().speed > 1.5 ? .7 : 0; inp.hb = true; return; }
-    R.pos = 1 + npcs.filter((n) => n.kind === 'rival' && (n.done || n.s > P.s)).length;
-    if (R.go) hud(R.pos + 'º / 5', R.miss ? 'Volte: ponto de passagem perdido' : fmt(R.t) + '  ·  faltam ' + (Math.max(0, R.finish - P.s) / 1000).toFixed(2).replace('.', ',') + ' km');
-    if (R.go && P.s >= R.finish) { R.done = true; const pos = 1 + R.order.length, gain = [9000, 6000, 4000, 2500, 1500][pos - 1]; prog.xp += gain; ctx.saveProg(); result(pos + 'º LUGAR', 'Tempo ' + fmt(R.t) + '  ·  +' + (gain / 10).toLocaleString('pt-BR') + ' moedas', pos === 1 ? 'Vitória' : 'Corrida'); }
+    R.pos = 1 + npcs.filter((n) => n.kind === 'rival' && (n.done || n.s > P.s)).length; let tot = 5; if (R.net) { tot = remotes.size + 1; R.pos = 1; for (const [, r] of remotes) if (r.done || (r.s !== null && r.s > P.s)) R.pos++; }
+    if (R.go) hud(R.pos + 'º / ' + tot, R.miss ? 'Volte: ponto de passagem perdido' : fmt(R.t) + '  ·  faltam ' + (Math.max(0, R.finish - P.s) / 1000).toFixed(2).replace('.', ',') + ' km');
+    if (R.go && P.s >= R.finish) { R.done = true; if (guia) guia.visible = false; const pos = 1 + R.order.length, gain = [9000, 6000, 4000, 2500, 1500][pos - 1] || 1000; if (R.net && M.net) M.net.ch.send({ type: 'broadcast', event: 'f', payload: { id: M.net.id, n: prog.nome, t: Math.round(R.t * 100) / 100 } }); prog.xp += gain; ctx.saveProg(); result(pos + 'º LUGAR', 'Tempo ' + fmt(R.t) + '  ·  +' + (gain / 10).toLocaleString('pt-BR') + ' moedas', pos === 1 ? 'Vitória' : 'Corrida'); }
   }
   const CP_HALF = 16; // distância máxima do eixo da pista para um ponto de passagem valer
   const fmt = (t) => { t = Math.max(0, t); return Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0'); };
@@ -283,11 +293,14 @@ export function createModes(ctx) {
     sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 12 } } }); return sb; }
   const cleanRoom = (r) => String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'GERAL';
   async function startNet(room) {
-    await proto(); const c = await client(), id = Math.random().toString(36).slice(2, 12), name = 'costarun2-' + ctx.mapa + '-' + cleanRoom(room);
-    const ch = c.channel(name, { config: { broadcast: { self: false } } }), NT = M.net = { ch, id, room: cleanRoom(room), sendT: 0, ok: false };
+    await proto(); const c = await client(), id = Math.random().toString(36).slice(2, 12), name = 'costarun3-' + cleanRoom(room); /* a sala não depende mais do mapa: quem chega depois é levado para o mapa de quem já estava */
+    const ch = c.channel(name, { config: { broadcast: { self: false } } }), NT = M.net = { ch, id, room: cleanRoom(room), sendT: 0, ok: false, j: Date.now(), troca: false };
     ch.on('broadcast', { event: 'p' }, ({ payload: p }) => { if (!p || typeof p.id !== 'string' || !Array.isArray(p.p) || p.p.length !== 7 || !p.p.every(Number.isFinite)) return; const k = p.id.slice(0, 16); let r = remotes.get(k);
+      if (typeof p.m === 'string' && p.m !== ctx.mapa) { if (!NT.troca) { NT.troca = true; const nm = String(p.n || 'Piloto').slice(0, 14); if (Number.isFinite(p.j) && p.j < NT.j) { ctx.toast(nm + ' já está na sala em outro mapa. Trocando para lá.', 3); setTimeout(() => ctx.trocaMapa(p.m, NT.room), 1200); } else ctx.toast(nm + ' entrou por outro mapa e está vindo para o seu.', 4); } return; }
       if (!r) { if (remotes.size >= 7) return; const col = /^#[0-9a-f]{6}$/i.test(p.c) ? p.c : '#888888'; r = { ...cloneCar(col), t: 0, tag: nameTag(String(p.n || 'PILOTO').slice(0, 14)), pos: new THREE.Vector3(p.p[0], p.p[1], p.p[2]), q: new THREE.Quaternion(p.p[3], p.p[4], p.p[5], p.p[6]).normalize(), v: 0 }; r.obj.position.copy(r.pos); r.obj.quaternion.copy(r.q); r.obj.add(r.tag); scene.add(r.obj); remotes.set(k, r); ctx.toast(String(p.n || 'Piloto').slice(0, 14) + ' entrou', 2.5); }
-      r.t = performance.now(); r.pos.set(p.p[0], p.p[1], p.p[2]); r.q.set(p.p[3], p.p[4], p.p[5], p.p[6]).normalize(); r.v = Number.isFinite(p.v) ? p.v : 0; });
+      r.t = performance.now(); r.pos.set(p.p[0], p.p[1], p.p[2]); r.q.set(p.p[3], p.p[4], p.p[5], p.p[6]).normalize(); r.v = Number.isFinite(p.v) ? p.v : 0; if (Number.isFinite(p.s)) r.s = p.s; });
+    ch.on('broadcast', { event: 'r' }, ({ payload: p }) => { if (!p || !Array.isArray(p.ids) || p.ids.length > 8 || !p.ids.every((x) => typeof x === 'string')) return; startNetRace(p.ids.map((x) => x.slice(0, 16)), String(p.n || 'Piloto').slice(0, 14)); });
+    ch.on('broadcast', { event: 'f' }, ({ payload: p }) => { if (!p || typeof p.id !== 'string' || !Number.isFinite(p.t)) return; const r = remotes.get(p.id.slice(0, 16)), R = M.race; if (r) r.done = true; if (R && R.net && !R.done) R.order.push('r'); ctx.toast(String(p.n || 'Piloto').slice(0, 14) + ' completou em ' + fmt(p.t), 3.5); });
     await new Promise((ok, no) => { const to = setTimeout(() => no(new Error('tempo esgotado')), 12000); ch.subscribe((st) => { if (st === 'SUBSCRIBED') { clearTimeout(to); ok(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(to); no(new Error('sem conexão com o servidor')); } }); });
     NT.ok = true; hud('ONLINE · SALA ' + NT.room, 'Só você por enquanto'); ctx.toast('Você está na sala ' + NT.room + '. Mande o convite.', 4);
   }
@@ -295,15 +308,16 @@ export function createModes(ctx) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(2.4, .6, 1); s.position.y = 2.1; s.renderOrder = 5; return s; }
   function updateNet(dt) {
     const NT = M.net; if (!NT || !NT.ok) return; NT.sendT -= dt; const veh = ctx.veh();
-    if (NT.sendT <= 0) { NT.sendT = .1; const t = veh.body.translation(), q = veh.body.rotation(), r = (v) => Math.round(v * 1000) / 1000; NT.ch.send({ type: 'broadcast', event: 'p', payload: { id: NT.id, n: prog.nome, c: '#' + ctx.car().paint.color.getHexString(), v: r(veh.fwd), p: [r(t.x), r(t.y), r(t.z), r(q.x), r(q.y), r(q.z), r(q.w)] } }); }
+    if (NT.sendT <= 0) { NT.sendT = .1; const t = veh.body.translation(), q = veh.body.rotation(), r = (v) => Math.round(v * 1000) / 1000; NT.ch.send({ type: 'broadcast', event: 'p', payload: { id: NT.id, m: ctx.mapa, j: NT.j, s: M.race && M.race.net ? Math.round(M.race.ps) : undefined, n: prog.nome, c: '#' + ctx.car().paint.color.getHexString(), v: r(veh.fwd), p: [r(t.x), r(t.y), r(t.z), r(q.x), r(q.y), r(q.z), r(q.w)] } }); }
     const now = performance.now(), k = 1 - Math.exp(-12 * dt); for (const [id, r] of remotes) { if (now - r.t > 5000) { scene.remove(r.obj); r.mat.dispose(); remotes.delete(id); continue; } r.obj.position.lerp(r.pos, k); r.obj.quaternion.slerp(r.q, k); r.ang = (r.ang || 0) - r.v * dt / .34; for (const w of r.spins) w.rotation.x = r.ang; }
+    $('bCorrida').style.display = !M.race || M.race.done ? 'block' : 'none'; if (M.race && !M.race.done) return;
     hud('ONLINE · SALA ' + NT.room, remotes.size ? (remotes.size + 1) + ' pilotos na sala' : 'Só você por enquanto');
   }
-  function stopNet() { const NT = M.net; M.net = null; for (const [, r] of remotes) { scene.remove(r.obj); r.mat.dispose(); } remotes.clear(); if (NT && sb) sb.removeChannel(NT.ch); }
+  function stopNet() { const NT = M.net; M.net = null; $('bCorrida').style.display = 'none'; for (const [, r] of remotes) { scene.remove(r.obj); r.mat.dispose(); } remotes.clear(); if (NT && sb) sb.removeChannel(NT.ch); }
 
   // ---------------------------------------------------------- ciclo
-  function stop() { clearNpcs(); stopNet(); if (arch) { scene.remove(arch); arch = null; } M.race = null; if (M.vida) ctx.siren(false); M.vida = null; M.mode = 'livre'; hud(''); $('count').style.display = 'none'; $('limite').style.display = 'none'; $('result').classList.remove('open'); }
+  function stop() { clearNpcs(); stopNet(); if (guia) guia.visible = false; if (arch) { scene.remove(arch); arch = null; } M.race = null; if (M.vida) ctx.siren(false); M.vida = null; M.mode = 'livre'; hud(''); $('count').style.display = 'none'; $('limite').style.display = 'none'; $('result').classList.remove('open'); }
   async function start(mode, arg) { stop(); M.mode = mode; M.t = 0; if (mode === 'corrida') await startRace(); else if (mode === 'vida') await startVidaOpen(false); else if (mode === 'livre') await startVidaOpen(true); else if (mode === 'online') await startNet(arg); }
   function update(dt, inp) { M.t += dt; if (M.race) updateRace(dt, inp); if (M.vida) vidaOpen(dt, M.vida); if (M.net) updateNet(dt); }
-  return { start, stop, update, cleanRoom, get mode() { return M.mode; }, get room() { return M.net ? M.net.room : ''; }, get state() { return M; }, npcs, graph: OW };
+  return { start, stop, update, cleanRoom, netRace, get mode() { return M.mode; }, get room() { return M.net ? M.net.room : ''; }, get state() { return M; }, npcs, graph: OW };
 }

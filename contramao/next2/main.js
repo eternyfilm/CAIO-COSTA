@@ -439,9 +439,11 @@ async function dress() {
       if (t < .3) L.fern.push({ ...it, s: it.s * 1.7 }); else if (t < .5) L.roo.push({ ...it, s: it.s * 1.8 }); else if (t < .78) (t < .64 ? L.bushA : L.bushB).push({ ...it, y: y - .55 * it.s * .55 - .15, s: it.s * .55 }); else if (t < .86) L.rock9.push({ ...it, y: y - .2, s: 6 + t * 8 }); else if (t < .93 && off < -(WIDE + 6)) L.quiver.push({ ...it, y: y - .2, s: 2.6 + t * 1.5 }); }
   }
   const keep = QUAL[opt.q].veg; for (const k of ['roo', 'fern', 'quiver', 'treeA', 'treeB', 'bushA', 'bushB', 'rock9']) L[k] = L[k].filter((p, i) => h2(i, 77) < keep);
-  for (const p of L.bould) world.createCollider(RAPIER.ColliderDesc.ball(p.s * .16).setTranslation(p.x, p.y + p.s * .08, p.z));
-  for (const p of [...L.treeA, ...L.treeB]) world.createCollider(RAPIER.ColliderDesc.cylinder(1.5, .14 * p.s).setTranslation(p.x, p.y + 1.5, p.z));
-  for (const p of [...L.face1, ...L.face2, ...L.cliff]) world.createCollider(RAPIER.ColliderDesc.ball(1.05 * p.s).setTranslation(p.x, p.y + .5 * p.s, p.z).setFriction(.1));
+  // Nenhuma pedra, árvore ou paredão pode ter corpo físico dentro da pista: a esfera de um paredão ao lado invadia a faixa e virava uma parede invisível (Serra no metro 3389, Mirante em três pontos).
+  const livre = (p, r) => locate(p.x, p.z).dist > HALF + 1.4 + r;
+  for (const p of L.bould) if (livre(p, p.s * .16)) world.createCollider(RAPIER.ColliderDesc.ball(p.s * .16).setTranslation(p.x, p.y + p.s * .08, p.z));
+  for (const p of [...L.treeA, ...L.treeB]) if (livre(p, .14 * p.s)) world.createCollider(RAPIER.ColliderDesc.cylinder(1.5, .14 * p.s).setTranslation(p.x, p.y + 1.5, p.z));
+  for (const p of [...L.face1, ...L.face2, ...L.cliff]) if (livre(p, 1.05 * p.s)) world.createCollider(RAPIER.ColliderDesc.ball(1.05 * p.s).setTranslation(p.x, p.y + .5 * p.s, p.z).setFriction(.1));
   const A1 = '../next/assets/';
   await Promise.all([place(A1 + 'namaqualand_cliff_01.glb', L.cliff), place(A1 + 'rock_face_01.glb', L.face1), place(A1 + 'rock_face_02.glb', L.face2), place(A1 + 'rock_07.glb', L.rock7, { cast: false }), place(A1 + 'rock_09.glb', L.rock9, { cast: false, small: true }), place(A1 + 'namaqualand_boulders_01.glb', L.bould),
     place(A1 + 'wild_rooibos_bush.glb', L.roo, { cast: false, small: true }), place(A1 + 'fern_02.glb', L.fern, { cast: false, small: true }), place(A1 + 'quiver_tree_02.glb', L.quiver),
@@ -604,7 +606,7 @@ function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clear
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite da via e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
 const AICFG = { dens: store.get('aiDens', 1), agr: store.get('aiAgr', 1), pol: store.get('aiPol', 2), frota: store.get('aiFrota', 0) };
-const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, open: OW, gltf, city: IS_CITY ? CITY : null, quality: opt.q, cfg: () => AICFG, night: () => NIGHT_U.value > .5, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
+const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, pose: (x, y, z, yaw) => { const b = veh.body; b.setTranslation({ x, y, z }, true); b.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); veh.gear = 1; camSnap = true; }, trocaMapa: (m, sala) => { if (MAPS[m]) location.href = location.pathname + '?sala=' + encodeURIComponent(sala) + '&mapa=' + m; }, mapa: opt.mapa, open: OW, gltf, city: IS_CITY ? CITY : null, quality: opt.q, cfg: () => AICFG, night: () => NIGHT_U.value > .5, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
   loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
@@ -620,13 +622,15 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { i
 addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyQ') setSeta(1); if (e.code === 'KeyE') setSeta(-1); if (e.code === 'KeyX') shift(1); if (e.code === 'KeyZ') shift(-1); if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } if (e.code === 'KeyL') cycleFarol(); if (e.code === 'KeyH') setSeta(2); if (e.code === 'KeyV') toggleRetro(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 // volante na tela: gira com o dedo (o ângulo do toque em volta do centro vira a direção, proporcional) e volta sozinho ao soltar
-{ // Volante por toque: arrastar o dedo para os lados, a partir de onde ele encostou, em qualquer ponto da área. 58 px já é volante todo.
-  // Antes o jogo media o ângulo do dedo em volta do centro do volante: arrastar de lado na metade de baixo virava para o lado contrário, e perto do centro quase não respondia.
-  const z = $('steerZone'), R = 58; let id = null, x0 = 0;
+{ // Volante por toque. Dedo no aro do volante: gira com o dedo, como um volante de verdade (50 graus de dedo já é volante todo).
+  // Dedo no miolo ou fora do volante: arrastar para os lados (58 px = volante todo), porque ali o ângulo em volta do centro não diz nada.
+  const z = $('steerZone'), wheel = $('volante'), R = 58, FULL = .87; let id = null, x0 = 0, gira = false, last = 0, acc = 0;
+  const geo = (e) => { const r = wheel.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); return { a: Math.atan2(dy, dx), d: Math.hypot(dx, dy) / (r.width / 2) }; };
   const end = (e) => { if (e.pointerId !== id) return; id = null; pad.steer = 0; pad.steerOn = false; };
-  z.addEventListener('pointerdown', (e) => { e.preventDefault(); if (id !== null) return; id = e.pointerId; x0 = e.clientX; pad.steer = 0; pad.steerOn = true; try { z.setPointerCapture(id); } catch (err) {} audioOn(); });
-  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let d = e.clientX - x0; if (d > R) { x0 = e.clientX - R; d = R; } else if (d < -R) { x0 = e.clientX + R; d = -R; } /* a âncora acompanha o dedo: ao voltar, o volante responde no primeiro pixel */
-    const m = Math.max(0, Math.abs(d) - 3) / (R - 3); pad.steer = -Math.sign(d) * m; });
+  z.addEventListener('pointerdown', (e) => { e.preventDefault(); if (id !== null) return; id = e.pointerId; const g = geo(e); gira = g.d > .32 && g.d < 1.3; last = g.a; acc = 0; x0 = e.clientX; pad.steer = 0; pad.steerOn = true; try { z.setPointerCapture(id); } catch (err) {} audioOn(); });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return;
+    if (gira) { const g = geo(e); if (g.d < .15) { last = g.a; return; } let d = g.a - last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; last = g.a; acc = clamp(acc + d, -FULL, FULL); const v = acc / FULL; pad.steer = -Math.sign(v) * Math.max(0, Math.abs(v) - .03) / .97; return; }
+    let d = e.clientX - x0; if (d > R) { x0 = e.clientX - R; d = R; } else if (d < -R) { x0 = e.clientX + R; d = -R; } pad.steer = -Math.sign(d) * Math.max(0, Math.abs(d) - 3) / (R - 3); });
   for (const ev of ['pointerup', 'pointercancel']) z.addEventListener(ev, end); }
 // setas (pisca): ligam no toque, piscam no painel e no carro, e desligam sozinhas depois da curva
 const seta = { on: 0, t: 0, turned: false, lamps: null }; // on: 1 esquerda, -1 direita, 2 pisca-alerta
@@ -647,7 +651,7 @@ function carLamps() { if (!glowTex) { const cv = document.createElement('canvas'
   for (const sx of [-1, 1]) { mk('freio', [3.2, .1, .07], cx + sx * xR, yR, 1, .4); mk('re', [1.8, 1.8, 2], cx + sx * xR * .62, yR - H * .04, 1, .2); mk('farol', [1.25, 1.2, 1.05], cx + sx * xF, yF, -1, .24); mk('seta', [3.4, 1.3, .04], cx + sx * xR * 1.12, yR, 1, .3, sx); mk('seta', [3.4, 1.3, .04], cx + sx * xF * 1.14, yF, -1, .3, sx); }
   car.position.copy(p0); car.quaternion.copy(q0); car.updateMatrixWorld(true);
   return G; }
-function updateSeta(dt, inp) { $('volante').style.transform = 'rotate(' + (-steerIn * 135).toFixed(1) + 'deg)';
+function updateSeta(dt, inp) { $('volante').style.transform = 'rotate(' + (-steerIn * 105).toFixed(1) + 'deg)';
   if (!seta.lamps || seta.lamps.parent !== CAR.car) { if (seta.lamps && seta.lamps.parent) seta.lamps.parent.remove(seta.lamps); seta.lamps = carLamps(); CAR.car.add(seta.lamps); } seta.lamps.visible = state === 'play'; seta.lamps.position.y = ofi.h; /* na tela inicial e na garagem o carro fica de luz apagada */
   if (seta.on && seta.on !== 2) { seta.t += dt; if (Math.abs(steerIn) > .45 && Math.sign(steerIn) === seta.on) seta.turned = true; else if (seta.turned && Math.abs(steerIn) < .08) setSeta(seta.on); } else if (seta.on === 2) seta.t += dt;
   const lit = seta.on && seta.t % .7 < .35, braking = inp && ((inp.brake && !veh.reverse) || inp.hb), on = farol.n > 0;
@@ -726,13 +730,15 @@ drawSync(); syncPull(); document.addEventListener('visibilitychange', () => { if
 // multiplayer: sala por código; o convite é o link desta página com a sala e o mapa
 const newRoom = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 const inviteUrl = (room) => location.origin + location.pathname + '?sala=' + room + '&mapa=' + opt.mapa;
-$('hMulti').addEventListener('click', () => { if (!$('oSala').value) $('oSala').value = newRoom(); $('oMapa').textContent = 'Mapa: ' + MAPS[opt.mapa].name; $('online').classList.add('open'); });
+$('hMulti').addEventListener('click', () => { $('oMapa').textContent = 'Mapa: ' + MAPS[opt.mapa].name; $('online').classList.add('open'); });
 $('oSala').addEventListener('input', () => { $('oSala').value = modes.cleanRoom($('oSala').value).replace(/^GERAL$/, ''); });
-$('oFechar').addEventListener('click', () => $('online').classList.remove('open')); $('oEntrar').addEventListener('click', () => play('online', $('oSala').value || newRoom()));
+$('oFechar').addEventListener('click', () => $('online').classList.remove('open')); $('oEntrar').addEventListener('click', () => { if (!$('oSala').value) { toast('Digite o código que seu amigo mandou, ou toque em Criar sala nova', 3.5); $('oSala').focus(); return; } play('online', $('oSala').value); });
+$('oCriar').addEventListener('click', () => { const r = newRoom(); $('oSala').value = r; play('online', r); });
+$('bCorrida').addEventListener('click', (e) => { e.preventDefault(); if (!modes.netRace()) toast('Já tem uma corrida em andamento', 2); });
 async function copyInvite(room) { const url = inviteUrl(room); try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Costa Run', text: 'Entra na minha sala do Costa Run', url }); return; } await navigator.clipboard.writeText(url); toast('Convite copiado: ' + url, 4); } catch (e) { if (e && e.name === 'AbortError') return; prompt('Copie o convite:', url); } }
 $('oConvite').addEventListener('click', () => { if (!$('oSala').value) $('oSala').value = newRoom(); copyInvite(modes.cleanRoom($('oSala').value)); });
 $('mConvite').addEventListener('click', () => { if (modes.room) copyInvite(modes.room); else toast('Convite só vale no Multiplayer. Volte ao início e abra Multiplayer.', 4); });
-$('rDeNovo').addEventListener('click', () => play(modes.mode)); $('rInicio').addEventListener('click', goHome);
+$('rDeNovo').addEventListener('click', () => { if (modes.mode === 'online') { $('result').classList.remove('open'); modes.netRace(); } else play(modes.mode); }); $('rInicio').addEventListener('click', goHome);
 if (qs.get('sala')) { $('oSala').value = modes.cleanRoom(qs.get('sala')); $('oMapa').textContent = 'Mapa: ' + MAPS[opt.mapa].name; $('oTitulo').textContent = 'Você foi convidado'; $('online').classList.add('open'); }
 $('perfil').addEventListener('click', () => { const n = prompt('Seu nome de piloto', prog.nome); if (n && n.trim()) { prog.nome = n.trim().slice(0, 14).toUpperCase(); store.set('nome', prog.nome); drawProfile(); } });
 for (const hex of ['#aeb1b5', '#f2f2ee', '#101114', '#3a3d42', '#ffd400', '#c1121f', '#1f4fa8', '#2f6b3a']) { const b = document.createElement('button'); b.style.background = hex; b.setAttribute('aria-label', 'Cor ' + hex); b.addEventListener('click', () => { CAR.paint.color.set(hex); store.set('cor.' + CAR.id, hex); }); $('gCores').appendChild(b); }
