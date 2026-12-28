@@ -535,7 +535,7 @@ let sirenNode = null;
 function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clearInterval(sirenNode.i); sirenNode = null; } return; } if (sirenNode || !opt.som) return; const A = window.AudioContext || window.webkitAudioContext; siren.ctx = siren.ctx || new A(); const c = siren.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; g.gain.value = .035; o.connect(g).connect(c.destination); o.start(); let hi = false; sirenNode = { o, i: setInterval(() => { hi = !hi; o.frequency.setTargetAtTime(hi ? 960 : 700, c.currentTime, .08); }, 420) }; } catch (e) {} }
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
-const AICFG = { dens: store.get('aiDens', 1), agr: store.get('aiAgr', 1), pol: store.get('aiPol', 2) };
+const AICFG = { dens: store.get('aiDens', 1), agr: store.get('aiAgr', 1), pol: store.get('aiPol', 2), frota: store.get('aiFrota', 0) };
 const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, open: OW, gltf, city: IS_CITY ? CITY : null, quality: opt.q, cfg: () => AICFG, night: () => NIGHT_U.value > .5, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
   loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
@@ -602,6 +602,7 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   for (const [key, label, min, max] of TUNE) { const row = document.createElement('label'), sp = document.createElement('span'), r = document.createElement('input'); sp.textContent = label; r.type = 'range'; r.min = min; r.max = max; r.step = .01; r.value = veh.tune[key]; r.addEventListener('input', () => { opt.tune[key] = +r.value; store.set('tune.' + opt.perfil, opt.tune); applyTune(); }); row.append(sp, r); box.appendChild(row); }
   $('rowIr').style.display = IS_OPEN ? '' : 'none'; if (IS_OPEN) chips($('mIr'), MAPS[opt.mapa].spots.map((p) => [p[0], p[1]]), '', (k) => { const sp = MAPS[opt.mapa].spots.find((p) => p[0] === k), p = OW.pose(sp[2], sp[3]); if (!p) return; OW.warm(p.x, p.z); veh.body.setTranslation({ x: p.x, y: p.y, z: p.z }, true); veh.body.setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }, true); veh.body.setLinvel({ x: 0, y: 0, z: 0 }, true); veh.body.setAngvel({ x: 0, y: 0, z: 0 }, true); camSnap = true; $('menu').classList.remove('open'); toast(sp[1], 2); });
   chips($('mDens'), [[0, 'Pouco'], [1, 'Normal'], [2, 'Intenso']], AICFG.dens, (k) => { AICFG.dens = +k; store.set('aiDens', +k); refreshMenu(); });
+  chips($('mFrota'), [[0, 'Realista'], [1, 'Completa']], AICFG.frota, (k) => { AICFG.frota = +k; store.set('aiFrota', +k); refreshMenu(); toast(+k ? 'Frota completa: inclui os modelos antigos de reserva' : 'Frota realista: só os modelos detalhados', 2.4); });
   chips($('mAgr'), [[0, 'Calmos'], [1, 'Normais'], [2, 'Agressivos']], AICFG.agr, (k) => { AICFG.agr = +k; store.set('aiAgr', +k); refreshMenu(); });
   chips($('mPol'), [[0, 'Desligada'], [1, 'Fácil'], [2, 'Normal'], [3, 'Difícil']], AICFG.pol, (k) => { AICFG.pol = +k; store.set('aiPol', +k); refreshMenu(); });
   chips($('mCambio'), [['a', 'Automático'], ['m', 'Manual']], veh && veh.manual ? 'm' : 'a', (k) => { veh.manual = k === 'm'; refreshMenu(); });
@@ -652,6 +653,18 @@ function engWave(ctx, cyl) { // espectro em múltiplos da frequência do CICLO (
   for (let k = 1; k < N; k++) { const o = k / cyl; let a = .1 / (1 + o * o); if (k % cyl === 0) a = 1 / o ** 1.1; else if (2 * k % cyl === 0) a = .45 / o;
     a *= .6 + .8 * rnd(); const ph = rnd() * 6.283; re[k] = a * Math.cos(ph); im[k] = a * Math.sin(ph); }
   return ctx.createPeriodicWave(re, im); }
+// ---- motor por gravações: uma marcha lenta e três faixas de giro, com e sem carga. Cada trecho toca em loop e o tom acompanha a rotação real
+// (velocidade = rpm do jogo / rpm em que o trecho foi gravado). Entre faixas vizinhas e entre carga e alívio a mistura é de potência constante.
+const ENG_PROF = { m3: { dir: 'som/motor/', idle: ['altezza_lenta', 1114], carga: [['m3_carga_baixa', 1645], ['m3_carga_media', 4700], ['m3_carga_alta', 6590]], solto: [['m3_solto_baixa', 1600], ['m3_solto_media', 4750], ['m3_solto_alta', 5290]] } }, engBuf = new Map();
+function stopEng() { if (!au.smp) return; for (const l of [au.smp.idle, ...au.smp.carga, ...au.smp.solto]) { try { l.s.stop(); } catch (e) {} l.g.disconnect(); } au.smp = null; }
+async function engProfile(key) { // key nulo: carro sem motor a combustão
+  if (au.prof === key) return; au.prof = key; const tok = ++au.tok; stopEng(); popT = 0; if (!key) return;
+  const P = ENG_PROF[key], names = [P.idle, ...P.carga, ...P.solto];
+  try { const bufs = await Promise.all(names.map(async ([n]) => { let b = engBuf.get(n); if (!b) { const r = await fetch(url(P.dir + n + '.wav')); if (!r.ok) throw new Error(n); b = await au.ctx.decodeAudioData(await r.arrayBuffer()); engBuf.set(n, b); } return b; }));
+    if (tok !== au.tok) return; // carregamento atrasado de um carro que já foi trocado
+    const L = names.map(([n, ref], i) => { const s = au.ctx.createBufferSource(), g = au.ctx.createGain(); s.buffer = bufs[i]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(au.eng); s.start(0, Math.random() * bufs[i].duration); return { s, g, ref }; });
+    au.smp = { idle: L[0], carga: L.slice(1, 1 + P.carga.length), solto: L.slice(1 + P.carga.length) };
+  } catch (e) { if (tok === au.tok) au.prof = 'falhou'; /* sem as gravações, o sintetizador antigo continua valendo */ } }
 function audioOn() {
   if (au) { if (au.ctx && au.ctx.state !== 'running') au.ctx.resume(); return; }
   try {
@@ -661,12 +674,12 @@ function audioOn() {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ctx.destination); const master = G(opt.som ? 1 : 0, comp);
     const buf = ctx.createBuffer(1, sr * 2, sr), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const noise = (type, f, q, to) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; const gn = G(0, to), flt = F(type, f, q, 0, gn); s.connect(flt); s.start(0, Math.random() * 2); return { flt, gn }; };
-    const out = G(0, master), lp = F('lowpass', 600, .8, 0, out);
+    const eng = G(1, master), out = G(0, eng), lp = F('lowpass', 600, .8, 0, out); // barramento do motor, separado de pneus, vento e rodagem
     const f1 = F('peaking', 140, 1.4, 8, F('peaking', 520, 2, 4, F('peaking', 2300, 2.5, 1, lp))); // ressonâncias FIXAS do escape: o tom sobe, o timbre do cano fica
     const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(1.8 * x + .35 * x * x); } sh.curve = cv; sh.oversample = '2x'; sh.connect(f1);
     const drive = G(.4, sh), osc = ctx.createOscillator(), osc2 = ctx.createOscillator(); osc.connect(drive); osc2.detune.value = 9; osc2.connect(G(.6, drive)); osc.start(); osc2.start();
     const rasp = noise('bandpass', 1700, .7, f1), raspAmt = G(0); osc.connect(raspAmt); raspAmt.connect(rasp.gn.gain); // ruído pulsando no ritmo das explosões
-    au = { ctx, master, out, lp, drive, osc, osc2, raspAmt, pop: noise('bandpass', 260, 1.2, master), tire: noise('bandpass', 1150, 7, master), wind: noise('bandpass', 500, .6, master), road: noise('lowpass', 180, .4, master), cyl: 0 };
+    au = { ctx, master, eng, smp: null, prof: undefined, tok: 0, out, lp, drive, osc, osc2, raspAmt, pop: noise('bandpass', 260, 1.2, master), tire: noise('bandpass', 1150, 7, master), wind: noise('bandpass', 500, .6, master), road: noise('lowpass', 180, .4, master), cyl: 0 };
   } catch (e) { au = {}; } }
 function audioFrame(dt, now, veh, inp, CAR, opt, k01, state) {
   if (!au || !au.ctx) return; const tt = au.ctx.currentTime, on = state === 'play' ? 1 : 0, S = (p, v, tc) => p.setTargetAtTime(v, tt, tc);
@@ -677,7 +690,12 @@ function audioFrame(dt, now, veh, inp, CAR, opt, k01, state) {
   const load = au.load = lerp(au.load || 0, thr * clamp(.3 + cam.aLong / 6, .3, 1), 1 - Math.exp(-5 * dt)), vol = [0, .45, 1, 1.5][opt.motor];
   S(au.master.gain, opt.som ? 1 : 0, .05); S(au.osc.frequency, f, .045); S(au.osc2.frequency, f, .045);
   S(au.drive.gain, .3 + .6 * load, .06); S(au.lp.frequency, 300 + 650 * r + load * (700 + 1700 * r), .08); S(au.raspAmt.gain, .16 * load * r, .06);
-  S(au.out.gain, on * vol * (.035 + .085 * load + .015 * r) * cut * lim, .05);
+  engProfile(ev ? null : 'm3'); const smp = au.smp; if (ev) popT = 0;
+  S(au.out.gain, smp || ev ? 0 : on * vol * (.035 + .085 * load + .015 * r) * cut * lim, .05); // elétrico: sem osciladores, sem combustão, sem estouros; com gravações, o sintetizador se cala
+  if (smp) { const rpm = Math.max(600, veh.rpm), gC = Math.sin(thr * 1.5708), gS = Math.cos(thr * 1.5708), base = on * vol * cut * lim; let gi = 0;
+    const mix = (arr, lvl) => { const refs = [smp.idle.ref, ...arr.map((l) => l.ref)]; let i = 0; while (i < refs.length - 2 && rpm >= refs[i + 1]) i++; const t = clamp(Math.log(rpm / refs[i]) / Math.log(refs[i + 1] / refs[i]), 0, 1), a = Math.cos(t * 1.5708), b = Math.sin(t * 1.5708);
+      arr.forEach((l, k) => { S(l.g.gain, (k + 1 === i ? a : k === i ? b : 0) * lvl, .045); S(l.s.playbackRate, clamp(rpm / l.ref, .35, 2.4), .04); }); if (i === 0) gi += a * lvl; };
+    mix(smp.carga, base * gC * (.5 + .5 * load) * .95); mix(smp.solto, base * gS * .5); S(smp.idle.g.gain, gi, .045); S(smp.idle.s.playbackRate, clamp(rpm / smp.idle.ref, .5, 2), .04); }
   if (thrPrev && !inp.gas && r > .55) popT = .6; thrPrev = inp.gas; if (popT > 0) { popT -= dt; if (on && Math.random() < dt * 9) { au.pop.gn.gain.setValueAtTime(.14 * Math.min(1, vol), tt); au.pop.gn.gain.exponentialRampToValueAtTime(.001, tt + .05); } }
   S(au.tire.gn.gain, on * .12 * clamp((Math.abs(veh.slip) - .25) * 2, 0, 1) * Math.min(1, veh.speed / 8), .06); S(au.tire.flt.frequency, 950 + 500 * k01, .1);
   S(au.wind.gn.gain, on * .22 * k01 ** 1.6, .1); S(au.wind.flt.frequency, 380 + 1500 * k01, .1); S(au.road.gn.gain, on * .3 * Math.min(1, veh.speed / 35), .1); S(au.road.flt.frequency, 120 + 260 * k01, .1); }
