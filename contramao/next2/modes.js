@@ -12,27 +12,48 @@ export function createModes(ctx) {
   const hud = (a, b = '') => { $('mLinha').textContent = a; $('mSub').textContent = b; $('modeHud').style.display = a || b ? 'block' : 'none'; };
 
   // ---------------------------------------------------------- carros dos outros
-  // frota do trânsito: 17 modelos low poly (Kenney Car Kit, CC0). [arquivo, peso no sorteio, tipo]. Tipos: 0 carro, 1 utilitário pesado, 2 emergência, 3 esportivo
-  const FLEET = [['hatchback-sports', 28, 0], ['sedan', 22, 0], ['suv', 12, 0], ['suv-luxury', 8, 0], ['taxi', 7, 0], ['sedan-sports', 8, 3], ['truck', 3, 1], ['van', 2, 1], ['delivery', 2, 1], ['delivery-flat', 1, 1], ['truck-flat', 1, 1], ['garbage-truck', 1, 1], ['race', 2, 3], ['ambulance', 1.5, 2], ['firetruck', 1, 2], ['tractor', .5, 1], ['police', 0, 0]];
-  const TINTS = [[1, 1, 1], [1, 1, 1], [.8, .85, .96], [.96, .86, .8], [.66, .66, .69], [1, .95, .82]], FSC = 1.32;
-  async function proto() { if (!M.proto) { const [P, ...G] = await Promise.all([ctx.loadNpc(), ...FLEET.map((f) => ctx.gltf('transito/' + f[0] + '.glb'))]); let shared = null; M.fleet = {};
-      G.forEach((g, i) => { const car = g.scene, wrap = new THREE.Group(), spins = []; car.scale.setScalar(FSC); car.rotation.y = Math.PI; wrap.add(car); let base = null;
-        car.traverse((o) => { if (o.isMesh) { o.castShadow = true; base = base || o.material; if (o.material.map) { if (!shared) shared = o.material.map; else if (o.material.map !== shared) { o.material.map.dispose(); o.material.map = shared; } } } if (/^wheel/.test(o.name)) o.userData.spin = true; });
-        wrap.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(wrap, true), wb = new THREE.Box3(); car.traverse((o) => { if (o.userData.spin && wb.isEmpty()) wb.setFromObject(o, true); });
-        const mats = TINTS.map((t) => { const m = base.clone(); m.color.setRGB(t[0], t[1], t[2]); return m; }); // todos os modelos usam a mesma textura de cores: um material por tom serve para a frota inteira
-        M.fleet[FLEET[i][0]] = { wrap, base, mats, hl: (bb.max.z - bb.min.z) / 2, hw: (bb.max.x - bb.min.x) / 2, h: bb.max.y, wr: wb.isEmpty() ? .34 : (wb.max.y - wb.min.y) / 2, type: FLEET[i][2] }; });
-      M.proto = P; M.fleetW = FLEET.reduce((a, f) => a + f[1], 0); } return M.proto; }
+  // ---------------------------------------------------------- frota do trânsito, descrita em transito/frota.json
+  // Cada veículo tem um modelo de longe (low poly, provisório) e pode ter um realista de perto; a IA dirige o veículo, qualquer que seja o modelo.
+  const TYPES = { carro: 0, pesado: 1, emergencia: 2, esportivo: 3, policia: 0 }, FSC = 1.32;
+  // cores sorteadas pela frequência das ruas: branco, prata, preto e cinza dominam
+  const PAINTS = [[0xf1f1ee, 26], [0xb9bcc0, 22], [0x17181b, 16], [0x6c7076, 14], [0xa3161c, 7], [0x1f4f9c, 6], [0x14233f, 3], [0xb8a98a, 3], [0x5a1220, 2], [0x2c4a32, 1]], PAINT_W = PAINTS.reduce((a, p) => a + p[1], 0);
+  const pickPaint = () => { let r = Math.random() * PAINT_W, i = 0; while (i < PAINTS.length - 1 && r > PAINTS[i][1]) { r -= PAINTS[i][1]; i++; } return PAINTS[i][0]; };
+  const yawOf = { '+z': Math.PI, '-z': 0, '+x': Math.PI / 2, '-x': -Math.PI / 2 };
+  // matiz dominante da lataria de um modelo low poly: lê a textura de cores nos vértices da carroceria
+  function bodyHue(car, tex) { try { const im = tex.image, cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 64, 64); const px = g.getImageData(0, 0, 64, 64).data, hist = new Float32Array(24);
+      car.traverse((o) => { if (!o.isMesh || /wheel/.test(o.name) || !o.geometry.attributes.uv) return; const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = Math.min(63, Math.max(0, Math.floor((uv.getX(i) % 1 + 1) % 1 * 64))), v = Math.min(63, Math.max(0, Math.floor((uv.getY(i) % 1 + 1) % 1 * 64))), q = (v * 64 + u) * 4, r = px[q] / 255, gg = px[q + 1] / 255, b = px[q + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn; if (d / (mx || 1) < .35 || mx < .3) continue; const h = (mx === r ? ((gg - b) / d + 6) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4) / 6; hist[Math.floor(h * 24) % 24]++; } });
+      let bi = 0; for (let i = 1; i < 24; i++) if (hist[i] > hist[bi]) bi = i; return hist[bi] ? (bi + .5) / 24 : -1; } catch (e) { return -1; } }
+  const paintMats = new Map();
+  // material que troca só a cor da lataria (pelo matiz), preservando vidros, rodas, faróis e detalhes do modelo
+  function paintMat(base, hue, color) { const key = base.uuid + '|' + hue.toFixed(3) + '|' + color; let m = paintMats.get(key); if (m) return m; m = base.clone(); const c = new THREE.Color(color);
+    m.onBeforeCompile = (sh) => { sh.uniforms.uPaint = { value: c }; sh.uniforms.uHue = { value: hue }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPaint; uniform float uHue;').replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 q=diffuseColor.rgb; float mx=max(q.r,max(q.g,q.b)), mn=min(q.r,min(q.g,q.b)), d=mx-mn, h=0.; if(d>1e-4){ h=mx==q.r?mod((q.g-q.b)/d+6.,6.):(mx==q.g?(q.b-q.r)/d+2.:(q.r-q.g)/d+4.); h/=6.; }
+        float hd=abs(h-uHue); hd=min(hd,1.-hd); float k=smoothstep(.2,.4,d/max(mx,1e-3))*(1.-smoothstep(.07,.11,hd)); diffuseColor.rgb=mix(q,uPaint*mix(.62,1.12,mx),k); }`); };
+    m.customProgramCacheKey = () => 'pintura'; paintMats.set(key, m); return m; }
+  function prepModel(scene, yaw, len, scale) { const car = scene, wrap = new THREE.Group(); car.rotation.y = yaw; car.updateMatrixWorld(true); const b0 = new THREE.Box3().setFromObject(car, true), k = len ? len / Math.max(.1, b0.max.z - b0.min.z) : scale; car.scale.setScalar(k); wrap.add(car);
+    car.traverse((o) => { if (o.isMesh) o.castShadow = true; if (/wheel|roda|tire|tyre|pneu/i.test(o.name) && !o.parent.userData.spin) o.userData.spin = true; });
+    wrap.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(wrap, true), wb = new THREE.Box3(); car.traverse((o) => { if (o.userData.spin && wb.isEmpty()) wb.setFromObject(o, true); }); car.position.y -= bb.min.y; car.position.x -= (bb.min.x + bb.max.x) / 2; car.position.z -= (bb.min.z + bb.max.z) / 2;
+    return { wrap, hl: (bb.max.z - bb.min.z) / 2, hw: (bb.max.x - bb.min.x) / 2, h: bb.max.y - bb.min.y, wr: wb.isEmpty() ? .34 : Math.max(.15, (wb.max.y - wb.min.y) / 2), sd: Math.abs(yaw) > 1.6 ? -1 : 1 }; }
+  async function proto() { if (!M.proto) { const man = await (await fetch(new URL('transito/frota.json', import.meta.url))).json(), V = man.veiculos, load = (f) => f ? ctx.gltf('transito/' + f).catch(() => null) : null;
+      const [P, far, near] = await Promise.all([ctx.loadNpc(), Promise.all(V.map((v) => load(v.longe))), Promise.all(V.map((v) => load(v.perto)))]); let shared = null; M.fleet = []; M.nearD = man.distanciaPerto || 90;
+      V.forEach((v, i) => { if (!far[i] && !near[i]) return; const F = { id: v.id, peso: v.peso || 0, type: TYPES[v.tipo] || 0, policia: v.tipo === 'policia', pintar: !!v.pintar };
+        if (far[i]) { const g = far[i].scene; let base = null; g.traverse((o) => { if (o.isMesh) { base = base || o.material; if (o.material.map) { if (!shared) shared = o.material.map; else if (o.material.map !== shared && o.material.map.image && shared.image && o.material.map.image.width === shared.image.width) { o.material.map.dispose(); o.material.map = shared; } } } }); // a frota low poly divide uma única textura
+          F.far = prepModel(g, yawOf[v.frenteLonge || '+z'], 0, v.comprimento && !near[i] ? 0 : FSC); if (v.comprimento && !near[i]) F.far = prepModel(g, yawOf[v.frenteLonge || '+z'], v.comprimento, 0); F.far.base = base; F.far.hue = v.pintar && base && base.map ? bodyHue(g, base.map) : -1; }
+        if (near[i]) { F.near = prepModel(near[i].scene, yawOf[v.frente || '-z'] ?? 0, v.comprimento || (F.far ? F.far.hl * 2 : 4.2), 0); F.near.paintRe = v.pintura ? new RegExp(v.pintura, 'i') : null; }
+        M.fleet.push(F); });
+      M.proto = P; M.fleetW = M.fleet.reduce((a, f) => a + f.peso, 0); } return M.proto; }
   function cloneCar(color) {
     const P = M.proto, obj = P.car.clone(true), mat = P.paint.clone(); mat.color.set(color); const spins = [];
     obj.traverse((o) => { if (o.isMesh && o.material === P.paint) o.material = mat; if (o.userData.spin) spins.push(o); });
     return { obj, spins, mat, hl: 2.25, hw: .9, h: 1.4, wr: .34, type: 0, sd: 1 };
   }
-  function cloneFleet(name) { if (!name) { let r = Math.random() * M.fleetW, i = 0; while (i < FLEET.length - 2 && r > FLEET[i][1]) { r -= FLEET[i][1]; i++; } name = FLEET[i][0]; }
-    const F = M.fleet[name], obj = F.wrap.clone(true), mat = name === 'police' || F.type === 2 ? F.mats[0] : F.mats[Math.floor(Math.random() * F.mats.length)], spins = [];
-    obj.traverse((o) => { if (o.isMesh) o.material = mat; if (o.userData.spin) spins.push(o); });
-    return { obj, spins, mat: { dispose() {} }, hl: F.hl, hw: F.hw, h: F.h, wr: F.wr, type: F.type, model: name, sd: -1 }; }
+  function cloneFleet(policia) { let F = null; if (policia) F = M.fleet.find((f) => f.policia); if (!F) { let r = Math.random() * M.fleetW; for (const f of M.fleet) { if (f.peso <= 0) continue; F = f; if (r <= f.peso) break; r -= f.peso; } }
+    const obj = new THREE.Group(), spins = [], own = [], color = pickPaint(), D = F.near || F.far; let far = null, near = null;
+    if (F.far) { far = F.far.wrap.clone(true); const mat = F.pintar && F.far.hue >= 0 ? paintMat(F.far.base, F.far.hue, color) : null; far.traverse((o) => { if (o.isMesh && mat) o.material = mat; if (o.userData.spin) spins.push([o, F.far.sd / F.far.wr]); }); obj.add(far); }
+    if (F.near) { near = F.near.wrap.clone(true); const cache = new Map(); near.traverse((o) => { if (o.isMesh && F.pintar && F.near.paintRe && F.near.paintRe.test(o.material.name)) { let m = cache.get(o.material); if (!m) { m = o.material.clone(); m.color.set(color); cache.set(o.material, m); own.push(m); } o.material = m; } if (o.userData.spin) spins.push([o, F.near.sd / F.near.wr]); }); obj.add(near); if (far) far.visible = false; }
+    return { obj, spins, mat: { dispose() { for (const m of own) m.dispose(); } }, hl: D.hl, hw: D.hw, h: D.h, type: F.type, model: F.id, lodNear: near, lodFar: near ? far : null, fleet: true }; }
   function addNpc(o) {
-    const c = o.kind === 'rival' ? cloneCar(o.color || COLORS[npcs.length % COLORS.length]) : cloneFleet(o.model || (o.kind === 'policia' ? 'police' : null)), n = { ...c, s: o.s, lat: o.lat || 0, latT: o.lat || 0, v: o.v || 0, dir: o.dir || 1, kind: o.kind, skill: o.skill || 1, ang: 0, done: 0 };
+    const c = o.kind === 'rival' ? cloneCar(o.color || COLORS[npcs.length % COLORS.length]) : cloneFleet(o.kind === 'policia'), n = { ...c, s: o.s, lat: o.lat || 0, latT: o.lat || 0, v: o.v || 0, dir: o.dir || 1, kind: o.kind, skill: o.skill || 1, ang: 0, done: 0 };
     if (o.solid !== false) { n.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); world.createCollider(RAPIER.ColliderDesc.cuboid(n.hw, .6, n.hl).setTranslation(0, .7, 0).setFriction(.3).setCollisionGroups(0x0002ffff), n.body); }
     if (o.kind === 'policia' || n.type === 2) { const bar = new THREE.Group(), g = new THREE.BoxGeometry(.4, .1, .22); n.lights = [new THREE.MeshBasicMaterial({ color: 0xff2020 }), new THREE.MeshBasicMaterial({ color: n.type === 2 ? 0xff2020 : 0x2050ff })]; n.lights.forEach((m, i) => { const b = new THREE.Mesh(g, m); b.position.set(i ? .24 : -.24, n.h + .04, n.type === 2 ? -n.hl * .55 : .1); bar.add(b); }); n.obj.add(bar); }
     if (o.kind !== 'rival') { const mk = () => new THREE.MeshBasicMaterial({ color: 0x220000 }), L = n.lamp = { brake: mk(), head: mk(), bl: mk(), br: mk() }, g = new THREE.BoxGeometry(.3, .11, .06), g2 = new THREE.BoxGeometry(.12, .1, .07), add = (geo, m, x, y, z) => { const b = new THREE.Mesh(geo, m); b.position.set(x, y, z); n.obj.add(b); }, hw = n.hw, hl = n.hl;
@@ -47,7 +68,7 @@ export function createModes(ctx) {
   function place(n, dt) {
     const p = sample(n.s), x = p.x + p.nx * n.lat, z = p.z + p.nz * n.lat, yaw = Math.atan2(-p.tx * n.dir, -p.tz * n.dir);
     n.obj.position.set(x, p.y, z); n.obj.rotation.y = yaw; n.x = x; n.z = z; n.y = p.y;
-    n.ang -= n.sd * n.v * dt / n.wr; for (const w of n.spins) w.rotation.x = n.ang;
+    if (n.fleet) { n.ang += n.v * dt; for (const w of n.spins) w[0].rotation.x = -n.ang * w[1]; } else { n.ang -= n.v * dt / n.wr; for (const w of n.spins) w.rotation.x = n.ang; }
     if (n.body) { n.body.setNextKinematicTranslation({ x, y: p.y, z }); n.body.setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }); }
   }
   // velocidade que a curva à frente permite
@@ -120,7 +141,7 @@ export function createModes(ctx) {
       if (!nx) { let opts = OW.adj[node].filter((o) => o[1] !== n.e && (OW.edges[o[1]].c !== 4 || e.c === 4)); if (!opts.length) opts = OW.adj[node].filter((o) => o[1] !== n.e); if (!opts.length) opts = OW.adj[node]; if (!opts.length) { n.dead = true; n.s = clamp(n.s, 0, e.L); return; } nx = opts[Math.floor(Math.random() * opts.length)]; }
       n.e = nx[1]; n.dir = nx[2]; e = OW.edges[n.e]; n.s = n.dir > 0 ? Math.min(over, e.L) : Math.max(0, e.L - over); } }
   function put(n, x, y, z, yaw, dt, hard) { const k = hard || n.x === undefined ? 1 : Math.min(1, 12 * dt); n.x = n.x === undefined ? x : n.x + (x - n.x) * k; n.z = n.z === undefined ? z : n.z + (z - n.z) * k; n.y = y; n.yaw = n.yaw === undefined ? yaw : n.yaw + aDiff(yaw, n.yaw) * Math.min(1, 7 * dt);
-    n.obj.position.set(n.x, n.y, n.z); n.obj.rotation.y = n.yaw; n.ang -= n.sd * n.v * dt / n.wr; for (const w of n.spins) w.rotation.x = n.ang;
+    n.obj.position.set(n.x, n.y, n.z); n.obj.rotation.y = n.yaw; if (n.fleet) { n.ang += n.v * dt; for (const w of n.spins) w[0].rotation.x = -n.ang * w[1]; } else { n.ang -= n.v * dt / n.wr; for (const w of n.spins) w.rotation.x = n.ang; }
     if (n.body) { n.body.setNextKinematicTranslation({ x: n.x, y: n.y, z: n.z }); n.body.setNextKinematicRotation({ x: 0, y: Math.sin(n.yaw / 2), z: 0, w: Math.cos(n.yaw / 2) }); } }
   function gPlace(n, dt) { const e = OW.edges[n.e], p = eAt(e, n.s), Tx = p.tx * n.dir, Tz = p.tz * n.dir, lo = laneOff(e, n); n.off = n.off === undefined ? lo : lerp(n.off, lo, 1 - Math.exp(-2 * dt)); n.Tx = Tx; n.Tz = Tz; put(n, p.x - Tz * n.off, p.y, p.z + Tx * n.off, Math.atan2(-Tx, -Tz), dt); }
   const gCurve = (n, aLat) => { const e = OW.edges[n.e], a = eAt(e, n.s), b = eAt(e, n.s + n.dir * 9), c = Math.abs(aDiff(Math.atan2(b.tx, b.tz), Math.atan2(a.tx, a.tz))) / 9; return Math.sqrt(aLat / Math.max(c, .0015)); };
@@ -134,7 +155,7 @@ export function createModes(ctx) {
   function randomSpot(P, rmin, rmax) { const a = Math.random() * 6.283, r = rmin + Math.random() * (rmax - rmin), hit = OW.nearest(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 3); return hit && hit.d < 60 && Math.hypot(hit.x - P.x, hit.z - P.z) > rmin * .8 ? hit : null; }
   // (re)coloca um carro na malha com motorista novo: o mesmo objeto 3D é reaproveitado quando o carro fica longe (pool)
   function seed(n, hit) { n.ai = n.kind === 'policia' ? { name: 'patrulha', vf: .85, T: 1.6, s0: 3, a: 2.4, b: 4.5, rt: .5, lc: .3 } : pickProfile(); if (n.type === 1) { n.ai.vf *= .86; n.ai.a *= .6; n.ai.lc *= .4; } n.siren = n.type === 2 && Math.random() < .55; if (n.siren) Object.assign(n.ai, { name: 'emergencia', vf: 1.5, T: .8, a: 3.6, b: 6, rt: .3, lc: 1 }); n.parked = false; n.lane = Math.floor(Math.random() * 8); n.acc = 0; n.think = Math.random() * .5; n.blink = 0; n.blinkT = 0; n.stun = 0; n.v = 6; n.free = false; n.dead = false; onGraph(n, hit, OW.edges[hit.e].ow || Math.random() < .5 ? 1 : -1); }
-  function lights(n, braking) { const L = n.lamp; if (!L) return; const night = ctx.night(), on = Math.floor(M.t * 2.8) % 2; L.brake.color.setRGB(braking ? 5 : night ? .9 : .12, 0, 0); L.head.color.setScalar(night ? 4 : .22); L.bl.color.setRGB(n.blink < 0 && on ? 5 : .15, n.blink < 0 && on ? 2.2 : .07, 0); L.br.color.setRGB(n.blink > 0 && on ? 5 : .15, n.blink > 0 && on ? 2.2 : .07, 0); }
+  function lights(n, braking) { const L = n.lamp; if (!L) return; const night = ctx.night() && !n.parked, on = Math.floor(M.t * 2.8) % 2; L.brake.color.setRGB(braking ? 5 : night ? .9 : .12, 0, 0); L.head.color.setScalar(night ? 4 : .22); L.bl.color.setRGB(n.blink < 0 && on ? 5 : .15, n.blink < 0 && on ? 2.2 : .07, 0); L.br.color.setRGB(n.blink > 0 && on ? 5 : .15, n.blink > 0 && on ? 2.2 : .07, 0); }
   // um passo do motorista: decide a aceleração a cada "tempo de reação" (IDM), troca de faixa quando compensa (MOBIL enxuto) e anda
   function drive(n, dt, P, sirens) { const e = OW.edges[n.e], ai = n.ai, dEnd = n.dir > 0 ? e.L - n.s : n.s, node = n.dir > 0 ? e.b : e.a; n.think -= dt; n.stun = Math.max(0, n.stun - dt);
     if (n.think <= 0) { n.think = ai.rt * (.8 + Math.random() * .4);
@@ -181,7 +202,7 @@ export function createModes(ctx) {
     const over = kmh - V.lim;
     // carros estacionados junto ao meio-fio nas ruas locais; de vez em quando um dá seta e sai
     if (ticked && OW.edges.length > 200) { let pk = 0; for (const n of npcs) if (n.parked) pk++; if (pk < Math.round(want() * .5)) { let hit = null; for (let q = 0; q < 6 && !(hit && OW.edges[hit.e].c >= 3); q++) hit = randomSpot(P, 60, 300); if (hit && OW.edges[hit.e].c >= 3 && !OW.edges[hit.e].br) { const n = addNpc({ kind: 'transito', s: 0 }); seed(n, hit); n.siren = false; n.parked = true; n.v = 0; n.leave = 25 + Math.random() * 70; n.off = OW.edges[hit.e].w + 1.05; n.x = undefined; gPlace(n, 0); lights(n, false); } } }
-    for (let i = npcs.length - 1; i >= 0; i--) { const n = npcs[i];
+    for (let i = npcs.length - 1; i >= 0; i--) { const n = npcs[i]; if (n.lodFar && ticked) { const nr = Math.hypot(P.x - n.x, P.z - n.z) < M.nearD; n.lodNear.visible = nr; n.lodFar.visible = !nr; }
       if (n.parked) { const d = Math.hypot(P.x - n.x, P.z - n.z); if (d > 450) { removeNpc(n); continue; } n.leave -= dt; if (n.leave < 3 && n.leave > 0) { n.blink = -1; n.blinkT = 1; lights(n, false); } if (n.leave <= 0) { let free = d > 25; for (const o of npcs) if (o !== n && !o.parked && o.e === n.e && Math.abs(o.s - n.s) < 22) free = false; if (free) { n.parked = false; n.blink = -1; n.blinkT = 3; n.think = 0; } else n.leave = 4; }
         if (n.parked) { const dx = P.x - n.x, dz = P.z - n.z, f = dx * n.Tx + dz * n.Tz, l = Math.abs(-dx * n.Tz + dz * n.Tx); if (V.hitT <= 0 && Math.abs(f) < n.hl + 1.6 && l < n.hw + .95 && P.v > 3) { V.hitT = 2; V.heat += .5; if (V.wanted) V.bumps++; if (!V.livre) ctx.toast('Você bateu num carro estacionado', 2); const lv = veh.body.linvel(); veh.body.setLinvel({ x: lv.x * .5, y: Math.min(lv.y, 1.5), z: lv.z * .5 }, true); } continue; } }
       if (n.st === 'bloqueio') { const d = Math.hypot(P.x - n.x, P.z - n.z), on = Math.floor(M.t * 6) % 2; n.lights[0].color.setRGB(on ? 7 : .3, .05, .05); n.lights[1].color.setRGB(.05, .1, on ? .3 : 7); if (d > 330 || ((P.x - n.x) * n.bx + (P.z - n.bz0) * n.bz > 60)) removeNpc(n); continue; }
@@ -241,5 +262,5 @@ export function createModes(ctx) {
   function stop() { clearNpcs(); stopNet(); if (arch) { scene.remove(arch); arch = null; } M.race = null; if (M.vida) ctx.siren(false); M.vida = null; M.mode = 'livre'; hud(''); $('count').style.display = 'none'; $('limite').style.display = 'none'; $('result').classList.remove('open'); }
   async function start(mode, arg) { stop(); M.mode = mode; M.t = 0; if (mode === 'corrida') await startRace(); else if (mode === 'vida') await startVidaOpen(false); else if (mode === 'livre') await startVidaOpen(true); else if (mode === 'online') await startNet(arg); }
   function update(dt, inp) { M.t += dt; if (M.race) updateRace(dt, inp); if (M.vida) vidaOpen(dt, M.vida); if (M.net) updateNet(dt); }
-  return { start, stop, update, cleanRoom, get mode() { return M.mode; }, get room() { return M.net ? M.net.room : ''; }, get state() { return M; }, npcs };
+  return { start, stop, update, cleanRoom, get mode() { return M.mode; }, get room() { return M.net ? M.net.room : ''; }, get state() { return M; }, npcs, graph: OW };
 }

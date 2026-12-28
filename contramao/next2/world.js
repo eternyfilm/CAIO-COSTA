@@ -53,13 +53,13 @@ export function buildOpen(ctx, D) {
           if (!e.br) { spos.push(x + nx * (e.w + sw) * o, y - .035, z + nz * (e.w + sw) * o); scol.push(...cl); } else { spos.push(x, y - .2, z); scol.push(0, 0, 0); } }
         if (i) { const k = base + (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); const q = sb + (i - 1) * 2; if (!e.br) sidx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aR', new THREE.Float32BufferAttribute(ar, 4)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({ roughness: .84, metalness: 0, normalMap: TEX.pAsfN || TEX.asphaltN, normalScale: new THREE.Vector2(.8, .8), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const m = new THREE.MeshStandardMaterial({ roughness: .84, metalness: 0, normalMap: TEX.pAsfN || TEX.asphaltN, normalScale: new THREE.Vector2(.55, .55), envMapIntensity: .3, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { tAsp: { value: TEX.pAsf || TEX.asphalt }, tWorn: { value: TEX.pWorn || TEX.pAsf || TEX.asphalt }, tArm: { value: TEX.pAsfA || TEX.asphalt } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR; varying vec4 vR; varying vec2 vRU; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR; vRU=uv; vWP=(modelMatrix*vec4(position,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vR; varying vec2 vRU; varying vec3 vWP; uniform sampler2D tAsp, tWorn, tArm; float rRough;\n${GLSL_NOISE}`)
         .replace('#include <map_fragment>', `{ vec2 p=vWP.xz; float x=vRU.x, ax=abs(x), s=vRU.y, w=vR.x, lanes=max(1.,floor(vR.y+.5)), big=vn(p*.04), fine=vn(p*1.3);
-          vec3 arm=texture2D(tArm,p*.21).rgb; vec3 asp=mix(texture2D(tAsp,p*.21).rgb,texture2D(tAsp,p*.037).rgb,.3); asp=mix(asp,mix(texture2D(tWorn,p*.19).rgb,texture2D(tWorn,p*.031).rgb,.3),step(1.5,vR.z)*.85+smoothstep(.55,.8,vn(p*.02+9.))*.35); asp*=.5*mix(.78,1.14,big)*mix(.72,1.,arm.r); asp=mix(asp,asp*.7,smoothstep(.6,.85,vn(p*.31+2.))*.55); rRough=clamp(arm.g*.6+.45,.8,.97);
-          float cr=smoothstep(.02,.0,abs(vn(p*vec2(1.3,.9)+vn(p*3.)*.6)-.5))*smoothstep(.5,.75,vn(p*.09+5.)); asp=mix(asp,vec3(.016),cr*.8);
+          vec3 arm=texture2D(tArm,p*.21).rgb; vec3 asp=mix(texture2D(tAsp,p*.21).rgb,texture2D(tAsp,p*.037).rgb,.3); asp=mix(asp,mix(texture2D(tWorn,p*.19).rgb,texture2D(tWorn,p*.031).rgb,.3),step(1.5,vR.z)*.85+smoothstep(.55,.8,vn(p*.02+9.))*.35); asp*=.44*mix(.82,1.1,big)*mix(.72,1.,arm.r); asp=mix(asp,asp*.7,smoothstep(.6,.85,vn(p*.31+2.))*.55); rRough=clamp(arm.g*.5+.55,.88,.98);
+          float cr=smoothstep(.012,.0,abs(vn(p*vec2(1.3,.9)+vn(p*3.)*.6)-.5))*smoothstep(.72,.9,vn(p*.045+5.)); asp=mix(asp,asp*.35,cr*.55);
           float on=smoothstep(0.,2.,vR.w)*step(vR.z,1.5), wear=mix(.55,1.,smoothstep(.2,.6,vn(vec2(x*1.4,s*.3))*.6+fine*.4));
           float edge=smoothstep(.1,.05,abs(ax-(w-.42)));
           float lw=(2.*w-.84)/lanes, lx=x+w-.42, k=floor(lx/lw+.5), isC=step(.5,1.-vR.z)*step(abs(k-lanes*.5),.25)*step(1.5,lanes);
@@ -73,7 +73,7 @@ export function buildOpen(ctx, D) {
     world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)).setFriction(1));
     // calçada (ruas) e acostamento (vias rápidas): uma fita mais larga por baixo do asfalto
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(spos, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(scol, 3)); sg.setIndex(sidx); sg.computeVertexNormals();
-    const sm = new THREE.Mesh(sg, worldMap(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 }), TEX.pPav, .45, 2.1)); sm.receiveShadow = true; sm.frustumCulled = false; scene.add(sm);
+    const sm = new THREE.Mesh(sg, worldMap(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -1.5 }), TEX.pPav, .45, 1.55)); sm.receiveShadow = true; sm.frustumCulled = false; scene.add(sm);
     stats.tris = (stats.tris || 0) + idx.length / 3;
   }
 

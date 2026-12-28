@@ -1,0 +1,23 @@
+{
+  "sobre": "Frota do trânsito do Costa Run. Cada veículo tem um modelo de longe (low poly) e, opcionalmente, um modelo realista de perto. Veja LEIA-ME.txt.",
+  "distanciaPerto": 90,
+  "veiculos": [
+    { "id": "hatch", "longe": "hatchback-sports.glb", "perto": null, "peso": 28, "tipo": "carro", "pintar": true },
+    { "id": "sedan", "longe": "sedan.glb", "perto": null, "peso": 22, "tipo": "carro", "pintar": true },
+    { "id": "suv", "longe": "suv.glb", "perto": null, "peso": 12, "tipo": "carro", "pintar": true },
+    { "id": "suv-luxo", "longe": "suv-luxury.glb", "perto": null, "peso": 8, "tipo": "carro", "pintar": true },
+    { "id": "taxi", "longe": "taxi.glb", "perto": null, "peso": 7, "tipo": "carro", "pintar": false },
+    { "id": "sedan-esportivo", "longe": "sedan-sports.glb", "perto": null, "peso": 8, "tipo": "esportivo", "pintar": true },
+    { "id": "picape", "longe": "truck.glb", "perto": null, "peso": 3, "tipo": "pesado", "pintar": true },
+    { "id": "van", "longe": "van.glb", "perto": null, "peso": 2, "tipo": "pesado", "pintar": true },
+    { "id": "entrega", "longe": "delivery.glb", "perto": null, "peso": 2, "tipo": "pesado", "pintar": false },
+    { "id": "entrega-aberta", "longe": "delivery-flat.glb", "perto": null, "peso": 1, "tipo": "pesado", "pintar": false },
+    { "id": "caminhao", "longe": "truck-flat.glb", "perto": null, "peso": 1, "tipo": "pesado", "pintar": true },
+    { "id": "lixo", "longe": "garbage-truck.glb", "perto": null, "peso": 1, "tipo": "pesado", "pintar": false },
+    { "id": "corrida", "longe": "race.glb", "perto": null, "peso": 2, "tipo": "esportivo", "pintar": true },
+    { "id": "ambulancia", "longe": "ambulance.glb", "perto": null, "peso": 1.5, "tipo": "emergencia", "pintar": false },
+    { "id": "bombeiro", "longe": "firetruck.glb", "perto": null, "peso": 1, "tipo": "emergencia", "pintar": false },
+    { "id": "trator", "longe": "tractor.glb", "perto": null, "peso": 0.5, "tipo": "pesado", "pintar": false },
+    { "id": "viatura", "longe": "police.glb", "perto": null, "peso": 0, "tipo": "policia", "pintar": false }
+  ]
+}

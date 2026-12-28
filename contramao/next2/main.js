@@ -486,7 +486,7 @@ async function setLook(key) {
   SUN.set(...Lk.sun).normalize(); sun.color.set(Lk.sunCol); sun.intensity = Lk.sunI; hemi.color.set(Lk.hemi[0]); hemi.groundColor.set(Lk.hemi[1]); hemi.intensity = Lk.hemi[2];
   const ext = Lk.sun[1] < .4 ? 62 : 44; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 20, far: 560 }); sun.shadow.camera.updateProjectionMatrix();
   if (state === 'home') return;
-  U.uSun.value.copy(SUN); U.uFog.value.set(...Lk.fog); U.uGlow.value.set(...Lk.glow); U.uDen.value = Lk.den; U.uExpo.value = Lk.expo; U.uGrade.value.set(...Lk.grade);
+  U.uSun.value.copy(SUN); U.uFog.value.set(...Lk.fog); U.uGlow.value.set(...Lk.glow); U.uDen.value = Lk.den * (IS_OPEN ? .4 : 1); U.uExpo.value = Lk.expo * (IS_OPEN && !Lk.night ? .9 : 1); /* no mundo aberto se enxerga quilômetros: com a névoa dos circuitos tudo virava um véu branco */ U.uGrade.value.set(...Lk.grade);
 }
 
 
