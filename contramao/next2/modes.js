@@ -5,6 +5,7 @@ import * as THREE from 'three';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const COLORS = ['#c1121f', '#1f4fa8', '#f2f2ee', '#101114', '#ffd400', '#2f6b3a', '#6b6f76', '#d9772b', '#5b2a86'];
 const SB_URL = 'https://yrsipntxmtuzsgcflrfe.supabase.co', SB_KEY = 'sb_publishable_QEOcNajUvDDPR7va0NHS8w_yPt2iT9N';
+export const SB = { url: SB_URL, key: SB_KEY };
 
 export function createModes(ctx) {
   const { RAPIER, world, scene, S, N, STEP, LEN, $, prog } = ctx, npcs = [], remotes = new Map();

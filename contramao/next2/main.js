@@ -7,6 +7,7 @@ import RAPIER from '../vendor/rapier.mjs';
 import { createVehicle, stepVehicle, REDLINE, PROFILES } from './vehicle.js';
 import { loadCar, loadRegistry } from './cars.js';
 import { createModes } from './modes.js';
+import { SB } from './modes.js';
 import { buildOpen, loadKit } from './world.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -682,6 +683,24 @@ $('gImportar').addEventListener('click', () => $('gArquivo').click()); $('gArqui
 $('gGirar').addEventListener('click', flipImport); $('gRemover').addEventListener('click', removeImport); $('mCarPrev').addEventListener('click', () => swapCar(-1)); $('mCarNext').addEventListener('click', () => swapCar(1));
 $('gPrev').addEventListener('click', () => swapCar(-1)); $('gNext').addEventListener('click', () => swapCar(1));
 $('hModo').addEventListener('click', () => { const ids = Object.keys(MODOS); opt.modo = ids[(ids.indexOf(opt.modo) + 1) % ids.length]; store.set('modo', opt.modo); drawModo(); }); drawModo();
+// ------------------------------------------------------------ código de piloto: ajustes e XP iguais em todos os aparelhos (os modelos importados ficam só no aparelho)
+const SYNC_RE = /^(cor\.|ofi\.|tune\.|placa$|nome$|perfil$)/, sync = { cod: store.get('sync.cod', ''), busy: false, timer: 0 };
+const rawSet = store.set; store.set = (k, v) => { rawSet(k, v); if (sync.cod && (SYNC_RE.test(k) || k === 'xp')) { rawSet('sync.suja', 1); clearTimeout(sync.timer); sync.timer = setTimeout(syncPush, 4000); } };
+const syncRpc = async (fn, body, keep) => { const r = await fetch(SB.url + '/rest/v1/rpc/' + fn, { method: 'POST', keepalive: !!keep, headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error('sync ' + r.status); return r.json(); };
+const syncLocal = () => { const d = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('crn2.') && SYNC_RE.test(k.slice(5))) d[k.slice(5)] = store.get(k.slice(5)); } return d; };
+const canon = (v) => JSON.stringify(v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().map((k) => [k, v[k]]) : v); // o servidor devolve as chaves em outra ordem
+async function syncPush(keep) { if (!sync.cod || sync.busy) return; sync.busy = true; try { const r = await syncRpc('costarun_salvar', { codigo: sync.cod, novos: syncLocal(), novo_xp: Math.round(prog.xp) }, keep); rawSet('sync.t', r.t); rawSet('sync.suja', 0); } catch (e) {} sync.busy = false; }
+// puxa o que está guardado: o XP é sempre o maior dos dois; nos ajustes vale o lado mais recente. forcar = acabou de entrar com um código, o servidor manda.
+async function syncPull(forcar) { if (!sync.cod || sync.busy) return false; sync.busy = true; let mudou = false, ok = false; try { const r = await syncRpc('costarun_ler', { codigo: sync.cod }); ok = true;
+    if (r) { if (r.xp > prog.xp + 1) { prog.xp = prog.saved = r.xp; rawSet('xp', r.xp); drawProfile(); } if (forcar || r.t > store.get('sync.t', 0)) { for (const [k, v] of Object.entries(r.dados || {})) if (SYNC_RE.test(k) && canon(store.get(k)) !== canon(v)) { rawSet(k, v); mudou = true; } rawSet('sync.t', r.t); } }
+  } catch (e) {} sync.busy = false; if (ok && (store.get('sync.suja', 0) || mudou)) await syncPush(); if (mudou && state === 'home') location.reload(); return ok; }
+function drawSync() { $('mCodVer').textContent = sync.cod ? 'Ver código' : 'Criar código'; }
+$('mCodVer').addEventListener('click', async () => { if (!sync.cod) { const u = crypto.getRandomValues(new Uint8Array(12)); sync.cod = Array.from(u, (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join(''); rawSet('sync.cod', sync.cod); rawSet('sync.suja', 1); drawSync(); await syncPush(); }
+  prompt('Seu código de piloto. Use "Entrar com código" no outro aparelho. Quem tiver este código acessa seus ajustes, então não divulgue.', sync.cod); });
+$('mCodEntrar').addEventListener('click', async () => { const c = (prompt('Digite o código de piloto do outro aparelho', '') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!c) return; if (!/^[A-Z0-9]{10,16}$/.test(c)) { toast('Código inválido', 3); return; }
+  let r = null; try { r = await syncRpc('costarun_ler', { codigo: c }); } catch (e) { toast('Sem conexão com o servidor. Tente de novo.', 3); return; } if (!r) { toast('Código não encontrado', 3); return; }
+  sync.cod = c; rawSet('sync.cod', c); rawSet('sync.suja', 0); drawSync(); toast('Piloto conectado. Carregando seus ajustes…', 3); await syncPull(true); });
+drawSync(); syncPull(); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (store.get('sync.suja', 0)) syncPush(true); } else syncPull(); });
 // multiplayer: sala por código; o convite é o link desta página com a sala e o mapa
 const newRoom = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 const inviteUrl = (room) => location.origin + location.pathname + '?sala=' + room + '&mapa=' + opt.mapa;
