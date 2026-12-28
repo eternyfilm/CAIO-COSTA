@@ -54,12 +54,12 @@ export function stepVehicle(c, inp, dt) {
   const aS = Math.abs(c.slip), sliding = inp.hb || inp.drift || (P.drift > 0 && aS > .2 && gas > .4 && !!inp.steer); c.driftT = sliding ? .5 : Math.max(0, c.driftT - dt); const inDrift = c.driftT > 0;
   if (!inDrift && !c.reverse && aS > .1) drive *= clamp(1 - (aS - .1) * 4 * P.tcs, .35, 1);
   // volante sensível à velocidade, partindo da direção em que o carro anda (contraesterço natural)
-  const dMax = Math.min(.58 / (1 + (sp * .045 + sp * sp * .0005) * P.highSpeed), inDrift ? 1 : 105 / Math.max(sp * sp, 60)) * (1 - .2 * brake), /* não vira além do que o pneu aguenta, e freando sobra aderência para frear */ target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .5) * P.sens, -.62, .62);
+  const dMax = Math.min(.58 / (1 + (sp * .045 + sp * sp * .0005) * P.highSpeed), inDrift ? 1 : 105 / Math.max(sp * sp, 60)), /* não vira além do que o pneu aguenta */ target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .5) * P.sens, -.62, .62);
   const rate = 3 + 7.5 * P.resp; c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
   // assistência: amortece a guinada quando o ângulo passa do limite (evita o rodopio) e ajuda o carro a assentar ao soltar o volante
   if (P.drift > 0 && sp > 5) { const w = body.angvel(), lim = .64, over = clamp((aS - lim * .75) / (lim * .25), 0, 1), settle = !inp.steer && !inp.hb ? .5 : 0;
     body.applyTorqueImpulse({ x: 0, y: -w.y * 2650 * (over * 6 + settle) * P.drift * dt, z: 0 }, true); }
-  if (brake > 0 && !c.reverse) drive = 0; /* com força de motor na roda o freio dela é ignorado: freando, o motor sai de cena e as quatro rodas freiam */
+  if ((brake > 0 || inp.hb) && !c.reverse) drive = 0; /* freio de mão puxado também corta o motor: antes dava para segurar o acelerador e deslizar para sempre */ /* com força de motor na roda o freio dela é ignorado: freando, o motor sai de cena e as quatro rodas freiam */
   const bF = brake * c.mass * 9.81 * 1.6, hb = inp.hb ? 1 : 0;
   for (let i = 0; i < 4; i++) {
     const front = c.wheels[i].front;
@@ -67,12 +67,17 @@ export function stepVehicle(c, inp, dt) {
     vc.setWheelEngineForce(i, front ? 0 : -drive / 2); // tração traseira
     vc.setWheelBrake(i, (front ? bF * .43 : bF * .25) * dt + (!front && hb ? 60 : 0));
     // drift: a traseira perde aderência lateral com o freio de mão ou com o modo ligado
-    vc.setWheelFrictionSlip(i, front ? P.gripF : hb ? .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR);
+    vc.setWheelFrictionSlip(i, front ? P.gripF : hb ? P.gripR * .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR);
   }
   // arrasto e apoio aerodinâmicos
   body.resetForces(true); const k = .42 * sp; body.addForce({ x: -v.x * k, y: -sp * sp * .55, z: -v.z * k }, true);
+  // Freio que continua freando em curva. O pneu só tem uma aderência para dividir entre virar e frear: com o volante virado, o freio da roda caía para 0,8 g
+  // (100 km/h parava em 47 m em vez de 20). Esta parcela age no carro inteiro, contra o movimento, e cresce com o volante; em linha reta é pequena.
+  // O freio de mão ganha a sua também: antes ele só soltava a traseira e o carro seguia deslizando sem perder velocidade.
+  { const chao = (c.contact[0] + c.contact[1] + c.contact[2] + c.contact[3]) / 4, st = clamp(Math.abs(c.steer) / .12, 0, 1), g = (brake > 0 && !c.reverse ? brake * (.3 + .85 * st) : 0) + (inp.hb ? .5 : 0);
+    if (g > 0 && sp > .8) { const f = c.mass * 9.81 * g * chao * Math.min(1, sp / 3) / sp; body.addForce({ x: -v.x * f, y: 0, z: -v.z * f }, true); } }
   // drift assistido: de lado os pneus freiam o carro; um empurrão na direção do movimento mantém a velocidade enquanto houver gás
-  if (inDrift && P.drift > 0 && gas > 0 && sp > 6 && sp < 45 && !c.reverse) { const f = c.mass * 7.5 * P.drift * gas * clamp((aS - .15) / .25, 0, 1) / sp; body.addForce({ x: v.x * f, y: 0, z: v.z * f }, true); }
+  if (inDrift && P.drift > 0 && gas > 0 && !inp.hb && sp > 6 && sp < 45 && !c.reverse) { const f = c.mass * 7.5 * P.drift * gas * clamp((aS - .15) / .25, 0, 1) / sp; body.addForce({ x: v.x * f, y: 0, z: v.z * f }, true); }
   vc.updateVehicle(dt, undefined, undefined, (cl) => cl.handle !== c.col.handle && (cl.collisionGroups() >>> 16) !== 2); /* grupo 2 = obstáculo (mureta, prédio, outro carro): a carroceria bate nele, mas a roda não o trata como chão */
   for (let i = 0; i < 4; i++) { c.contact[i] = vc.wheelIsInContact(i); c.susp[i] = (vc.wheelSuspensionLength(i) ?? c.rest) - (c.rest - c.sag); c.spin[i] = vc.wheelRotation(i) || 0; }
 }

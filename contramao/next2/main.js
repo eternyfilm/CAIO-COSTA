@@ -620,10 +620,13 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { i
 addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyQ') setSeta(1); if (e.code === 'KeyE') setSeta(-1); if (e.code === 'KeyX') shift(1); if (e.code === 'KeyZ') shift(-1); if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } if (e.code === 'KeyL') cycleFarol(); if (e.code === 'KeyH') setSeta(2); if (e.code === 'KeyV') toggleRetro(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 // volante na tela: gira com o dedo (o ângulo do toque em volta do centro vira a direção, proporcional) e volta sozinho ao soltar
-{ const z = $('steerZone'), wheel = $('volante'); let id = null, a0 = 0, acc = 0, last = 0; const ang = (e) => { const r = wheel.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+{ // Volante por toque: arrastar o dedo para os lados, a partir de onde ele encostou, em qualquer ponto da área. 58 px já é volante todo.
+  // Antes o jogo media o ângulo do dedo em volta do centro do volante: arrastar de lado na metade de baixo virava para o lado contrário, e perto do centro quase não respondia.
+  const z = $('steerZone'), R = 58; let id = null, x0 = 0;
   const end = (e) => { if (e.pointerId !== id) return; id = null; pad.steer = 0; pad.steerOn = false; };
-  z.addEventListener('pointerdown', (e) => { e.preventDefault(); if (id !== null) return; id = e.pointerId; last = ang(e); acc = 0; pad.steerOn = true; try { z.setPointerCapture(id); } catch (err) {} audioOn(); });
-  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const a = ang(e); let d = a - last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; last = a; acc = clamp(acc + d, -1.05, 1.05); const v = acc / 1.05, m = Math.max(0, Math.abs(v) - .03) / .97; pad.steer = -Math.sign(v) * m; /* 60 graus de dedo já é volante todo */ });
+  z.addEventListener('pointerdown', (e) => { e.preventDefault(); if (id !== null) return; id = e.pointerId; x0 = e.clientX; pad.steer = 0; pad.steerOn = true; try { z.setPointerCapture(id); } catch (err) {} audioOn(); });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let d = e.clientX - x0; if (d > R) { x0 = e.clientX - R; d = R; } else if (d < -R) { x0 = e.clientX + R; d = -R; } /* a âncora acompanha o dedo: ao voltar, o volante responde no primeiro pixel */
+    const m = Math.max(0, Math.abs(d) - 3) / (R - 3); pad.steer = -Math.sign(d) * m; });
   for (const ev of ['pointerup', 'pointercancel']) z.addEventListener(ev, end); }
 // setas (pisca): ligam no toque, piscam no painel e no carro, e desligam sozinhas depois da curva
 const seta = { on: 0, t: 0, turned: false, lamps: null }; // on: 1 esquerda, -1 direita, 2 pisca-alerta
