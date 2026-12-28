@@ -71,6 +71,7 @@
   #limite { position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 5px solid #c1121f; color: #111; font: 900 17px/1 Arial, sans-serif; display: none; place-items: center; z-index: 3; pointer-events: none; } #limite.acima { animation: pisca .5s steps(2) infinite; } @keyframes pisca { 50% { background: #ffb3b3; } }
   #count { position: fixed; inset: 0; display: none; place-items: center; font: italic 900 clamp(70px, 22vh, 190px)/1 var(--f); color: var(--y); text-shadow: 0 6px 30px rgba(0,0,0,.8); pointer-events: none; z-index: 4; }
   .home #modeHud, .home #limite, .home #count { display: none !important; }
+  #mini { position: fixed !important; inset: auto !important; left: max(14px, env(safe-area-inset-left)) !important; top: max(64px, calc(env(safe-area-inset-top) + 54px)) !important; width: 150px !important; height: 75px !important; border-left: 3px solid var(--y); z-index: 2; pointer-events: none; } .home #mini { display: none !important; }
   #toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: rgba(8,9,11,.9); border-left: 4px solid var(--y); font-size: 12px; padding: 9px 14px; display: none; z-index: 6; max-width: 80vw; }
   /* ---------- opções */
   #menu { position: fixed; inset: 0; background: rgba(4,5,7,.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: none; place-items: center; z-index: 5; } #menu.open { display: grid; }
@@ -98,7 +99,7 @@
 </div></div>
 <div id="mapas"><div class="box"><div class="top"><div><small>Escolha a estrada</small><h2>Mapas</h2></div><button id="mapaFechar">Voltar</button></div><div id="mapaLista"></div></div></div>
 <div id="modeHud"><b id="mLinha"></b><span id="mSub"></span></div>
-<div id="limite">80</div><div id="count"></div>
+<canvas id="mini" width="300" height="150"></canvas><div id="limite">80</div><div id="count"></div>
 <div id="result"><div class="box"><small id="rTag"></small><h2 id="rTitulo"></h2><p id="rSub"></p><div class="row"><button id="rDeNovo" class="y">De novo</button><button id="rInicio">Início</button></div></div></div>
 <div id="home">
   <div class="logo">Costa<i>Run</i></div>

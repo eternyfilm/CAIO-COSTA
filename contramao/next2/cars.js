@@ -2,6 +2,7 @@
 // encontra as rodas pelos nomes dos nós e monta um pivô por roda para esterço, giro e suspensão.
 import * as THREE from 'three';
 
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WHEEL_RE = /wheel|tire|tyre|rim|roda/i;
 
 let REG = null;
@@ -13,13 +14,13 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   // normalização: frente para -Z, comprimento real, pneus no chão, centro na origem
   const fit = new THREE.Group(); fit.add(src); let autoLen = 0;
   if (d.auto) { // veículo importado: descobre sozinho qual eixo é a altura e qual é o comprimento
-    src.updateMatrixWorld(true); const s0 = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()), tilt = new THREE.Group(); fit.add(tilt); tilt.add(src);
+    src.updateMatrixWorld(true); const s0 = new THREE.Box3().setFromObject(src, true).getSize(new THREE.Vector3()), tilt = new THREE.Group(); fit.add(tilt); tilt.add(src);
     if (s0.x < s0.y && s0.x <= s0.z) tilt.rotation.z = Math.PI / 2; else if (s0.z < s0.y && s0.z < s0.x) tilt.rotation.x = -Math.PI / 2;
-    fit.updateMatrixWorld(true); const s1 = new THREE.Box3().setFromObject(fit).getSize(new THREE.Vector3()), L = Math.max(s1.x, s1.z);
+    fit.updateMatrixWorld(true); const s1 = new THREE.Box3().setFromObject(fit, true).getSize(new THREE.Vector3()), L = Math.max(s1.x, s1.z);
     fit.rotation.y = (s1.x > s1.z ? Math.PI / 2 : Math.PI) + (d.flip ? Math.PI : 0); autoLen = L > 2.6 && L < 6.2 ? L : 4.5; const wrap = new THREE.Group(); wrap.add(fit); fit.updateMatrixWorld(true); }
   else if (d.yaw) src.rotation.y = d.yaw * Math.PI / 180; fit.updateMatrixWorld(true); const len = d.length || autoLen;
-  let box = new THREE.Box3().setFromObject(fit); const size = box.getSize(new THREE.Vector3());
-  if (len) fit.scale.setScalar(len / Math.max(size.x, size.z)); fit.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(fit);
+  let box = new THREE.Box3().setFromObject(fit, true); const size = box.getSize(new THREE.Vector3());
+  if (len) fit.scale.setScalar(len / Math.max(size.x, size.z)); fit.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(fit, true);
   const c = box.getCenter(new THREE.Vector3()); if (len || d.recenter) fit.position.set(-c.x, -box.min.y, -c.z); fit.updateMatrixWorld(true);
   // materiais: pintura com verniz, o resto recebe o reflexo do ambiente
   const paint = new THREE.MeshPhysicalMaterial({ color: d.color || '#c8ccd0', metalness: .42, roughness: .22, clearcoat: 1, clearcoatRoughness: .025, envMapIntensity: 1.45 });
@@ -29,14 +30,14 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   let nodes = []; src.traverse((x) => { if (isWheel(x)) { let p = x.parent, nested = false; while (p) { if (isWheel(p)) nested = true; p = p.parent; } if (!nested) nodes.push(x); } });
   // agrupa por canto (frente/trás, esquerda/direita) usando a posição no mundo
   const P = new THREE.Vector3(), corners = new Map();
-  const group = (list) => { corners.clear(); for (const n of list) { const b = new THREE.Box3().setFromObject(n); if (b.isEmpty()) continue; b.getCenter(P); const k = (P.z < 0 ? 'F' : 'R') + (P.x < 0 ? 'L' : 'R'); if (!corners.has(k)) corners.set(k, { nodes: [], box: new THREE.Box3() }); const q = corners.get(k); q.nodes.push(n); q.box.union(b); } return corners.size === 4; };
+  const group = (list) => { corners.clear(); for (const n of list) { const b = new THREE.Box3().setFromObject(n, true); if (b.isEmpty()) continue; b.getCenter(P); const k = (P.z < 0 ? 'F' : 'R') + (P.x < 0 ? 'L' : 'R'); if (!corners.has(k)) corners.set(k, { nodes: [], box: new THREE.Box3() }); const q = corners.get(k); q.nodes.push(n); q.box.union(b); } return corners.size === 4; };
   let found = group(nodes) ? 'nome' : '';
   if (!found && d.auto) { // sem nomes úteis: procura peças com cara de roda (redondas de lado, estreitas, encostadas no chão, nos cantos)
-    const all = new THREE.Box3().setFromObject(fit), W = all.max.x - all.min.x, S3 = new THREE.Vector3(), cand = [];
-    src.traverse((x) => { if (!x.isMesh) return; const b = new THREE.Box3().setFromObject(x); b.getSize(S3); b.getCenter(P); if (S3.y > .45 && S3.y < 1 && Math.abs(S3.y - S3.z) < S3.y * .22 && S3.x < .5 && b.min.y - all.min.y < .14 && Math.abs(P.x) > W * .26) cand.push(x); });
+    const all = new THREE.Box3().setFromObject(fit, true), W = all.max.x - all.min.x, S3 = new THREE.Vector3(), cand = [];
+    src.traverse((x) => { if (!x.isMesh) return; const b = new THREE.Box3().setFromObject(x, true); b.getSize(S3); b.getCenter(P); if (S3.y > .45 && S3.y < 1 && Math.abs(S3.y - S3.z) < S3.y * .22 && S3.x < .5 && b.min.y - all.min.y < .14 && Math.abs(P.x) > W * .26) cand.push(x); });
     if (group(cand)) { found = 'forma'; nodes = cand; } else corners.clear(); }
   const wheels = [], spec = [];
-  for (const k of ['FL', 'FR', 'RL', 'RR']) { const q = corners.get(k); if (!q) continue; const ctr = q.box.getCenter(new THREE.Vector3()), sz = q.box.getSize(new THREE.Vector3()), radius = Math.min(.37, Math.max(sz.y, sz.z) / 2); /* a caixa da roda às vezes inclui freio e paralama: raio maior que .37 m alongava as marchas e levantava o carro */
+  for (const k of ['FL', 'FR', 'RL', 'RR']) { const q = corners.get(k); if (!q) continue; const ctr = q.box.getCenter(new THREE.Vector3()), sz = q.box.getSize(new THREE.Vector3()), radius = clamp(Math.min(sz.y, sz.z) / 2, .24, .44); ctr.y = q.box.min.y + radius; /* o centro é medido a partir da base do pneu: a roda da física e a roda desenhada encostam no chão no mesmo ponto */
     const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.position.copy(ctr); pivot.add(spin); car.add(pivot);
     for (const n of q.nodes) { // o modelo já preparado traz o seu próprio nó de giro; nos outros, a roda inteira gira
       let own = null; if (d.spin) n.traverse((y) => { if (y.name.startsWith(d.spin)) own = y; });
@@ -45,9 +46,9 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     if (!wheels.find((w) => w.pivot === pivot)) wheels.push({ pivot, spin, front: k[0] === 'F', y0: ctr.y, ang: 0 });
     spec.push({ x: ctr.x, z: ctr.z, front: k[0] === 'F', radius }); }
   if (d.auto && spec.length !== 4) { // rodas não separáveis: o carro dirige com apoios nos cantos, sem animação de roda
-    const all = new THREE.Box3().setFromObject(fit), W = all.max.x - all.min.x, Lz = all.max.z - all.min.z; spec.length = 0; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) spec.push({ x: sx * W * .41, z: sz * Lz * .3, front: sz < 0, radius: .33 }); found = ''; }
+    const all = new THREE.Box3().setFromObject(fit, true), W = all.max.x - all.min.x, Lz = all.max.z - all.min.z; spec.length = 0; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) spec.push({ x: sx * W * .41, z: sz * Lz * .3, front: sz < 0, radius: .33 }); found = ''; }
   body.add(d.auto ? fit.parent : fit);
-  const bb = new THREE.Box3().setFromObject(fit), dim = bb.getSize(new THREE.Vector3());
+  const bb = new THREE.Box3().setFromObject(fit, true), dim = bb.getSize(new THREE.Vector3());
   { // a sombra vem de duas caixas invisíveis em vez de redesenhar o carro inteiro (centenas de milhares de triângulos) na passada de sombra
     const pm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), mk = (w, h, l, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), pm); m.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + y, (bb.min.z + bb.max.z) / 2 + z); m.castShadow = true; m.userData.proxy = true; m.raycast = () => {}; body.add(m); };
     mk(dim.x * .9, dim.y * .42, dim.z * .97, dim.y * .4, 0); mk(dim.x * .74, dim.y * .4, dim.z * .46, dim.y * .78, dim.z * .05); }
