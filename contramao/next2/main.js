@@ -26,6 +26,7 @@ if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
 const LOOKS = {
   tarde: { name: 'Fim de tarde', sky: 'tex/tarde', sun: [.804, .183, .566], sunCol: 0xffb777, sunI: 6.6, hemi: [0xb9c4dd, 0x6a5a48, .26], fog: [.72, .57, .46], glow: [1.0, .62, .3], den: .0013, expo: .86, env: .9, bgI: 1.25, grade: [1.07, 1.0, .91] },
+  noite: { name: 'Noite', night: 1, sky: 'tex/tarde', sun: [-.35, .72, .42], sunCol: 0x8fa8ff, sunI: .5, hemi: [0x2a3a66, 0x0b0c12, .5], fog: [.015, .022, .045], glow: [.08, .1, .18], den: .001, expo: 1.05, env: .14, bgI: .035, grade: [.88, .97, 1.18] },
   dia: { name: 'Dia claro', sky: '../tex/norte', sun: [.554, .743, .376], sunCol: 0xfff0dc, sunI: 4.3, hemi: [0xcfe0ff, 0x8a8470, .22], fog: [.72, .8, .9], glow: [1, .95, .85], den: .0008, expo: .9, env: .92, bgI: 1.05, grade: [1, 1, 1] },
 };
 if (!LOOKS[opt.hora]) opt.hora = 'tarde';
@@ -235,7 +236,8 @@ function buildGrass() {
 
 // ------------------------------------------------------------ mundo aberto: terra, ruas, ponte, prédios e árvores a partir do arquivo do mapa
 const stats = { tris: 0, inst: 0 };
-const OW = IS_OPEN ? buildOpen({ THREE, RAPIER, world, scene, TEX, GLSL_NOISE, stats, quality: opt.q }, OD) : null;
+const NIGHT_U = { value: 0 };
+const OW = IS_OPEN ? buildOpen({ THREE, RAPIER, world, scene, TEX, GLSL_NOISE, stats, quality: opt.q, night: NIGHT_U }, OD) : null;
 // ------------------------------------------------------------ pista: asfalto com desgaste, remendos, rachaduras e marcas de pneu
 if (!IS_OPEN) {
   const pos = [], uv = [], cv = [], idx = [];
@@ -331,11 +333,12 @@ function dressCity() {
           bLit=step(.86,hsh(id+floor(vWP.xz/40.)))*bWin*(1.-ground); diffuseColor.rgb=mix(diffuseColor.rgb*mix(.9,1.06,hsh(id.yy)),vec3(.03,.05,.08),bWin); } else diffuseColor.rgb*=.55; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.06,bWin);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(metalness,.9,bWin);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.78,.46)*bLit*.3;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.78,.46)*bLit*(.3+uNight*3.);');
+    sh.uniforms.uNight = NIGHT_U; sh.fragmentShader = sh.fragmentShader.replace('float bWin, bLit;', 'float bWin, bLit; uniform float uNight;');
   };
   const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), im = new THREE.InstancedMesh(geo, bm, list.length), PAL = [0xb9b3a8, 0x8d939a, 0x6f7780, 0xc9bfae, 0x4a4f57, 0xa39a8c, 0x7b8a94, 0xd6d2c8], col = new THREE.Color();
   list.forEach((b, k) => { D.position.set(b.x, Y - .05, b.z); D.rotation.set(0, 0, 0); D.scale.set(b.w, b.h, b.d); D.updateMatrix(); im.setMatrixAt(k, D.matrix); im.setColorAt(k, col.set(PAL[Math.floor(b.r * 97) % PAL.length]));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setTranslation(b.x, Y + b.h / 2, b.z).setFriction(.05)); });
+    world.createCollider(RAPIER.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2).setTranslation(b.x, Y + b.h / 2, b.z).setFriction(.05).setCollisionGroups(0x0002ffff)); });
   im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); stats.inst += list.length;
   // torre preta com coroa amarela: o marco que se vê de qualquer rua
   { const tx = X0 + 4.5 * PX, tz = Z0 + 2.5 * PZ, tw = new THREE.Mesh(new THREE.BoxGeometry(30, 190, 30), new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: .18, metalness: .85, envMapIntensity: 1.3 })), cr = new THREE.Mesh(new THREE.BoxGeometry(31, 5, 31), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.6, 0) })); tw.position.set(tx, Y + 95, tz); cr.position.set(tx, Y + 186, tz); tw.castShadow = true; scene.add(tw, cr); }
@@ -470,10 +473,13 @@ const blob = (() => { const c = document.createElement('canvas'); c.width = 128;
 
 // ------------------------------------------------------------ luz do dia
 const skyCache = {}; let look = null, state = qs.has('play') ? 'play' : 'home';
+// noite: farol do carro (um facho largo, sem sombra, para caber no celular) e janelas acesas nos prédios
+const NIGHT = NIGHT_U, head = new THREE.SpotLight(0xfff0d2, 0, 110, .62, .7, 1.1); scene.add(head, head.target);
 async function setLook(key) {
   const Lk = LOOKS[key]; opt.hora = key; store.set('hora', key);
   if (!skyCache[key]) skyCache[key] = Promise.all([new Promise((ok) => new HDRLoader().load(url(Lk.sky + '_env.hdr'), ok, undefined, () => ok(null))), new Promise((ok, no) => texL.load(url(Lk.sky + '_sky.jpg'), ok, undefined, () => no(new Error('céu não carregou'))))]).then(([hdr, bg]) => { bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.PMREMGenerator(renderer); if (hdr) hdr.mapping = bg.mapping; const env = pm.fromEquirectangular(hdr || bg).texture; pm.dispose(); return { bg, env }; });
   const { bg, env } = await skyCache[key]; look = Lk; scene.background = bg; scene.backgroundIntensity = Lk.bgI; scene.environment = env; scene.environmentIntensity = Lk.env;
+  NIGHT.value = Lk.night ? 1 : 0; head.intensity = Lk.night ? 1400 : 0;
   SUN.set(...Lk.sun).normalize(); sun.color.set(Lk.sunCol); sun.intensity = Lk.sunI; hemi.color.set(Lk.hemi[0]); hemi.groundColor.set(Lk.hemi[1]); hemi.intensity = Lk.hemi[2];
   const ext = Lk.sun[1] < .4 ? 62 : 44; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 20, far: 560 }); sun.shadow.camera.updateProjectionMatrix();
   if (state === 'home') return;
@@ -513,7 +519,7 @@ let sirenNode = null;
 function siren(on) { try { if (!on) { if (sirenNode) { sirenNode.o.stop(); clearInterval(sirenNode.i); sirenNode = null; } return; } if (sirenNode || !opt.som) return; const A = window.AudioContext || window.webkitAudioContext; siren.ctx = siren.ctx || new A(); const c = siren.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; g.gain.value = .035; o.connect(g).connect(c.destination); o.start(); let hi = false; sirenNode = { o, i: setInterval(() => { hi = !hi; o.frequency.setTargetAtTime(hi ? 960 : 700, c.currentTime, .08); }, 420) }; } catch (e) {} }
 const MODOS = { livre: ['Livre', 'Sem regras, a estrada é sua'], corrida: ['Corrida', 'Contra 4 rivais até a chegada'], vida: ['Vida Real', 'Trânsito, limite de 80 e polícia'] };
 opt.modo = MODOS[store.get('modo', 'livre')] ? store.get('modo', 'livre') : 'livre'; opt.som = true;
-const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
+const modes = createModes({ RAPIER, world, scene, S, N, STEP, LEN, $, prog, locate, toast, siren, mapa: opt.mapa, open: OW, quality: opt.q, veh: () => veh, car: () => CAR, saveProg: () => { store.set('xp', Math.round(prog.xp)); },
   loadNpc: async () => { const c = await loadCar(gltf, import.meta.url, 'npc'); for (const w of c.wheels) if (!w.own) w.spin.userData.spin = true; return c; } });
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
@@ -526,7 +532,7 @@ const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, steer: 0, steerOn: f
 renderer.domElement.addEventListener('pointerdown', (e) => { if (state !== 'play' || lookAround.id !== null) return; lookAround.id = e.pointerId; lookAround.x = e.clientX; lookAround.y = e.clientY; });
 addEventListener('pointermove', (e) => { if (e.pointerId !== lookAround.id) return; lookAround.yaw = clamp(lookAround.yaw - (e.clientX - lookAround.x) * .008, -Math.PI, Math.PI); lookAround.pitch = clamp(lookAround.pitch + (e.clientY - lookAround.y) * .004, -.25, .7); lookAround.x = e.clientX; lookAround.y = e.clientY; lookAround.idle = 0; });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === lookAround.id) lookAround.id = null; });
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyQ') setSeta(1); if (e.code === 'KeyE') setSeta(-1); if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyQ') setSeta(1); if (e.code === 'KeyE') setSeta(-1); if (e.code === 'KeyX') shift(1); if (e.code === 'KeyZ') shift(-1); if (e.code === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } if (e.code === 'KeyR') reset(); if (e.code === 'KeyT') toggleStats(); if (e.code === 'KeyM' || e.code === 'Escape') toggleMenu(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audioOn(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 // volante na tela: gira com o dedo (o ângulo do toque em volta do centro vira a direção, proporcional) e volta sozinho ao soltar
 { const z = $('steerZone'), wheel = $('volante'); let id = null, a0 = 0, acc = 0, last = 0; const ang = (e) => { const r = wheel.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
@@ -544,6 +550,8 @@ function updateSeta(dt) { $('volante').style.transform = 'rotate(' + (-steerIn *
   const lit = seta.on && seta.t % .7 < .35; for (const b of seta.lamps.children) b.visible = !!lit && b.userData.side === -seta.on; $('sL').classList.toggle('lit', !!lit && seta.on === 1); $('sR').classList.toggle('lit', !!lit && seta.on === -1);
   if (seta.on && au && au.ctx && opt.som) { const k = Math.floor(seta.t / .35); if (k !== seta.k) { seta.k = k; const o = au.ctx.createOscillator(), g = au.ctx.createGain(), t0 = au.ctx.currentTime; o.type = 'square'; o.frequency.value = k % 2 ? 1500 : 1900; g.gain.setValueAtTime(.05, t0); g.gain.exponentialRampToValueAtTime(.0005, t0 + .03); o.connect(g); g.connect(au.master); o.start(t0); o.stop(t0 + .04); } } }
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; Object.assign(pad, { l: 0, r: 0, gas: 0, brk: 0, hb: 0, steer: 0, steerOn: false, drift: 0 }); }); document.addEventListener('visibilitychange', () => { if (document.hidden) dispatchEvent(new Event('blur')); });
+function shift(d) { if (!veh) return; if (!veh.manual) { veh.manual = true; toast('Câmbio manual. Para voltar ao automático, abra as opções.', 2.6); refreshMenu(); } const g = clamp(veh.gear + d, 1, 6); if (g !== veh.gear && !veh.reverse) { veh.gear = g; veh.shiftT = .14; } }
+for (const [id, d] of [['bUp', 1], ['bDn', -1]]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); shift(d); audioOn(); });
 for (const [id, k] of [['bDrift', 'drift'], ['bGas', 'gas'], ['bBrk', 'brk'], ['bHb', 'hb']]) { const el = $(id), set = (v) => (e) => { e.preventDefault(); pad[k] = v; el.classList.toggle('hit', !!v); if (v) audioOn(); }; el.addEventListener('pointerdown', set(1)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, set(0)); }
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 function toggleStats() { opt.stats = !opt.stats; $('stats').style.display = opt.stats ? 'block' : 'none'; }
@@ -553,6 +561,7 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   chips($('mPerfil'), Object.entries(PROFILES).map(([k, v]) => [k, v.name]), opt.perfil, (k) => { opt.perfil = k; store.set('perfil', k); opt.tune = store.get('tune.' + k, null) || {}; applyTune(); refreshMenu(); });
   const box = $('mTune'); box.textContent = '';
   for (const [key, label, min, max] of TUNE) { const row = document.createElement('label'), sp = document.createElement('span'), r = document.createElement('input'); sp.textContent = label; r.type = 'range'; r.min = min; r.max = max; r.step = .01; r.value = veh.tune[key]; r.addEventListener('input', () => { opt.tune[key] = +r.value; store.set('tune.' + opt.perfil, opt.tune); applyTune(); }); row.append(sp, r); box.appendChild(row); }
+  chips($('mCambio'), [['a', 'Automático'], ['m', 'Manual']], veh && veh.manual ? 'm' : 'a', (k) => { veh.manual = k === 'm'; refreshMenu(); });
   chips($('mHora'), Object.entries(LOOKS).map(([k, v]) => [k, v.name]), opt.hora, async (k) => { await setLook(k); refreshMenu(); });
   chips($('mQual'), [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
   chips($('mBlur'), [[true, 'Ligado'], [false, 'Desligado']], opt.blur, (k) => { opt.blur = k; store.set('blur', k); refreshMenu(); });
@@ -681,6 +690,7 @@ function frame(now) {
     if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
   const t = veh.body.translation(), q = veh.body.rotation(); CAR.car.position.set(t.x, t.y, t.z); CAR.car.quaternion.set(q.x, q.y, q.z, q.w);
+  if (head.intensity) { const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); head.position.set(t.x + fx * 1.6, t.y + .75, t.z + fz * 1.6); head.target.position.set(t.x + fx * 30, t.y - .6, t.z + fz * 30); }
   if (IS_OPEN) { OW.update(t.x, t.z); if (t.y < .75) { reset(); toast('Caiu no lago. De volta à rua.', 2); } else if (OW.out(t.x, t.z)) { reset(); toast('Fim da área mapeada', 2); } }
   else if (t.y < -1.5 || locate(t.x, t.z).dist > (IS_CITY ? 700 : 150)) reset();
   const dv = Math.abs(veh.speed - lastV); if (dv > 2.2) cam.kick = Math.min(.35, dv * .03); lastV = veh.speed;
@@ -697,7 +707,7 @@ function frame(now) {
   U.uBlur.value = opt.blur ? Math.min(1, (1 / 60) / Math.max(dt, 1e-3)) * .55 * sstep(8, 45, veh.speed) : 0; U.uSpeed.value = k01;
   audioFrame(dt, now, veh, inp, CAR, opt, k01, state); mini(); updateSeta(dt);
   renderer.info.reset(); render();
-  $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : veh.gear; $('rpm').firstChild.style.width = clamp(veh.rpm / REDLINE, 0, 1) * 100 + '%';
+  $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : (veh.manual ? 'M' : 'D') + veh.gear; $('agulha').style.transform = 'rotate(' + (-135 + clamp(veh.rpm / 8000, 0, 1) * 250).toFixed(1) + 'deg)';
   ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
 }
 // ---- minimapa: traçado (e ruas, na cidade) desenhado uma vez; por quadro só os pontos do jogador, rivais e polícia

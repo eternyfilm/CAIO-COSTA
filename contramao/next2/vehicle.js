@@ -42,7 +42,8 @@ export function stepVehicle(c, inp, dt) {
   // câmbio automático
   const wr = Math.abs(u) / c.rw, ratio = (c.reverse ? 3.4 : GEARS[c.gear - 1]) * FINAL, wRpm = wr * ratio * 9.549;
   c.shiftT = Math.max(0, c.shiftT - dt);
-  if (!c.reverse && c.shiftT <= 0) { if (wRpm > REDLINE - 250 && c.gear < 6) { c.gear++; c.shiftT = .16; } else if (c.gear > 1 && wr * GEARS[c.gear - 2] * FINAL * 9.549 < 4300 - gas * 900) { c.gear--; c.shiftT = .12; } }
+  if (c.manual && !c.reverse && c.shiftT <= 0 && c.gear > 1 && wRpm < 1100) { c.gear--; c.shiftT = .12; } /* no manual só reduz sozinho para o motor não morrer */
+  if (!c.manual && !c.reverse && c.shiftT <= 0) { if (wRpm > REDLINE - 250 && c.gear < 6) { c.gear++; c.shiftT = .16; } else if (c.gear > 1 && wr * GEARS[c.gear - 2] * FINAL * 9.549 < 4300 - gas * 900) { c.gear--; c.shiftT = .12; } }
   if (c.reverse) c.gear = 1;
   const rpm = clamp(Math.max(wRpm, IDLE + gas * 2600 * clamp(1 - wRpm / 3200, 0, 1)), IDLE, REDLINE + 200); c.rpm += (rpm - c.rpm) * Math.min(1, dt * 14);
   let T = 0; if (c.shiftT <= 0) T = gas > 0 && wRpm < REDLINE ? c.peak * torqueAt(rpm) * gas : -c.peak * .07 * rpm / REDLINE * (Math.abs(u) > 1 ? 1 : 0);
@@ -71,6 +72,6 @@ export function stepVehicle(c, inp, dt) {
   body.resetForces(true); const k = .42 * sp; body.addForce({ x: -v.x * k, y: -sp * sp * .55, z: -v.z * k }, true);
   // drift assistido: de lado os pneus freiam o carro; um empurrão na direção do movimento mantém a velocidade enquanto houver gás
   if (inDrift && P.drift > 0 && gas > 0 && sp > 6 && sp < 45 && !c.reverse) { const f = c.mass * 7.5 * P.drift * gas * clamp((aS - .15) / .25, 0, 1) / sp; body.addForce({ x: v.x * f, y: 0, z: v.z * f }, true); }
-  vc.updateVehicle(dt, undefined, undefined, (cl) => cl.handle !== c.col.handle);
+  vc.updateVehicle(dt, undefined, undefined, (cl) => cl.handle !== c.col.handle && (cl.collisionGroups() >>> 16) !== 2); /* grupo 2 = obstáculo (mureta, prédio, outro carro): a carroceria bate nele, mas a roda não o trata como chão */
   for (let i = 0; i < 4; i++) { c.contact[i] = vc.wheelIsInContact(i); c.susp[i] = (vc.wheelSuspensionLength(i) ?? c.rest) - (c.rest - c.sag); c.spin[i] = vc.wheelRotation(i) || 0; }
 }

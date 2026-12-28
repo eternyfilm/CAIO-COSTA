@@ -67,17 +67,23 @@ export function buildOpen(ctx, D) {
     const c = D.bridge.c, n = c.length / 3, W = D.bridge.w, cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(c[i * 3] - c[i * 3 - 3], c[i * 3 + 1] - c[i * 3 - 2])); const L = cum[n - 1];
     const at = (s) => { s = Math.max(0, Math.min(L - .01, s)); let i = 1; while (i < n - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1]), a = (i - 1) * 3, b = i * 3, tx = c[b] - c[a], tz = c[b + 1] - c[a + 1], l = Math.hypot(tx, tz); return { x: c[a] + tx * t, z: c[a + 1] + tz * t, y: c[a + 2] + (c[b + 2] - c[a + 2]) * t, nx: -tz / l, nz: tx / l, tx: tx / l, tz: tz / l }; };
     const pos = [], idx = [], TH = 2.2; // seção: topo, laterais e fundo
-    for (let i = 0; i < n; i++) { const p = at(cum[i]); for (const [o, dy] of [[-W, -.04], [W, -.04], [W, -TH], [-W, -TH]]) pos.push(p.x + p.nx * o, p.y + dy, p.z + p.nz * o);
+    for (let i = 0; i < n; i++) { const p = at(cum[i]); for (const [o, dy] of [[-W, -.16], [W, -.16], [W, -TH], [-W, -TH]]) pos.push(p.x + p.nx * o, p.y + dy, p.z + p.nz * o);
       if (i) { const k = (i - 1) * 4; for (let q = 0; q < 4; q++) { const a = k + q, b = k + (q + 1) % 4; idx.push(a, b, a + 4, b, b + 4, a + 4); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const gf = g.toNonIndexed(); gf.computeVertexNormals();
     const conc = new THREE.MeshStandardMaterial({ color: 0xb9b7b0, roughness: .82 }), white = new THREE.MeshStandardMaterial({ color: 0xe9e8e3, roughness: .42, metalness: .15, envMapIntensity: 1.1 });
+    { const tp = [], ti = []; for (let i = 0; i < n; i++) { const p = at(cum[i]); tp.push(p.x - p.nx * (W - .6), p.y - .03, p.z - p.nz * (W - .6), p.x + p.nx * (W - .6), p.y - .03, p.z + p.nz * (W - .6)); if (i) { const k = i * 2 - 2; ti.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); tg.setIndex(ti); tg.computeVertexNormals(); const top = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: 0x24252a, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); top.receiveShadow = true; top.frustumCulled = false; scene.add(top);
+      world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(tp), new Uint32Array(ti)).setFriction(1)); }
     const deck = new THREE.Mesh(gf, conc); deck.castShadow = deck.receiveShadow = true; deck.frustumCulled = false; scene.add(deck);
     world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)).setFriction(1));
     // muretas dos dois lados (visual instanciado e uma caixa de colisão por vão) e pilares a cada 60 m
     const segs = n - 1, wall = new THREE.InstancedMesh(new THREE.BoxGeometry(.45, 1.0, 1), conc, segs * 2), M = new THREE.Object3D(); let k = 0;
     for (let i = 0; i < segs; i++) { const a = at(cum[i]), b = at(cum[i + 1]), len = cum[i + 1] - cum[i], yaw = Math.atan2(a.tx, a.tz), pitch = Math.atan2(b.y - a.y, len);
       for (const o of [-1, 1]) { const x = (a.x + b.x) / 2 + a.nx * (W - .3) * o, z = (a.z + b.z) / 2 + a.nz * (W - .3) * o, y = (a.y + b.y) / 2 + .45; M.position.set(x, y, z); M.rotation.set(-pitch, yaw, 0, 'YXZ'); M.scale.set(1, 1, len + .05); M.updateMatrix(); wall.setMatrixAt(k++, M.matrix);
-        world.createCollider(RAPIER.ColliderDesc.cuboid(.3, 1.3, len / 2 + .05).setTranslation(x, y + .4, z).setRotation(M.quaternion).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)); } }
+ } }
+    // colisão das muretas: duas paredes contínuas (como o guard-rail dos circuitos). Caixas por vão faziam o carro enganchar nas emendas e capotar.
+    for (const o of [1, -1]) { const wv = [], wi = []; for (let q = 0; q < n; q++) { const i = o > 0 ? q : n - 1 - q, p = at(cum[i]), x = p.x + p.nx * (W - .55) * o, z = p.z + p.nz * (W - .55) * o; wv.push(x, p.y - .4, z, x, p.y + 1.8, z); if (q) { const k = q * 2 - 2; wi.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+      world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(wv), new Uint32Array(wi), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setRestitution(.05).setCollisionGroups(0x0002ffff)); }
     wall.castShadow = true; wall.frustumCulled = false; scene.add(wall);
     const piers = []; for (let s = 45; s < L - 30; s += 60) piers.push(at(s)); const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), conc, piers.length);
     piers.forEach((p, i) => { const h = p.y - TH + 3; M.position.set(p.x, p.y - TH - h / 2, p.z); M.rotation.set(0, Math.atan2(p.tx, p.tz), 0); M.scale.set(W * 1.3, h, 2.6); M.updateMatrix(); pm.setMatrixAt(i, M.matrix); }); pm.frustumCulled = false; scene.add(pm);
@@ -121,14 +127,15 @@ export function buildOpen(ctx, D) {
   const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0 });
   bMat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vON; varying vec2 vBU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz; vON=normal; vBU=uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; varying vec3 vON; varying vec2 vBU; float bWin;\n${GLSL_NOISE}`)
-      .replace('#include <map_fragment>', `{ bWin=0.; float hy=vWP.y-${LAND.toFixed(1)}; if(abs(vON.y)<.5){ float top=vBU.y-${LAND.toFixed(1)}, low=step(top,8.6); vec2 g=vec2(vBU.x/mix(3.,4.2,low),hy/3.05), f=fract(g), id=floor(g);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; varying vec3 vON; varying vec2 vBU; float bWin; float bLit; uniform float uNight;\n${GLSL_NOISE}`)
+      .replace('#include <map_fragment>', `{ bWin=0.; bLit=0.; float hy=vWP.y-${LAND.toFixed(1)}; if(abs(vON.y)<.5){ float top=vBU.y-${LAND.toFixed(1)}, low=step(top,8.6); vec2 g=vec2(vBU.x/mix(3.,4.2,low),hy/3.05), f=fract(g), id=floor(g);
           float has=step(mix(.18,.5,low),hsh(id+floor(vWP.xz*.05))), inW=step(.24,f.x)*step(f.x,.76)*step(.34,f.y)*step(f.y,.78), frame=step(.2,f.x)*step(f.x,.8)*step(.3,f.y)*step(f.y,.82);
-          float body=step(hy,top-.55); bWin=inW*has*body; vec3 wall=diffuseColor.rgb*mix(.88,1.05,vn(vWP.xz*.4+vWP.y*.7));
+          float body=step(hy,top-.55); bWin=inW*has*body; bLit=bWin*step(.55,hsh(id*1.7+floor(vWP.xz*.031))); vec3 wall=diffuseColor.rgb*mix(.88,1.05,vn(vWP.xz*.4+vWP.y*.7));
           wall=mix(wall,wall*.78,frame*has*body*(1.-inW)); wall=mix(wall,vec3(.045,.06,.08),bWin);
           vec3 beiral=mix(vec3(.3,.13,.08),vec3(.2,.2,.21),1.-low); wall=mix(wall,beiral*mix(.8,1.1,fract(vBU.x*2.2)),1.-body);
           wall*=mix(.6,1.,smoothstep(0.,.9,hy)); diffuseColor.rgb=wall; } else diffuseColor.rgb*=mix(.8,1.08,vn(vWP.xz*.8))*mix(.86,1.,step(.12,fract(vWP.x*.9+vWP.z*.4))); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.08,bWin);'); };
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.08,bWin);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.74,.42)*bLit*uNight*1.6;'); sh.uniforms.uNight = ctx.night; };
   // árvores do cerrado: tronco torto e copa baixa e aberta; uma em cada dez é ipê-amarelo
   const treeGeo = (crown) => { const parts = [], col = new THREE.Color(), add = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); col.set(c); for (let i = 0; i < n; i++) { const k = .82 + .3 * hash(i, n); a[i * 3] = col.r * k; a[i * 3 + 1] = col.g * k; a[i * 3 + 2] = col.b * k; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g.index ? g.toNonIndexed() : g); };
     add(new THREE.CylinderGeometry(.13, .24, 2.4, 6).translate(0, 1.2, 0).rotateZ(.14), 0x3a2a1e); add(new THREE.CylinderGeometry(.07, .12, 1.7, 5).translate(0, .85, 0).rotateZ(-.7).translate(.15, 2.0, 0), 0x3a2a1e); add(new THREE.CylinderGeometry(.06, .11, 1.5, 5).translate(0, .75, 0).rotateX(.75).translate(-.2, 2.1, 0), 0x3a2a1e);
@@ -146,8 +153,8 @@ export function buildOpen(ctx, D) {
     for (const b of s.b) { if (b.k) continue; const n = b.p.length / 2; let best = null, area = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += b.p[i * 2] * b.p[j * 2 + 1] - b.p[j * 2] * b.p[i * 2 + 1]; } area = Math.abs(area) / 2;
       for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = Math.atan2(b.p[j * 2 + 1] - b.p[i * 2 + 1], b.p[j * 2] - b.p[i * 2]), c = Math.cos(a), sn = Math.sin(a); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let q = 0; q < n; q++) { const u = b.p[q * 2] * c + b.p[q * 2 + 1] * sn, w = -b.p[q * 2] * sn + b.p[q * 2 + 1] * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, w); v1 = Math.max(v1, w); } const ar = (u1 - u0) * (v1 - v0); if (!best || ar < best.ar) best = { ar, a, c, sn, u0, u1, v0, v1 }; }
       const q = (ang) => ({ x: 0, y: Math.sin(-ang / 2), z: 0, w: Math.cos(-ang / 2) });
-      if (area / best.ar > .7) { const um = (best.u0 + best.u1) / 2, vm = (best.v0 + best.v1) / 2; s.cols.push(world.createCollider(RAPIER.ColliderDesc.cuboid((best.u1 - best.u0) / 2, b.h / 2 + 1, (best.v1 - best.v0) / 2).setTranslation(um * best.c - vm * best.sn, LAND + b.h / 2, um * best.sn + vm * best.c).setRotation(q(best.a)).setFriction(.05))); }
-      else for (let i = 0; i < n; i++) { const j = (i + 1) % n, x0 = b.p[i * 2], z0 = b.p[i * 2 + 1], x1 = b.p[j * 2], z1 = b.p[j * 2 + 1], l = Math.hypot(x1 - x0, z1 - z0); if (l < .6) continue; s.cols.push(world.createCollider(RAPIER.ColliderDesc.cuboid(l / 2, b.h / 2 + 1, .3).setTranslation((x0 + x1) / 2, LAND + b.h / 2, (z0 + z1) / 2).setRotation(q(Math.atan2(z1 - z0, x1 - x0))).setFriction(.05))); } }
+      if (area / best.ar > .7) { const um = (best.u0 + best.u1) / 2, vm = (best.v0 + best.v1) / 2; s.cols.push(world.createCollider(RAPIER.ColliderDesc.cuboid((best.u1 - best.u0) / 2, b.h / 2 + 1, (best.v1 - best.v0) / 2).setTranslation(um * best.c - vm * best.sn, LAND + b.h / 2, um * best.sn + vm * best.c).setRotation(q(best.a)).setFriction(.05).setCollisionGroups(0x0002ffff))); }
+      else for (let i = 0; i < n; i++) { const j = (i + 1) % n, x0 = b.p[i * 2], z0 = b.p[i * 2 + 1], x1 = b.p[j * 2], z1 = b.p[j * 2 + 1], l = Math.hypot(x1 - x0, z1 - z0); if (l < .6) continue; s.cols.push(world.createCollider(RAPIER.ColliderDesc.cuboid(l / 2, b.h / 2 + 1, .3).setTranslation((x0 + x1) / 2, LAND + b.h / 2, (z0 + z1) / 2).setRotation(q(Math.atan2(z1 - z0, x1 - x0))).setFriction(.05).setCollisionGroups(0x0002ffff))); } }
     s.trees = []; const nT = s.t.length / 2, sets = [[], []]; for (let i = 0; i < nT; i++) sets[hash(s.t[i * 2], s.t[i * 2 + 1]) > .9 ? 1 : 0].push(i);
     sets.forEach((list, kind) => { if (!list.length) return; const im = new THREE.InstancedMesh(TREE[kind], tMat, list.length); list.forEach((i, k) => { const x = s.t[i * 2], z = s.t[i * 2 + 1], h = hash(x * 1.3, z * .7); O.position.set(x, LAND - .05, z); O.rotation.set(0, h * 6.28, 0); O.scale.setScalar(.85 + h * .9); O.updateMatrix(); im.setMatrixAt(k, O.matrix); }); im.castShadow = true; im.computeBoundingSphere(); scene.add(im); s.trees.push(im); }); }
   function dropNear(s) { for (const c of s.cols) world.removeCollider(c, false); s.cols = null; for (const t of s.trees) { scene.remove(t); t.dispose(); } s.trees = null; }
@@ -173,5 +180,5 @@ export function buildOpen(ctx, D) {
     g.save(); g.translate(W / 2, H / 2); g.rotate(-yaw); g.fillStyle = '#000'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill(); g.fillStyle = '#ffd400'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6.5); g.lineTo(0, 3.5); g.lineTo(-5.5, 6.5); g.closePath(); g.fill(); g.restore(); }
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  return { update, warm, nearest, pose, out, route, drawMini, map, MK, area: D.area, LAND, edges: E, nodes: NODES, adj, credit: D.meta.credito, info: () => ({ setores: active, vias: E.length }) };
+  return { update, warm, nearest, pose, out, route, path, drawMini, map, MK, area: D.area, LAND, edges: E, nodes: NODES, adj, credit: D.meta.credito, info: () => ({ setores: active, vias: E.length }) };
 }
