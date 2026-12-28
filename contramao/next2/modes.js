@@ -119,11 +119,16 @@ export function createModes(ctx) {
       if (R.go && !n.done && R.t < n.ai.react) { place(n, dt); continue; } // cada piloto tem seu tempo de reação na largada
       if (R.go && !n.done) { const A = n.ai, gapP = P.s - n.s, band = gapP > 120 ? 1.05 : gapP < -150 ? .95 : 1; n.slip = Math.max(0, n.slip - dt); n.nextErr -= dt; if (n.nextErr <= 0) { n.nextErr = 7 + Math.random() * 12; if (Math.random() < A.err * 6) n.slip = 1.1; } // erra de vez em quando: alivia numa curva
         const vt = Math.min(64 * n.skill * band, curveSpeed(n.s, 1, 11.5 * n.skill * A.brave)) * (n.slip ? .82 : 1); n.v += clamp(vt - n.v, -13 * dt, 7.2 * n.skill * dt);
-        // quem vem mais rápido troca de faixa para passar (rival ou jogador); só freia se não der tempo de desviar
-        let block = null; for (const o of npcs) if (o !== n && o.kind === 'rival' && o.s > n.s && o.s - n.s < 22 && o.v < n.v + 1 && Math.abs(o.lat - n.lat) < 2) { block = o; if (o.s - n.s < 7 && Math.abs(o.lat - n.lat) < 1.7) n.v = Math.min(n.v, o.v); }
-        const pv = ctx.veh().speed, pd = P.s - n.s; if (pd > -3 && pd < 34 && pv < n.v + 1 && Math.abs(P.lat - n.lat) < 2.4) { block = { lat: P.lat }; if (pd < 8 && Math.abs(P.lat - n.lat) < 1.9) n.v = Math.min(n.v, Math.max(pv, 0)); }
-        let want = n.latT; if (block) want = block.lat > 0 ? -2.4 : 2.4; else if (pd < -4 && pd > -20 && pv > n.v - 1 && Math.random() < n.ai.defend * dt * 3) want = clamp(P.lat, -2.4, 2.4);
-        if (want !== n.latT) { const cruza = (P.lat - n.lat) * (P.lat - want) < 0 || Math.abs(P.lat - want) < 1.9, perto = pd > -30 && pd < 14; if (R.t > 4 && !(cruza && perto)) n.latT = want; else if (block && block.v !== undefined) n.v = Math.min(n.v, block.v + 2); /* sem espaço para trocar: segura atrás em vez de cortar a frente do jogador */ } /* fecha a porta de quem vem atrás, conforme o temperamento */ n.lat += clamp(n.latT - n.lat, -3.2 * dt, 3.2 * dt);
+        // troca de faixa com critério: só sai de trás de alguém mais lento se a outra faixa estiver livre, respeita um intervalo entre trocas e nunca corta a frente do jogador
+        const pv = ctx.veh().speed, pd = P.s - n.s, dl = P.lat - n.lat; n.lc = Math.max(0, (n.lc || 0) - dt);
+        const livre = (lat) => { for (const o of npcs) if (o !== n && o.kind === 'rival' && Math.abs(o.lat - lat) < 1.9 && o.s - n.s > -9 && o.s - n.s < 26) return false; return !(Math.abs(P.lat - lat) < 2.1 && pd > -30 && pd < 16); };
+        let block = null; for (const o of npcs) if (o !== n && o.kind === 'rival' && o.s > n.s && o.s - n.s < 22 && o.v < n.v + 1 && Math.abs(o.lat - n.lat) < 1.9 && (!block || o.s < block.s)) block = o;
+        if (pd > 3.5 && pd < 34 && pv < n.v + 1 && Math.abs(dl) < 2.1 && (!block || P.s < block.s)) block = { s: P.s, v: pv, lat: P.lat };
+        if (block) { const alvo = n.lat > 0 ? -2.4 : 2.4; if (R.t > 4 && n.lc <= 0 && livre(alvo)) { n.latT = alvo; n.lc = 3; } else if (block.s - n.s < 12) n.v = Math.min(n.v, Math.max(0, block.v) + Math.max(0, block.s - n.s - 6) * .6); /* sem faixa livre: segue o da frente, sem encostar */ }
+        else if (R.t > 4 && n.lc <= 0 && pd < -4 && pd > -20 && pv > n.v - 1 && Math.abs(dl) > 2.6 && Math.random() < n.ai.defend * dt * 3) { n.lc = 3; /* fecha a porta só quando o jogador ainda está longe o bastante para reagir */ if (pd < -12) n.latT = P.lat > 0 ? 2.4 : -2.4; }
+        // contato com o jogador: o rival é quem cede. Abre para o lado, não empurra por trás e, se for atingido por trás, ganha velocidade em vez de virar parede
+        if (Math.abs(dl) < 2.9 && (Math.abs(pd) < 6.5 || (pd < 0 && pd > -18 && pv > n.v + 2))) { /* já abre quando o jogador vem de trás mais rápido */ n.lat = clamp(n.lat - Math.sign(dl || 1) * 3.2 * dt, -3.3, 3.3); n.latT = clamp(n.lat, -3.3, 3.3); n.lc = 1.5; if (pd > 0 && n.v > pv - .5) n.v = Math.max(0, pv - .5); if (pd < -3.2 && Math.abs(dl) < 1.7 && pv > n.v + 1) n.v += (pv - n.v) * Math.min(1, 6 * dt); }
+        else n.lat += clamp(n.latT - n.lat, -3.2 * dt, 3.2 * dt);
         n.s += n.v * dt; if (n.s >= R.finish) { n.done = R.t; R.order.push('r'); } }
       else if (n.done) { n.v = Math.max(0, n.v - 9 * dt); n.s += n.v * dt; }
       place(n, dt); }

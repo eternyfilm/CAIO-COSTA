@@ -21,7 +21,12 @@ const say = (t) => { $('loadTxt').textContent = t; }, qs = new URLSearchParams(l
 const store = { get: (k, d) => { try { const v = localStorage.getItem('crn2.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('crn2.' + k, JSON.stringify(v)); } catch (e) {} } };
 
 // ------------------------------------------------------------ opções
-const QUAL = { baixa: { scale: 1, aa: 0, sh: 1024, bloom: false, grass: 14000, lod: 45, veg: .5, far: 80 }, media: { scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125 }, alta: { scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200 } };
+const QUAL = { // leve: celulares fracos. baixa e média: celulares comuns. alta: celular topo de linha e notebook. ultra: PC com placa dedicada.
+  leve: { nome: 'Leve', base: 'baixa', scale: .75, aa: 0, sh: 512, bloom: false, grass: 0, lod: 32, veg: .3, far: 60, beira: 0 },
+  baixa: { nome: 'Baixa', base: 'baixa', scale: 1, aa: 0, sh: 1024, bloom: false, grass: 14000, lod: 45, veg: .5, far: 80, beira: .35 },
+  media: { nome: 'Média', base: 'media', scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125, beira: .6 },
+  alta: { nome: 'Alta', base: 'alta', scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200, beira: 1 },
+  ultra: { nome: 'Ultra', base: 'alta', scale: 3, aa: 4, sh: 4096, bloom: true, grass: 70000, lod: 120, veg: 1, far: 260, beira: 1 } };
 const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
 if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
@@ -43,7 +48,7 @@ function applyTune() { if (veh) Object.assign(veh.tune, PROFILES[opt.perfil], op
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
 document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .2, 3200);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .2, 3200); let HORIZ = null;
 const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.bias = -.0004; sun.shadow.normalBias = .08; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, .4); scene.add(hemi);
 const SUN = new THREE.Vector3(0, 1, 0);
@@ -250,7 +255,7 @@ const NIGHT_U = { value: 0 };
 if (IS_OPEN) { const P = (n, k, srgb, rep = 1) => { const t = tile('tex/pbr/' + n + '_' + k + '.webp', srgb); t.repeat.set(rep, rep); return t; }; // texturas PBR (Poly Haven, CC0)
   Object.assign(TEX, { pAsf: P('asphalt_04', 'diff', true), pAsfN: P('asphalt_04', 'nor_gl', false, .5), pAsfA: P('asphalt_04', 'arm', false), pWorn: P('worn_asphalt', 'diff', true), pDeck: P('asphalt_02', 'diff', true), pPav: P('concrete_pavement', 'diff', true), pConc: P('concrete_wall_004', 'diff', true), pGrass: P('grass_ground', 'diff', true), pGrassN: P('grass_ground', 'nor_gl', false, .19), pDry: P('sparse_grass', 'diff', true) }); }
 const KIT = IS_OPEN ? await loadKit(THREE, gltf, (p) => { const t = texL.load(url(p)); t.colorSpace = THREE.SRGBColorSpace; return t; }) : null;
-const OW = IS_OPEN ? buildOpen({ THREE, RAPIER, world, scene, TEX, GLSL_NOISE, stats, quality: opt.q, night: NIGHT_U, kit: KIT }, OD) : null;
+const OW = IS_OPEN ? buildOpen({ THREE, RAPIER, world, scene, TEX, GLSL_NOISE, stats, quality: QUAL[opt.q].base, beira: QUAL[opt.q].beira, night: NIGHT_U, kit: KIT }, OD) : null;
 // ------------------------------------------------------------ pista: asfalto com desgaste, remendos, rachaduras e marcas de pneu
 if (!IS_OPEN) {
   const pos = [], uv = [], cv = [], idx = [];
@@ -296,7 +301,7 @@ async function place(name, list, o = {}) {
   const meshes = []; g.scene.traverse((m) => { if (m.isMesh) meshes.push(m); });
   for (const m of meshes) { if (m.material.envMapIntensity !== undefined) m.material.envMapIntensity = o.env ?? .75; if (m.material.alphaTest > 0 || m.material.transparent) { m.material.alphaTest = .2; m.material.transparent = false; m.material.side = THREE.DoubleSide; m.material.alphaToCoverage = true; if (o.tint) m.material.color.set(o.tint); m.userData.leaf = true; if (!m.material.userData.fat) { m.material.userData.fat = true; m.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a = clamp(diffuseColor.a * 2.4, 0., 1.); /* a cobertura da folha some nos mips: engorda o alfa para a copa não ficar pelada de longe */'); }; } }
     for (const [k, part] of chunks) { const im = new THREE.InstancedMesh(m.geometry, m.material, part.length);
-      const twin = o.twin && m.userData.leaf && opt.q === 'alta'; if (twin) { im.dispose(); }
+      const twin = o.twin && m.userData.leaf && QUAL[opt.q].base === 'alta'; if (twin) { im.dispose(); }
       const im2 = twin ? new THREE.InstancedMesh(m.geometry, m.material, part.length * 2) : im;
       part.forEach((p, i) => { for (let c = 0; c < (twin ? 2 : 1); c++) { D.position.set(p.x, p.y + c * .12, p.z); D.rotation.set(p.rx || 0, (p.ry || 0) + c * .42, p.rz || 0, 'YXZ'); D.scale.setScalar((p.s || 1) * (c ? .93 : 1)); D.updateMatrix(); MX.multiplyMatrices(D.matrix, m.matrixWorld); im2.setMatrixAt(i * (twin ? 2 : 1) + c, MX); } });
       im2.castShadow = o.cast !== false; im2.receiveShadow = true; im2.computeBoundingSphere(); scene.add(im2);
@@ -496,6 +501,7 @@ async function setLook(key) {
   const Lk = LOOKS[key]; opt.hora = key; store.set('hora', key);
   if (!skyCache[key]) skyCache[key] = Promise.all([new Promise((ok) => new HDRLoader().load(url(Lk.sky + '_env.hdr'), ok, undefined, () => ok(null))), new Promise((ok, no) => texL.load(url(Lk.sky + '_sky.jpg'), ok, undefined, () => no(new Error('céu não carregou'))))]).then(([hdr, bg]) => { bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.PMREMGenerator(renderer); if (hdr) hdr.mapping = bg.mapping; const env = pm.fromEquirectangular(hdr || bg).texture; pm.dispose(); return { bg, env }; });
   const { bg, env } = await skyCache[key]; look = Lk; scene.background = bg; scene.backgroundIntensity = Lk.bgI; scene.environment = env; scene.environmentIntensity = Lk.env;
+  if (HORIZ) HORIZ.col.value.set(Lk.fog[0], Lk.fog[1], Lk.fog[2]).multiplyScalar(Lk.night ? .5 : .42);
   NIGHT.value = Lk.night ? 1 : 0; if (farol.auto) farol.n = Lk.night ? 1 : 0; applyFarol();
   SUN.set(...Lk.sun).normalize(); sun.color.set(Lk.sunCol); sun.intensity = Lk.sunI; hemi.color.set(Lk.hemi[0]); hemi.groundColor.set(Lk.hemi[1]); hemi.intensity = Lk.hemi[2];
   const ext = Lk.sun[1] < .4 ? 62 : 44; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 20, far: 560 }); sun.shadow.camera.updateProjectionMatrix();
@@ -660,7 +666,7 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   chips($('mPol'), [[0, 'Desligada'], [1, 'Fácil'], [2, 'Normal'], [3, 'Difícil']], AICFG.pol, (k) => { AICFG.pol = +k; store.set('aiPol', +k); refreshMenu(); });
   chips($('mCambio'), [['a', 'Automático'], ['m', 'Manual']], veh && veh.manual ? 'm' : 'a', (k) => { veh.manual = k === 'm'; refreshMenu(); });
   chips($('mHora'), Object.entries(LOOKS).map(([k, v]) => [k, v.name]), opt.hora, async (k) => { await setLook(k); refreshMenu(); });
-  chips($('mQual'), [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
+  chips($('mQual'), Object.entries(QUAL).map(([k, v]) => [k, v.nome]), opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
   chips($('mBlur'), [[true, 'Ligado'], [false, 'Desligado']], opt.blur, (k) => { opt.blur = k; store.set('blur', k); refreshMenu(); });
   chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; store.set('cam', k); refreshMenu(); });
   chips($('mMotor'), [[0, 'Mudo'], [1, 'Baixo'], [2, 'Normal'], [3, 'Alto']], opt.motor, (k) => { opt.motor = k; store.set('motor', k); refreshMenu(); });
@@ -817,8 +823,20 @@ if (!TOUCH) setTimeout(() => { $('keys').style.opacity = 0; }, 9000);
 $('stats').style.display = opt.stats ? 'block' : 'none';
 
 const bodyTilt = { r: 0, p: 0 }; let last = performance.now(), acc = 0, fN = 0, fT = 0, ms = 0, lastV = 0; const PV = new THREE.Vector3();
+// telemetria: tempos de quadro dos últimos 30 s de jogo. Média = quadros/tempo; 1% baixo = fps médio do 1% de quadros mais lentos.
+const perf = { buf: new Float32Array(3600), i: 0, n: 0, avg: 0, low: 0, sec: 0, reset() { this.i = this.n = 0; this.avg = this.low = this.sec = 0; } };
+function perfCalc() { const P = perf; if (!P.n) return; let T = 0, k = 0; const a = []; for (let j = 0; j < P.n && T < 30; j++) { const v = P.buf[(P.i - 1 - j + P.buf.length) % P.buf.length]; T += v; a.push(v); k++; } a.sort((x, y) => y - x); const w = Math.max(1, Math.round(k * .01)); let s = 0; for (let j = 0; j < w; j++) s += a[j]; P.avg = k / T; P.low = w / s; P.sec = T; }
+// horizonte de Brasília: duas faixas de silhueta em volta da câmera (linha de árvores e prédios baixos a 1,4 km, chapada a 2,9 km). A neblina do passe final dá a perspectiva aérea.
+HORIZ = IS_OPEN ? (() => { const G = new THREE.Group(), col = { value: new THREE.Vector3(.3, .3, .3) }, mk = (R, H, kind) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uC: col, uH: { value: H }, uK: { value: kind } },
+    vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 vP; uniform vec3 uC; uniform float uH, uK; float h1(float n){ return fract(sin(n*127.1)*43758.5453); } float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(i),h1(i+1.),f); }
+      void main(){ float a=atan(vP.z,vP.x), y=vP.y+uH*.5, top;
+        if(uK<.5){ top=uH*(.22+.5*n1(a*5.+3.)+.2*n1(a*17.)+.08*n1(a*53.)); }                       // chapada: ondulação larga e baixa
+        else { float tr=.16+.14*n1(a*90.)+.1*n1(a*260.); float b=floor(a*64.), hb=h1(b), w=fract(a*64.); float pred=step(.6,hb)*step(.08+.3*h1(b+3.),w)*step(w,.94-.3*h1(b+5.))*(.28+.5*h1(b+9.))*smoothstep(.35,.6,n1(a*3.+1.)); top=uH*max(tr,pred); } // linha de árvores e blocos de prédios em trechos
+        if(y>top) discard; gl_FragColor=vec4(uC*(uK<.5?1.:.8)*mix(.82,1.,y/max(top,1.)),1.); }` })); m.position.y = H / 2 - 1; m.frustumCulled = false; G.add(m); };
+  mk(2900, 120, 0); mk(1400, 46, 1); G.position.y = OD.meta.landY; scene.add(G); const f = LOOKS[opt.hora].fog; col.value.set(f[0], f[1], f[2]).multiplyScalar(LOOKS[opt.hora].night ? .5 : .42); return { G, col }; })() : null;
 function frame(now) {
-  requestAnimationFrame(frame); const paused = state === 'play' && !modes.room && $('menu').classList.contains('open'), dt = paused ? 1e-5 : Math.min(.1, (now - last) / 1000); last = now; const t0 = performance.now();
+  requestAnimationFrame(frame); const paused = state === 'play' && !modes.room && $('menu').classList.contains('open'), dtReal = (now - last) / 1000, dt = paused ? 1e-5 : Math.min(.1, dtReal); last = now; const t0 = performance.now();
   if (state === 'home' && ofi.open) { // oficina: câmera em órbita, arrastando gira e o gesto de pinça aproxima
     const k = 1 - Math.exp(-5 * dt), W = ofi.w; ofi.yaw += (W.yaw - ofi.yaw) * k; ofi.pitch += (W.pitch - ofi.pitch) * k; ofi.dist += (W.dist - ofi.dist) * k; ofi.tgt.lerp(W.tgt, k); const cp = Math.cos(ofi.pitch);
     camera.position.set(ofi.tgt.x + Math.sin(ofi.yaw) * cp * ofi.dist, Math.min(3.2, Math.max(.22, ofi.tgt.y + Math.sin(ofi.pitch) * ofi.dist)), ofi.tgt.z - Math.cos(ofi.yaw) * cp * ofi.dist); camera.position.x = clamp(camera.position.x, -13.6, 13.6); camera.position.z = Math.max(-8.4, camera.position.z);
@@ -853,9 +871,11 @@ function frame(now) {
   PV.set(t.x, t.y + .6, t.z).project(camera); U.uCar.value.set(PV.x * .5 + .5, PV.y * .5 + .5, camMode === 2 ? 0 : .2 * (5 / cam.dist) * (55 / camera.fov)); const k01 = Math.min(1, veh.speed / 80);
   U.uBlur.value = opt.blur ? Math.min(1, (1 / 60) / Math.max(dt, 1e-3)) * .55 * sstep(8, 45, veh.speed) : 0; U.uSpeed.value = k01;
   audioFrame(dt, now, veh, inp, CAR, opt, k01, state); mini(); updateSeta(dt, inp);
+  if (HORIZ) HORIZ.G.position.set(camera.position.x, OD.meta.landY, camera.position.z);
   renderer.info.reset(); render();
   $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : (veh.manual ? 'M' : 'D') + veh.gear; $('agulha').style.transform = 'rotate(' + (-135 + clamp(veh.rpm / 8000, 0, 1) * 250).toFixed(1) + 'deg)';
-  ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
+  if (!paused && dtReal > 0 && dtReal < 2) { const P = perf; P.buf[P.i] = dtReal; P.i = (P.i + 1) % P.buf.length; if (P.n < P.buf.length) P.n++; }
+  ms += performance.now() - t0; fN++; fT += paused ? dt : Math.min(2, dtReal); /* tempo real: o dt da física é limitado a 0,1 s e escondia quedas abaixo de 10 fps */ if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; perfCalc(); if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps agora · média ${perf.avg.toFixed(0)} · 1% baixo ${perf.low.toFixed(0)} (últimos ${perf.sec.toFixed(0)} s)\n${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
 }
 // ---- minimapa: traçado (e ruas, na cidade) desenhado uma vez; por quadro só os pontos do jogador, rivais e polícia
 const gps = { rt: null, here: null };
@@ -873,5 +893,5 @@ const mini = (() => { const cv = $('mini'), x = cv.getContext('2d'), bg = docume
   return () => { if (n++ % 3) return; x.clearRect(0, 0, Wm, Hm); x.drawImage(bg, 0, 0); const dot = (px, pz, c, r) => { const a = P(px, pz); x.fillStyle = c; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); };
     for (const o of modes.npcs) if (o.kind !== 'transito') dot(o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a', 4);
     const t = veh.body.translation(); dot(t.x, t.z, '#000', 6.5); dot(t.x, t.z, '#ffd400', 4.6); }; })();
-window.__next = { get au() { return au; }, scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { perf, get au() { return au; }, scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);
