@@ -277,10 +277,12 @@ function addMesh(geo, material, cast = true) { const m = new THREE.Mesh(geo, mat
 async function dress() {
   // ---- guard-rail metálico do lado do mar: perfil em W contínuo, postes e refletores
   { const rail = { pos: [], idx: [] }, posts = [], refl = [], PR = [[0, .44], [.075, .53], [.02, .62], [.075, .71], [0, .8]];
-    for (let i = 3; i < N - 3; i++) { const s = S[i], x = s.x + s.nx * (WIDE - .3), z = s.z + s.nz * (WIDE - .3);
-      for (let q = 0; q < 4; q++) { const k = rail.pos.length / 3; rail.pos.push(x - s.nx * PR[q][0], s.y + PR[q][1], z - s.nz * PR[q][0], x - s.nx * PR[q + 1][0], s.y + PR[q + 1][1], z - s.nz * PR[q + 1][0]); if (i > 3) { const p = k - 8; rail.idx.push(p, k, p + 1, p + 1, k, k + 1); } }
+    const wall = { v: [], i: [] }; // parede lisa e contínua: raspar na defensa desliza, sem os dentes dos blocos separados
+    for (let i = 0; i < N; i++) { const s = S[i], x = s.x + s.nx * (WIDE - .3), z = s.z + s.nz * (WIDE - .3); wall.v.push(x, s.y - .4, z, x, s.y + 1.5, z); if (i > 0) { const p = i * 2 - 2; wall.i.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
+      for (let q = 0; q < 4; q++) { const k = rail.pos.length / 3; rail.pos.push(x - s.nx * PR[q][0], s.y + PR[q][1], z - s.nz * PR[q][0], x - s.nx * PR[q + 1][0], s.y + PR[q + 1][1], z - s.nz * PR[q + 1][0]); if (i > 0) { const p = k - 8; rail.idx.push(p, k, p + 1, p + 1, k, k + 1); } }
       if (i % 2 === 0) posts.push([x + s.nx * .09, s.y + .36, z + s.nz * .09, Math.atan2(s.tx, s.tz)]); if (i % 6 === 0) refl.push([x - s.nx * .1, s.y + .62, z - s.nz * .1, Math.atan2(s.nx, s.nz)]);
-      if (i % 2 === 0) { const ry = Math.atan2(s.tx, s.tz); world.createCollider(RAPIER.ColliderDesc.cuboid(.12, .45, 2.1).setTranslation(x, s.y + .45, z).setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) }).setFriction(.2)); } }
+    }
+    world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(wall.v), new Uint32Array(wall.i), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setRestitution(.05));
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(rail.pos, 3)); g.setIndex(rail.idx); g.computeVertexNormals(); addMesh(g, std({ color: 0xaeb4ba, roughness: .36, metalness: .92, side: THREE.DoubleSide, envMapIntensity: 1.1 }));
     const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(.09, .82, .13), std({ color: 0x8d9398, roughness: .5, metalness: .85 }), posts.length); posts.forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, p[3], 0); D.scale.setScalar(1); D.updateMatrix(); pm.setMatrixAt(i, D.matrix); }); pm.castShadow = true; pm.computeBoundingSphere(); scene.add(pm);
     const rm = new THREE.InstancedMesh(new THREE.PlaneGeometry(.09, .07), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.4, .2), side: THREE.DoubleSide }), refl.length); refl.forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, p[3], 0); D.updateMatrix(); rm.setMatrixAt(i, D.matrix); }); rm.computeBoundingSphere(); scene.add(rm); }
@@ -343,7 +345,7 @@ async function dress() {
   const keep = QUAL[opt.q].veg; for (const k of ['roo', 'fern', 'quiver', 'treeA', 'treeB', 'bushA', 'bushB', 'rock9']) L[k] = L[k].filter((p, i) => h2(i, 77) < keep);
   for (const p of L.bould) world.createCollider(RAPIER.ColliderDesc.ball(p.s * .16).setTranslation(p.x, p.y + p.s * .08, p.z));
   for (const p of [...L.treeA, ...L.treeB]) world.createCollider(RAPIER.ColliderDesc.cylinder(1.5, .14 * p.s).setTranslation(p.x, p.y + 1.5, p.z));
-  for (const p of [...L.face1, ...L.face2, ...L.cliff]) world.createCollider(RAPIER.ColliderDesc.ball(1.6 * p.s).setTranslation(p.x, p.y + .6 * p.s, p.z));
+  for (const p of [...L.face1, ...L.face2, ...L.cliff]) world.createCollider(RAPIER.ColliderDesc.ball(1.05 * p.s).setTranslation(p.x, p.y + .5 * p.s, p.z).setFriction(.1));
   const A1 = '../next/assets/';
   await Promise.all([place(A1 + 'namaqualand_cliff_01.glb', L.cliff), place(A1 + 'rock_face_01.glb', L.face1), place(A1 + 'rock_face_02.glb', L.face2), place(A1 + 'rock_07.glb', L.rock7, { cast: false }), place(A1 + 'rock_09.glb', L.rock9, { cast: false, small: true }), place(A1 + 'namaqualand_boulders_01.glb', L.bould),
     place(A1 + 'wild_rooibos_bush.glb', L.roo, { cast: false, small: true }), place(A1 + 'fern_02.glb', L.fern, { cast: false, small: true }), place(A1 + 'quiver_tree_02.glb', L.quiver),
