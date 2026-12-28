@@ -1,0 +1,7 @@
+{
+  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit.",
+  "default": "supra",
+  "cars": {
+    "supra": { "name": "Supra DKZ", "file": "../models/supra.glb", "wheels": ["WHEEL_"], "spin": "SPIN_", "paint": ["PAINTMAIN"], "color": "#f4b6c8", "mass": 1450, "peak": 520, "credit": "Modelo 3D: TRINIKZ, CC BY-NC 4.0" }
+  }
+}
