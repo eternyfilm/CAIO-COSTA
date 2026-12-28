@@ -102,6 +102,82 @@
       },
       "cyl": 3
     },
+    "mclaren": {
+      "brand": "McLaren",
+      "name": "MP4-12C",
+      "year": 2011,
+      "cv": 600,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/mclaren.glb",
+      "length": 4.51,
+      "yaw": 180,
+      "wheels": [
+        "mycar-wheelFt",
+        "mycar-wheelBk"
+      ],
+      "paint": [
+        "Paint.001"
+      ],
+      "color": "#d9772b",
+      "mass": 1434,
+      "peak": 820,
+      "plate": {
+        "rear": 0.3,
+        "front": false
+      },
+      "credit": "McLaren MP4-12C: COOL601 (Sketchfab), CC BY 4.0"
+    },
+    "p991": {
+      "brand": "Porsche",
+      "name": "911 GT3 RS (991)",
+      "year": 2016,
+      "cv": 500,
+      "cyl": 6,
+      "drive": "RWD",
+      "file": "cars/p991.glb",
+      "length": 4.55,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Paint1Mtl"
+      ],
+      "color": "#aeb1b5",
+      "mass": 1420,
+      "peak": 700,
+      "plate": {
+        "rear": 0.3,
+        "front": false
+      },
+      "credit": "Porsche 911 GT3 RS (991.1): Mona x Supercars (Sketchfab), CC BY 4.0"
+    },
+    "byd": {
+      "brand": "BYD",
+      "name": "Seal",
+      "year": 2024,
+      "cv": 530,
+      "cyl": 0,
+      "drive": "AWD",
+      "file": "cars/byd.glb",
+      "length": 4.8,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Car_Paint"
+      ],
+      "color": "#1f4fa8",
+      "mass": 2150,
+      "peak": 900,
+      "plate": {
+        "rear": 0.4,
+        "front": 0.22
+      },
+      "credit": "BYD Seal 2024: Ddiaz Design (Sketchfab), CC BY-NC-SA 4.0"
+    },
     "npc": {
       "hidden": true,
       "file": "cars/npc.glb",

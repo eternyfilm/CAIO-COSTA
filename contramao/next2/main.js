@@ -94,7 +94,7 @@ const texL = new THREE.TextureLoader(), gltfL = new GLTFLoader().setMeshoptDecod
 const url = (p) => new URL(p, import.meta.url).href;
 const tile = (p, srgb) => { const t = texL.load(url(p)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 const TEX = { sand: tile('../tex/sand.jpg', true), grass: tile('../tex/grass.jpg', true), rock: tile('../tex/rock.jpg', true), gravel: tile('../tex/gravel.jpg', true), asphalt: tile('../tex/asphalt.jpg', true), asphaltN: tile('../tex/asphalt_n.jpg', false), asphalt2: tile('tex/asphalt2.jpg', true), plaster: tile('tex/plaster.jpg', true), planks: tile('tex/planks.jpg', true), bark: tile('tex/bark.jpg', true), roof: tile('tex/roof.jpg', true) };
-const gltf = (p) => new Promise((ok, no) => gltfL.load(p.startsWith('http') ? p : url(p), ok, undefined, () => no(new Error('não carregou ' + p))));
+const gltf = (p) => new Promise((ok, no) => gltfL.load(/^(https?|blob):/.test(p) ? p : url(p), ok, undefined, () => no(new Error('não carregou ' + p))));
 
 // ------------------------------------------------------------ estrada: 500 m, do ponto A ao ponto B
 // Cada mapa é uma estrada (pontos x, z, altura) sobre o mesmo gerador de terreno: mar de um lado, serra do outro.
@@ -168,7 +168,7 @@ const timeU = { value: 0 }, _unused = 0; let heightTex = null;
       float wave=.3+.28*sin(uT*.8+vWP.x*.05+vn(vWP.xz*.08)*6.); col*=mix(1.,.55,smoothstep(wave+.9,wave,vWP.y)); col=mix(col,vec3(.9,.93,.95),smoothstep(.12,0.,abs(vWP.y-wave))*.7*step(-1.,vWP.y));
       col*=mix(.7,1.,smoothstep(-5.,0.,vWP.y)); diffuseColor.rgb=col;`);
   };
-  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = true; scene.add(mesh);
+  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; scene.add(mesh);
   const far = new THREE.PlaneGeometry(4200, 4200, 210, 210).rotateX(-Math.PI / 2), fp = far.attributes.position;
   for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), z = fp.getZ(i), inside = Math.abs(x) < SX / 2 - 12 && Math.abs(z - ZC) < SZ / 2 - 12; fp.setY(i, heightAt(x, z) - (inside ? 5 : .5)); }
   far.computeVertexNormals(); scene.add(new THREE.Mesh(far, m));
@@ -288,7 +288,7 @@ async function dress() {
   // ---- placas: advertência de curva (losango amarelo) e limite de velocidade, em poste galvanizado
   { const sign = (draw, w = .75) => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); draw(x); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return std({ map: t, roughness: .55, metalness: .1, transparent: true, alphaTest: .5, side: THREE.DoubleSide }); };
     const curve = (dir) => sign((x) => { x.translate(128, 128); x.rotate(Math.PI / 4); x.fillStyle = '#111'; x.fillRect(-88, -88, 176, 176); x.fillStyle = '#f2b90f'; x.fillRect(-82, -82, 164, 164); x.rotate(-Math.PI / 4); x.scale(dir, 1); x.strokeStyle = '#111'; x.lineWidth = 17; x.lineCap = 'butt'; x.beginPath(); x.moveTo(-22, 62); x.lineTo(-22, 5); x.quadraticCurveTo(-22, -28, 14, -28); x.lineTo(30, -28); x.stroke(); x.fillStyle = '#111'; x.beginPath(); x.moveTo(26, -56); x.lineTo(64, -28); x.lineTo(26, 0); x.fill(); });
-    const speed = sign((x) => { x.fillStyle = '#c8102e'; x.beginPath(); x.arc(128, 128, 118, 0, 7); x.fill(); x.fillStyle = '#f4f4f0'; x.beginPath(); x.arc(128, 128, 92, 0, 7); x.fill(); x.fillStyle = '#111'; x.font = '700 104px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('60', 128, 136); });
+    const speed = sign((x) => { x.fillStyle = '#c8102e'; x.beginPath(); x.arc(128, 128, 118, 0, 7); x.fill(); x.fillStyle = '#f4f4f0'; x.beginPath(); x.arc(128, 128, 92, 0, 7); x.fill(); x.fillStyle = '#111'; x.font = '700 104px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('80', 128, 136); });
     const pole = std({ color: 0x9aa0a5, roughness: .45, metalness: .9 }), plate = new THREE.PlaneGeometry(.9, .9), post = new THREE.CylinderGeometry(.035, .035, 2.6, 8), back = std({ color: 0x7c8287, roughness: .6, metalness: .7 });
     const put = (i, side, material) => { const s = S[i], o = side * (WIDE + 1.1), x = s.x + s.nx * o, z = s.z + s.nz * o, y = heightAt(x, z), ry = Math.atan2(-s.tx, -s.tz); const a = addMesh(post, pole); a.position.set(x, y + 1.3, z); const b = addMesh(plate, material); b.position.set(x - s.tx * .045, y + 2.2, z - s.tz * .045); b.rotation.y = ry; const c = addMesh(plate, back, false); c.scale.setScalar(.72); c.position.set(x + s.tx * .0, y + 2.2, z + s.tz * .0); c.rotation.y = ry + Math.PI; world.createCollider(RAPIER.ColliderDesc.cylinder(1.3, .05).setTranslation(x, y + 1.3, z)); };
     let lastSign = -99; for (let i = 12; i < N - 30; i++) { const ahead = S[i + 22].curv; if (Math.abs(ahead) > .011 && Math.abs(S[i].curv) < .006 && i - lastSign > 45) { put(i, -1, curve(ahead > 0 ? -1 : 1)); lastSign = i; } }
@@ -366,10 +366,10 @@ const stuck = { t: 0 };
 const carIds = () => Object.keys(REG.cars).filter((k) => !REG.cars[k].hidden);
 const carCache = new Map(); let REG = null, carBusy = false;
 const carLoading = new Map();
-function fetchCar(id) { if (carCache.has(id)) return Promise.resolve(); if (!carLoading.has(id)) carLoading.set(id, (async () => { const c = await loadCar(gltf, import.meta.url, id); if (!c.ok) throw new Error('o modelo "' + c.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json'); c.paint.color.set(store.get('cor.' + c.id, c.def.color || '#c8ccd0')); addPlates(c); c.car.visible = false; garage.add(c.car); renderer.compile(garage, camera); c.car.removeFromParent(); c.car.visible = true; carCache.set(id, c); })().finally(() => carLoading.delete(id))); return carLoading.get(id); }
-async function preloadCars() { for (const id of carIds()) { try { await fetchCar(id); } catch (e) {} await new Promise((r) => setTimeout(r, 300)); } }
+function fetchCar(id) { if (carCache.has(id)) return Promise.resolve(); if (!carLoading.has(id)) carLoading.set(id, (async () => { const c = await loadCar(gltf, import.meta.url, id); if (!c.ok) throw new Error('o modelo "' + c.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json'); c.paint.color.set(store.get('cor.' + c.id, c.def.color || '#c8ccd0')); if (!c.def.imported) addPlates(c); c.car.visible = false; garage.add(c.car); renderer.compile(garage, camera); c.car.removeFromParent(); c.car.visible = true; carCache.set(id, c); })().finally(() => carLoading.delete(id))); return carLoading.get(id); }
+async function preloadCars() { for (const id of carIds()) { if (REG.cars[id].imported) continue; try { await fetchCar(id); } catch (e) {} await new Promise((r) => setTimeout(r, 300)); } }
 async function setupCar(id) {
-  REG = await loadRegistry(import.meta.url); id = REG.cars[id] && !REG.cars[id].hidden ? id : REG.default;
+  if (!REG) { REG = await loadRegistry(import.meta.url); await loadImports(); } id = REG.cars[id] && !REG.cars[id].hidden ? id : REG.default;
   await fetchCar(id);
 
   if (CAR) CAR.car.removeFromParent(); if (veh) { world.removeVehicleController(veh.vc); world.removeRigidBody(veh.body); }
@@ -377,8 +377,22 @@ async function setupCar(id) {
   veh = createVehicle(RAPIER, world, { ...startAt(8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak }); applyTune();
   for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
 }
-async function swapCar(dir) { if (carBusy) return; carBusy = true; const ids = carIds(), next = ids[(ids.indexOf(CAR.id) + dir + ids.length) % ids.length]; $('gNome').textContent = 'Carregando…';
-  try { await setupCar(next); placeInGarage(); drawCarCard(); } catch (e) { $('gNome').textContent = e.message; } carBusy = false; }
+async function useCar(next) { if (carBusy) return; carBusy = true; $('gNome').textContent = 'Carregando…'; const inPlay = state === 'play', at = inPlay ? locate(veh.body.translation().x, veh.body.translation().z).i : 8;
+  try { await setupCar(next); if (inPlay) { scene.add(blob); reset(clamp(at, 4, N - 5)); } else placeInGarage(); drawCarCard(); if (CAR.def.imported && !CAR.wheelsBy) toast('Não achei as rodas deste modelo: ele anda, mas as rodas ficam paradas.', 5); }
+  catch (e) { $('gNome').textContent = 'Não carregou'; toast('Este veículo não carregou: ' + e.message, 5); } carBusy = false; refreshMenu(); }
+const swapCar = (dir) => { const ids = carIds(); return useCar(ids[(ids.indexOf(CAR.id) + dir + ids.length) % ids.length]); };
+// ---- veículos importados: o arquivo fica guardado só neste aparelho (IndexedDB) e nunca é enviado
+const garageDb = () => new Promise((ok, no) => { const r = indexedDB.open('costarun', 1); r.onupgradeneeded = () => r.result.createObjectStore('carros', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const dbDo = async (mode, fn) => { const db = await garageDb(); return new Promise((ok, no) => { const tx = db.transaction('carros', mode), q = fn(tx.objectStore('carros')); tx.oncomplete = () => ok(q && q.result); tx.onerror = tx.onabort = () => no(tx.error || new Error('sem espaço no aparelho')); }); };
+function registerImport(rec) { REG.cars[rec.id] = { imported: true, auto: true, flip: !!rec.flip, brand: 'Importado', name: rec.name, file: URL.createObjectURL(rec.blob), mass: 1450, peak: 620, cyl: 6, credit: '' }; }
+async function loadImports() { try { for (const rec of await dbDo('readonly', (st) => st.getAll())) registerImport(rec); } catch (e) {} }
+async function importFiles(files) { for (const f of files) { if (!/\.(glb|gltf)$/i.test(f.name)) { toast('Só arquivos .glb (ou .gltf com tudo embutido).', 4); continue; } if (f.size > 160e6) { toast(f.name + ' passa de 160 MB: grande demais para o navegador.', 5); continue; }
+    const rec = { id: 'imp' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: f.name.replace(/\.(glb|gltf)$/i, '').replace(/[_-]+/g, ' ').slice(0, 26), blob: f, flip: false };
+    try { await dbDo('readwrite', (st) => st.put(rec)); } catch (e) { toast('Não deu para guardar no aparelho: ' + e.message + '. O carro vale só até fechar a página.', 5); }
+    registerImport(rec); if (f.size > 45e6) toast('Arquivo pesado (' + Math.round(f.size / 1e6) + ' MB): pode travar no celular.', 4); await useCar(rec.id);
+    if (CAR.id !== rec.id) { delete REG.cars[rec.id]; dbDo('readwrite', (st) => st.delete(rec.id)).catch(() => {}); } } }
+async function flipImport() { const d = CAR.def; if (!d.imported || carBusy) return; d.flip = !d.flip; const id = CAR.id; try { const rec = await dbDo('readonly', (st) => st.get(id)); if (rec) { rec.flip = d.flip; await dbDo('readwrite', (st) => st.put(rec)); } } catch (e) {} carCache.delete(id); await useCar(id); }
+async function removeImport() { const id = CAR.id; if (!CAR.def.imported || carBusy) return; if (!confirm('Remover "' + CAR.def.name + '" deste aparelho?')) return; await useCar(REG.default); carCache.delete(id); URL.revokeObjectURL(REG.cars[id].file); delete REG.cars[id]; dbDo('readwrite', (st) => st.delete(id)).catch(() => {}); drawCarCard(); }
 function reset(i) { const st = startAt(i ?? clamp(locate(veh.body.translation().x, veh.body.translation().z).i, 4, N - 5)); veh.body.setTranslation(st.pos, true); veh.body.setRotation({ x: 0, y: Math.sin(st.yaw / 2), z: 0, w: Math.cos(st.yaw / 2) }, true); veh.body.setLinvel({ x: 0, y: 0, z: 0 }, true); veh.body.setAngvel({ x: 0, y: 0, z: 0 }, true); veh.gear = 1; camSnap = true; }
 // sombra de contato: mancha escura sob a carroceria e uma mais forte sob cada pneu
 const blob = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); const spot = (cx, cy, rx, ry, a) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g2 = x.createRadialGradient(0, 0, 0, 0, 0, 1); g2.addColorStop(0, `rgba(0,0,0,${a})`); g2.addColorStop(.6, `rgba(0,0,0,${a * .6})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g2; x.fillRect(-1, -1, 2, 2); x.restore(); };
@@ -423,7 +437,7 @@ function garageUniforms() { U.uFog.value.set(.012, .012, .016); U.uGlow.value.se
 // progresso real: cada metro rodado vale experiência, e o nível sai dela
 const prog = { xp: store.get('xp', 0), nome: store.get('nome', 'PILOTO'), saved: 0 };
 function drawProfile() { const lvl = 1 + Math.floor(Math.sqrt(prog.xp / 2000)), a = (lvl - 1) ** 2 * 2000, b = lvl ** 2 * 2000; $('pNome').textContent = prog.nome; $('pNivelTxt').textContent = 'NV. ' + lvl; $('pBar').style.width = clamp((prog.xp - a) / (b - a), 0, 1) * 100 + '%'; $('pMoedas').textContent = Math.floor(prog.xp / 10).toLocaleString('pt-BR'); }
-function drawCarCard() { const d = CAR.def, ids = carIds(); $('gNome').textContent = ((d.brand || '') + ' ' + (d.name || CAR.id)).toUpperCase(); $('gPos').textContent = (ids.indexOf(CAR.id) + 1) + ' / ' + ids.length; $('creditos').textContent = [...Object.values(REG.cars).map((c) => c.credit).filter(Boolean), 'Objetos de rua: syedraza (Sketchfab), CC BY 4.0', 'Vegetação, pedras, texturas e céus: Poly Haven, CC0'].filter(Boolean).join(' · '); $('cMarca').textContent = (d.brand || '').toUpperCase(); $('cNome').textContent = (d.name || CAR.id).toUpperCase(); $('cSpec').textContent = [d.year, d.cv ? d.cv + ' CV' : '', d.drive].filter(Boolean).join('  •  '); }
+function drawCarCard() { const d = CAR.def, ids = carIds(); $('gNome').textContent = ((d.brand || '') + ' ' + (d.name || CAR.id)).toUpperCase(); $('gPos').textContent = (ids.indexOf(CAR.id) + 1) + ' / ' + ids.length; document.body.classList.toggle('imp', !!d.imported); $('creditos').textContent = [...Object.values(REG.cars).map((c) => c.credit).filter(Boolean), 'Objetos de rua: syedraza (Sketchfab), CC BY 4.0', 'Vegetação, pedras, texturas e céus: Poly Haven, CC0'].filter(Boolean).join(' · '); $('cMarca').textContent = (d.brand || '').toUpperCase(); $('cNome').textContent = (d.name || CAR.id).toUpperCase(); $('cSpec').textContent = [d.year, d.cv ? d.cv + ' CV' : '', d.drive].filter(Boolean).join('  •  '); }
 function placeInGarage() { garage.add(CAR.car, blob); CAR.car.position.set(0, 0, 0); CAR.car.rotation.set(0, 0, 0); CAR.body.rotation.set(0, 0, 0); CAR.body.position.y = 0; CAR.wheels.forEach((w) => { w.pivot.position.y = w.y0; w.pivot.rotation.y = w.front ? .32 : 0; }); blob.position.set(0, .012, 0); blob.rotation.set(0, 0, 0); blob.quaternion.identity(); blob.scale.set(CAR.dim.x * 1.25, 1, CAR.dim.z * 1.14); }
 function toast(msg, sec = 3) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, sec * 1000); }
 let sirenNode = null;
@@ -450,7 +464,7 @@ for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e)
 function toggleStats() { opt.stats = !opt.stats; $('stats').style.display = opt.stats ? 'block' : 'none'; }
 function toggleMenu() { $('menu').classList.toggle('open'); refreshMenu(); }
 function chips(el, items, cur, fn) { el.textContent = ''; for (const [k, label] of items) { const b = document.createElement('button'); b.textContent = label; b.className = k === cur ? 'on' : ''; b.addEventListener('click', () => fn(k)); el.appendChild(b); } }
-function refreshMenu() {
+function refreshMenu() { if (CAR) $('mCarNome').textContent = ((CAR.def.brand || '') + ' ' + (CAR.def.name || '')).trim();
   chips($('mPerfil'), Object.entries(PROFILES).map(([k, v]) => [k, v.name]), opt.perfil, (k) => { opt.perfil = k; store.set('perfil', k); opt.tune = store.get('tune.' + k, null) || {}; applyTune(); refreshMenu(); });
   const box = $('mTune'); box.textContent = '';
   for (const [key, label, min, max] of TUNE) { const row = document.createElement('label'), sp = document.createElement('span'), r = document.createElement('input'); sp.textContent = label; r.type = 'range'; r.min = min; r.max = max; r.step = .01; r.value = veh.tune[key]; r.addEventListener('input', () => { opt.tune[key] = +r.value; store.set('tune.' + opt.perfil, opt.tune); applyTune(); }); row.append(sp, r); box.appendChild(row); }
@@ -472,6 +486,8 @@ for (const [k, m] of Object.entries(MAPS)) { const b = document.createElement('b
   drawTrack(b.firstChild, m.ctrl); b.addEventListener('click', () => { if (k === opt.mapa) { $('mapas').classList.remove('open'); return; } store.set('mapa', k); b.children[4].textContent = 'Carregando…'; const u = new URL(location.href); u.searchParams.delete('mapa'); location.href = u.href; }); $('mapaLista').appendChild(b); }
 $('hMapa').addEventListener('click', () => $('mapas').classList.add('open')); $('mapaFechar').addEventListener('click', () => $('mapas').classList.remove('open'));
 $('hMapaTxt').textContent = MAPS[opt.mapa].name; $('hMapaSub').textContent = (LEN / 1000).toFixed(1).replace('.', ',') + ' km por volta · ' + MAPS[opt.mapa].tag;
+$('gImportar').addEventListener('click', () => $('gArquivo').click()); $('gArquivo').addEventListener('change', async () => { const fs = [...$('gArquivo').files]; $('gArquivo').value = ''; await importFiles(fs); });
+$('gGirar').addEventListener('click', flipImport); $('gRemover').addEventListener('click', removeImport); $('mCarPrev').addEventListener('click', () => swapCar(-1)); $('mCarNext').addEventListener('click', () => swapCar(1));
 $('gPrev').addEventListener('click', () => swapCar(-1)); $('gNext').addEventListener('click', () => swapCar(1));
 $('hModo').addEventListener('click', () => { const ids = Object.keys(MODOS); opt.modo = ids[(ids.indexOf(opt.modo) + 1) % ids.length]; store.set('modo', opt.modo); drawModo(); }); drawModo();
 // multiplayer: sala por código; o convite é o link desta página com a sala e o mapa
@@ -524,7 +540,7 @@ function updateCam(dt) {
 // ------------------------------------------------------------ carga progressiva: pista e carro primeiro, cenário logo depois
 say('Carregando céu e carro…');
 resize(); addEventListener('resize', resize);
-await Promise.all([setLook(opt.hora), setupCar(qs.get('car') || store.get('carro', ''))]);
+await Promise.all([setLook(opt.hora), setupCar(qs.get('car') || store.get('carro', '')).catch(() => setupCar(''))]);
 buildGrass(); buildGarage();
 if (state === 'home') goHome();
 setTimeout(preloadCars, 1500);
@@ -543,9 +559,9 @@ function frame(now) {
   prog.xp += veh.speed * dt; if (prog.xp - prog.saved > 400) { prog.saved = prog.xp; store.set('xp', Math.round(prog.xp)); }
   const kS = ((keys.ArrowLeft || keys.KeyA || pad.l) ? 1 : 0) - ((keys.ArrowRight || keys.KeyD || pad.r) ? 1 : 0); const sm = veh.tune.smooth, rise = lerp(11, 2.6, sm) * (TOUCH && Math.abs(steerIn) < .4 ? 1.6 : 1), back = lerp(14, 5, sm), rt = (kS && kS * steerIn >= 0 ? rise : back) * dt; steerIn += clamp(kS - steerIn, -rt, rt);
   const inp = { steer: steerIn, gas: (keys.ArrowUp || keys.KeyW || pad.gas) ? 1 : 0, brake: (keys.ArrowDown || keys.KeyS || pad.brk) ? 1 : 0, hb: !!(keys.Space || pad.hb), drift: !!(keys.ShiftLeft || keys.ShiftRight) };
-  { const q = veh.body.rotation(), upY = 1 - 2 * (q.x * q.x + q.z * q.z), trying = inp.gas || inp.brake; stuck.t = (trying && veh.speed < 1.1) || upY < .35 ? stuck.t + dt : 0; if (veh.body.translation().y < -3) stuck.t = 9;
-    if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   modes.update(dt, inp);
+  { const q = veh.body.rotation(), upY = 1 - 2 * (q.x * q.x + q.z * q.z), trying = inp.gas && !inp.brake && !inp.hb; stuck.t = (trying && veh.speed < 1.1) || upY < .35 ? stuck.t + dt : 0; if (veh.body.translation().y < -3) stuck.t = 9;
+    if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
   const t = veh.body.translation(), q = veh.body.rotation(); CAR.car.position.set(t.x, t.y, t.z); CAR.car.quaternion.set(q.x, q.y, q.z, q.w);
   if (t.y < -1.5 || locate(t.x, t.z).dist > 150) reset();
@@ -562,11 +578,11 @@ function frame(now) {
   PV.set(t.x, t.y + .6, t.z).project(camera); U.uCar.value.set(PV.x * .5 + .5, PV.y * .5 + .5, camMode === 2 ? 0 : .2 * (5 / cam.dist) * (55 / camera.fov)); const k01 = Math.min(1, veh.speed / 80);
   U.uBlur.value = opt.blur ? Math.min(1, (1 / 60) / Math.max(dt, 1e-3)) * .55 * sstep(8, 45, veh.speed) : 0; U.uSpeed.value = k01;
   if (au && au.ctx) { const tt = au.ctx.currentTime; au.wind.gn.gain.setTargetAtTime(.22 * k01 ** 1.6, tt, .1); au.wind.flt.frequency.setTargetAtTime(380 + 1500 * k01, tt, .1); au.road.gn.gain.setTargetAtTime(.3 * Math.min(1, veh.speed / 35), tt, .1); au.road.flt.frequency.setTargetAtTime(120 + 260 * k01, tt, .1);
-    const cyl = CAR.def.cyl || 6, f = veh.rpm / 60 * cyl / 2, g = inp.gas, cut = veh.shiftT > 0 ? .45 : 1; for (const e of au.eng) e.o.frequency.setTargetAtTime(f * e.mul, tt, .03);
-    au.lp.frequency.setTargetAtTime((260 + veh.rpm * (.1 + .22 * g)) * (cyl <= 4 ? 1.25 : 1), tt, .05); au.out.gain.setTargetAtTime(opt.som === false ? 0 : (.055 + .1 * g + .035 * veh.rpm / 7000) * cut, tt, .04); au.intake.gn.gain.setTargetAtTime(.05 * g * veh.rpm / 7000, tt, .08); au.intake.flt.frequency.setTargetAtTime(500 + veh.rpm * .22, tt, .08); }
+    const ev = CAR.def.cyl === 0, cyl = CAR.def.cyl || 6, f = ev ? 90 + veh.speed * 16 : veh.rpm / 60 * cyl / 2, g = inp.gas, cut = veh.shiftT > 0 ? .45 : 1; for (const e of au.eng) e.o.frequency.setTargetAtTime(f * e.mul, tt, .03);
+    au.lp.frequency.setTargetAtTime((260 + veh.rpm * (.1 + .22 * g)) * (cyl <= 4 ? 1.25 : 1), tt, .05); au.out.gain.setTargetAtTime(opt.som === false ? 0 : (.055 + .1 * g + .035 * veh.rpm / 7000) * cut * (ev ? .22 : 1), tt, .04); au.intake.gn.gain.setTargetAtTime(.05 * g * veh.rpm / 7000, tt, .08); au.intake.flt.frequency.setTargetAtTime(500 + veh.rpm * .22, tt, .08); }
   renderer.info.reset(); render();
   $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : veh.gear; $('rpm').firstChild.style.width = clamp(veh.rpm / REDLINE, 0, 1) * 100 + '%';
   ms += performance.now() - t0; fN++; fT += dt; if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps · ${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
 }
-window.__next = { modes, play, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
+window.__next = { modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);

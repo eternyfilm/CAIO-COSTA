@@ -38,6 +38,7 @@
   #garagem button { background: rgba(8,9,11,.82); border: 0; color: #fff; font: italic 900 13px/1 var(--f); text-transform: uppercase; padding: 13px 18px; transform: skewX(-12deg); } #garagem #gJogar { background: var(--y); color: #0b0b0b; padding: 13px 26px; }
   #garagem .sel { display: flex; align-items: center; gap: 10px; } #garagem .sel > div { min-width: clamp(150px, 24vw, 300px); text-align: center; } #gNome { display: block; font: italic 900 clamp(15px, 2.2vw, 26px)/1.1 var(--f); } #gPos { font-size: 10px; letter-spacing: .2em; color: var(--y); }
   #gPlaca { width: 7.2em; background: #f4f4f1; color: #111; border: 2px solid #111; border-top: 6px solid #123a8c; font: 900 15px/1 var(--f); text-align: center; letter-spacing: .06em; padding: 4px 2px; text-transform: uppercase; -webkit-user-select: text; user-select: text; border-radius: 3px; }
+  #garagem .so-imp { display: none; } .imp #garagem .so-imp { display: block; } .imp #garagem .pin { display: none; }
   #garagem .sel button { color: var(--y); font-size: 16px; padding: 12px 15px; }
   #garagem .pin { display: flex; align-items: center; gap: 10px; background: rgba(8,9,11,.82); border-left: 4px solid var(--y); padding: 8px 12px; } #garagem .pin b { font: italic 900 11px/1 var(--f); letter-spacing: .08em; text-transform: uppercase; } #gCores { display: flex; gap: 7px; } #garagem #gCores button { width: 26px; height: 26px; border: 2px solid rgba(255,255,255,.55); padding: 0; }
   /* ---------- jogo */
@@ -113,6 +114,7 @@
     <div class="sel"><button id="gPrev" aria-label="Carro anterior">◀</button><div><b id="gNome"></b><small id="gPos"></small></div><button id="gNext" aria-label="Próximo carro">▶</button></div>
     <div class="pin"><b>Pintura</b><div id="gCores"></div></div>
     <label class="pin"><b>Placa</b><input id="gPlaca" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Texto da placa"></label>
+    <button id="gImportar">Importar veículo</button><button id="gGirar" class="so-imp">Virar 180°</button><button id="gRemover" class="so-imp">Remover</button><input id="gArquivo" type="file" accept=".glb,.gltf,model/gltf-binary" multiple hidden>
     <button id="gJogar">Usar este carro</button>
   </div>
 </div>
@@ -129,6 +131,7 @@
   <div class="row"><span>Luz</span><div class="chips" id="mHora"></div></div>
   <div class="row"><span>Qualidade</span><div class="chips" id="mQual"></div></div>
   <div class="row"><span>Motion blur</span><div class="chips" id="mBlur"></div></div>
+  <div class="row"><span>Carro</span><div class="chips"><button id="mCarPrev">◀</button><button id="mCarNome" disabled></button><button id="mCarNext">▶</button></div></div>
   <div class="row"><span>Câmera</span><div class="chips" id="mCam"></div></div>
   <div class="row"><span>Painel de diagnóstico</span><div class="chips" id="mStats"></div></div>
   <div class="foot"><button id="mConvite">Convite</button><button id="mHome">Tela inicial</button><button id="mReset">Voltar à pista</button><a href="../next/">Abrir a fase 01</a><button id="mClose" class="on">Fechar</button></div>

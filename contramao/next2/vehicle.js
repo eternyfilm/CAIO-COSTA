@@ -47,6 +47,7 @@ export function stepVehicle(c, inp, dt) {
   const rpm = clamp(Math.max(wRpm, IDLE + gas * 2600 * clamp(1 - wRpm / 3200, 0, 1)), IDLE, REDLINE + 200); c.rpm += (rpm - c.rpm) * Math.min(1, dt * 14);
   let T = 0; if (c.shiftT <= 0) T = gas > 0 && wRpm < REDLINE ? c.peak * torqueAt(rpm) * gas : -c.peak * .07 * rpm / REDLINE * (Math.abs(u) > 1 ? 1 : 0);
   let drive = T * ratio * .9 / c.rw; if (c.reverse) drive = u > -9 ? -drive : 0;
+  if (!(gas > 0) || T < 0) drive = -Math.abs(drive) * Math.sign(u); // freio motor sempre contra o movimento (antes empurrava para trás até de ré)
   // controle de tração: corta a força quando a traseira já está de lado (fora do modo drift)
   // Com assistência de drift, quem está de lado e acelerando quer continuar de lado: a tração não corta, o jogo segura o ângulo.
   const aS = Math.abs(c.slip), sliding = inp.hb || inp.drift || (P.drift > 0 && aS > .2 && gas > .4 && !!inp.steer); c.driftT = sliding ? .5 : Math.max(0, c.driftT - dt); const inDrift = c.driftT > 0;
