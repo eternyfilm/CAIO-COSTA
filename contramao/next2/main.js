@@ -726,14 +726,17 @@ function engWave(ctx, cyl) { // espectro em múltiplos da frequência do CICLO (
   return ctx.createPeriodicWave(re, im); }
 // ---- motor por gravações: uma marcha lenta e três faixas de giro, com e sem carga. Cada trecho toca em loop e o tom acompanha a rotação real
 // (velocidade = rpm do jogo / rpm em que o trecho foi gravado). Entre faixas vizinhas e entre carga e alívio a mistura é de potência constante.
-const ENG_PROF = { m3: { dir: 'som/motor/', idle: ['altezza_lenta', 1114], carga: [['m3_carga_baixa', 1645], ['m3_carga_media', 4700], ['m3_carga_alta', 6590]], solto: [['m3_solto_baixa', 1600], ['m3_solto_media', 4750], ['m3_solto_alta', 5290]] } }, engBuf = new Map();
+const ENG_PROF = { m3: { dir: 'som/motor/', idle: ['altezza_lenta', 1114], carga: [['m3_carga_baixa', 1645], ['m3_carga_media', 4700], ['m3_carga_alta', 6590]], solto: [['m3_solto_baixa', 1600], ['m3_solto_media', 4750], ['m3_solto_alta', 5290]] },
+  // V8 e quatro cilindros não têm gravação de pé fora: o 'solto' usa os mesmos trechos, abafados por um filtro
+  v8: { dir: 'som/motor/', idle: ['v8_baixa', 1626], carga: [['v8_baixa', 1626], ['v8_media', 2424], ['v8_alta', 3519]] },
+  i4: { dir: 'som/motor/', idle: ['i4_lenta', 859], carga: [['i4_baixa', 2556], ['i4_alta', 3771]] } }, engBuf = new Map();
 function stopEng() { if (!au.smp) return; for (const l of [au.smp.idle, ...au.smp.carga, ...au.smp.solto]) { try { l.s.stop(); } catch (e) {} l.g.disconnect(); } au.smp = null; }
 async function engProfile(key) { // key nulo: carro sem motor a combustão
   if (au.prof === key) return; au.prof = key; const tok = ++au.tok; stopEng(); popT = 0; if (!key) return;
-  const P = ENG_PROF[key], names = [P.idle, ...P.carga, ...P.solto];
+  const P = ENG_PROF[key], names = [P.idle, ...P.carga, ...(P.solto || P.carga)]; if (!au.engLP) { au.engLP = au.ctx.createBiquadFilter(); au.engLP.type = 'lowpass'; au.engLP.frequency.value = 520; au.engLP.Q.value = .5; au.engLP.connect(au.eng); }
   try { const bufs = await Promise.all(names.map(async ([n]) => { let b = engBuf.get(n); if (!b) { const r = await fetch(url(P.dir + n + '.wav')); if (!r.ok) throw new Error(n); b = await au.ctx.decodeAudioData(await r.arrayBuffer()); engBuf.set(n, b); } return b; }));
     if (tok !== au.tok) return; // carregamento atrasado de um carro que já foi trocado
-    const L = names.map(([n, ref], i) => { const s = au.ctx.createBufferSource(), g = au.ctx.createGain(); s.buffer = bufs[i]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(au.eng); s.start(0, Math.random() * bufs[i].duration); return { s, g, ref }; });
+    const L = names.map(([n, ref], i) => { const s = au.ctx.createBufferSource(), g = au.ctx.createGain(); s.buffer = bufs[i]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(!P.solto && i > P.carga.length ? au.engLP : au.eng); s.start(0, Math.random() * bufs[i].duration); return { s, g, ref }; });
     au.smp = { idle: L[0], carga: L.slice(1, 1 + P.carga.length), solto: L.slice(1 + P.carga.length) };
   } catch (e) { if (tok === au.tok) au.prof = 'falhou'; /* sem as gravações, o sintetizador antigo continua valendo */ } }
 function audioOn() {
@@ -761,7 +764,7 @@ function audioFrame(dt, now, veh, inp, CAR, opt, k01, state) {
   const load = au.load = lerp(au.load || 0, thr * clamp(.3 + cam.aLong / 6, .3, 1), 1 - Math.exp(-5 * dt)), vol = [0, .45, 1, 1.5][opt.motor];
   S(au.master.gain, opt.som ? 1 : 0, .05); S(au.osc.frequency, f, .045); S(au.osc2.frequency, f, .045);
   S(au.drive.gain, .3 + .6 * load, .06); S(au.lp.frequency, 300 + 650 * r + load * (700 + 1700 * r), .08); S(au.raspAmt.gain, .16 * load * r, .06);
-  engProfile(ev ? null : 'm3'); const smp = au.smp; if (ev) popT = 0;
+  { const cy = CAR.def.cyl || 6; engProfile(ev ? null : cy >= 8 ? 'v8' : cy <= 4 ? 'i4' : 'm3'); } const smp = au.smp; if (ev) popT = 0;
   S(au.out.gain, smp || ev ? 0 : on * vol * (.035 + .085 * load + .015 * r) * cut * lim, .05); // elétrico: sem osciladores, sem combustão, sem estouros; com gravações, o sintetizador se cala
   if (smp) { const rpm = Math.max(600, veh.rpm), gC = Math.sin(thr * 1.5708), gS = Math.cos(thr * 1.5708), base = on * vol * cut * lim; let gi = 0;
     const mix = (arr, lvl) => { const refs = [smp.idle.ref, ...arr.map((l) => l.ref)]; let i = 0; while (i < refs.length - 2 && rpm >= refs[i + 1]) i++; const t = clamp(Math.log(rpm / refs[i]) / Math.log(refs[i + 1] / refs[i]), 0, 1), a = Math.cos(t * 1.5708), b = Math.sin(t * 1.5708);
