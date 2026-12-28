@@ -647,7 +647,7 @@ function carLamps() { if (!glowTex) { const cv = document.createElement('canvas'
   for (const sx of [-1, 1]) { mk('freio', [3.2, .1, .07], cx + sx * xR, yR, 1, .4); mk('re', [1.8, 1.8, 2], cx + sx * xR * .62, yR - H * .04, 1, .2); mk('farol', [1.25, 1.2, 1.05], cx + sx * xF, yF, -1, .24); mk('seta', [3.4, 1.3, .04], cx + sx * xR * 1.12, yR, 1, .3, sx); mk('seta', [3.4, 1.3, .04], cx + sx * xF * 1.14, yF, -1, .3, sx); }
   car.position.copy(p0); car.quaternion.copy(q0); car.updateMatrixWorld(true);
   return G; }
-function updateSeta(dt, inp) { $('volante').style.transform = 'rotate(' + (-steerIn * 95).toFixed(1) + 'deg)';
+function updateSeta(dt, inp) { $('volante').style.transform = 'rotate(' + (-steerIn * 135).toFixed(1) + 'deg)';
   if (!seta.lamps || seta.lamps.parent !== CAR.car) { if (seta.lamps && seta.lamps.parent) seta.lamps.parent.remove(seta.lamps); seta.lamps = carLamps(); CAR.car.add(seta.lamps); } seta.lamps.visible = state === 'play'; seta.lamps.position.y = ofi.h; /* na tela inicial e na garagem o carro fica de luz apagada */
   if (seta.on && seta.on !== 2) { seta.t += dt; if (Math.abs(steerIn) > .45 && Math.sign(steerIn) === seta.on) seta.turned = true; else if (seta.turned && Math.abs(steerIn) < .08) setSeta(seta.on); } else if (seta.on === 2) seta.t += dt;
   const lit = seta.on && seta.t % .7 < .35, braking = inp && ((inp.brake && !veh.reverse) || inp.hb), on = farol.n > 0;
