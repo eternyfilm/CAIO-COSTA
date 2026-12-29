@@ -1,5 +1,5 @@
 {
-  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), wheelsNot (trechos de nome de peças que ficam paradas dentro da roda, como pinças de freio), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, plate (altura da placa como fração da altura do carro: rear e front; false para não pôr), e os dados do cartão da tela inicial: brand, name, year, cv, drive. Ficha da garagem: nm (torque), t100 (0 a 100 em s), vmax ou top (km/h), motor. Física por carro: vmax, grip, drift. glass: materiais que viram vidro escuro transparente. vidros: materiais que a oficina trata como vidro (película) sem trocar o material.",
+  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), wheelsNot (trechos de nome de peças que ficam paradas dentro da roda, como pinças de freio), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, plate (altura da placa como fração da altura do carro: rear e front; false para não pôr), e os dados do cartão da tela inicial: brand, name, year, cv, drive. Ficha da garagem: nm (torque), t100 (0 a 100 em s), vmax ou top (km/h), motor. Física por carro: vmax, grip, drift. glass: materiais que viram vidro escuro transparente. vidros: materiais que a oficina trata como vidro (película) sem trocar o material. cabine: carro sem interior no arquivo ganha interior genérico; o número é a posição do banco no entre-eixos (0 frente, 1 trás).",
   "default": "m4",
   "cars": {
     "m4": {
@@ -231,7 +231,8 @@
       "color": "#d8d9dc",
       "vidros": [
         "Material.018"
-      ]
+      ],
+      "cabine": 0.5
     },
     "godzilla": {
       "brand": "Godzilla",
@@ -365,7 +366,8 @@
       "color": "#ff7a00",
       "glass": [
         "glass"
-      ]
+      ],
+      "cabine": 0.4
     },
     "anel": {
       "brand": "Anel",
@@ -397,7 +399,8 @@
       "credit": "Anel R8: \"Audi R8 3D model\" de IPfuentes (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/d999506c52cf4313aad5220f4af2da6c",
       "color": "#2a2d33",
-      "voz": 8
+      "voz": 8,
+      "cabine": 0.42
     },
     "corvo": {
       "brand": "Corvo",
@@ -462,7 +465,8 @@
       },
       "credit": "Potro GT: \"Mustang_GT 2018\" de Demonic Arts (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/dd4365565b6b4e0ea6c06a1ca4113e3e",
-      "color": "#1f4fa8"
+      "color": "#1f4fa8",
+      "cabine": 0.58
     },
     "desafiante": {
       "brand": "Desafiante",
@@ -496,7 +500,8 @@
       "color": "#5a1e8c",
       "vidros": [
         "Material__288"
-      ]
+      ],
+      "cabine": 0.58
     },
     "lenda": {
       "brand": "Supra",
@@ -657,7 +662,8 @@
       "src": "https://sketchfab.com/3d-models/986b7c38738d41a9acce05be220b744d",
       "vidros": [
         "blinn1"
-      ]
+      ],
+      "cabine": 0.62
     },
     "samurai": {
       "brand": "Samurai",
@@ -756,7 +762,8 @@
       "color": "#1846a3",
       "vidros": [
         "Window"
-      ]
+      ],
+      "cabine": 0.46
     },
     "evo": {
       "brand": "Evo",
@@ -821,7 +828,8 @@
       },
       "credit": "Golfão GTI: \"Volkswagen Golf GTI 2021\" de ItsDiyor (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/82a55610817646539ce699a6aaa5dda0",
-      "color": "#e5e5e5"
+      "color": "#e5e5e5",
+      "cabine": 0.45
     },
     "monstro": {
       "brand": "Monstro",

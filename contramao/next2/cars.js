@@ -19,6 +19,24 @@ function forro(body, spec) { const add = (g, x, y, z) => { const m = new THREE.M
   const f = spec.filter((s) => s.front), r = spec.filter((s) => !s.front), zf = f[0].z, zr = r[0].z, ax = Math.min(...spec.map((s) => Math.abs(s.x))), Rm = Math.max(...spec.map((s) => s.radius)), y = .17;
   add(new THREE.PlaneGeometry(2 * (ax - .3), (zr - zf) + 2 * Rm + .5).rotateX(-Math.PI / 2), 0, y, (zf + zr) / 2); /* assoalho central, entre as caixas */
   const lz = (zr - zf) - 2 * Rm - .12; if (lz > .2) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(.4, lz).rotateX(-Math.PI / 2), sx * (ax - .1), y, (zf + zr) / 2); /* laterais, entre os eixos */ }
+// interior genérico para os modelos que vêm ocos: dois bancos de couro, painel, volante, console e parede traseira.
+// `f` é a posição do banco ao longo do entre-eixos (0 = eixo da frente, 1 = eixo de trás). Volante à esquerda.
+const MI = {}; function matInt() { if (MI.couro) return MI; const g = couro().clone(); g.repeat.set(4, 4); g.needsUpdate = true;
+  MI.couro = new THREE.MeshPhysicalMaterial({ color: 0x1b1a19, roughness: .5, metalness: 0, sheen: .6, sheenRoughness: .55, sheenColor: new THREE.Color(0x4a4744), normalMap: g, normalScale: new THREE.Vector2(.5, .5), envMapIntensity: .6, name: 'couro_banco' });
+  MI.plast = new THREE.MeshStandardMaterial({ color: 0x131416, roughness: .86, metalness: 0, envMapIntensity: .3, name: 'plastico_interior' }); MI.metal = new THREE.MeshStandardMaterial({ color: 0x9a9da2, roughness: .35, metalness: .9, name: 'metal_interior' });
+  MI.tela = new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: .15, metalness: 0, emissive: new THREE.Color(0x0a2238), emissiveIntensity: .7, name: 'tela' }); return MI; }
+const fofo = (w, h, l, k = .32) => { const g = new THREE.BoxGeometry(w, h, l, 6, 6, 6), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const e = Math.hypot(v.x / (w / 2), v.y / (h / 2), v.z / (l / 2)) || 1; v.multiplyScalar(1 - k + k * Math.SQRT2 / e * .82); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; }; // caixa com os cantos puxados para dentro: almofada
+function cabine(body, spec, f, dim) { const M = matInt(), zf = spec.find((s) => s.front).z, zr = spec.find((s) => !s.front).z, z = zf + (zr - zf) * f, G = new THREE.Group(); G.name = 'interior_gen';
+  const add = (g, m, x, y, zz, rx = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, zz); o.rotation.set(rx, 0, rz); o.raycast = () => {}; o.userData.proxy = true; G.add(o); return o; };
+  const teto = dim.y, alto = Math.min(.62, teto - .52); // altura do encosto limitada pelo teto do carro
+  for (const sx of [-1, 1]) { const x = sx * .36; add(fofo(.5, .14, .5), M.couro, x, .3, z); add(fofo(.5, alto, .13), M.couro, x, .36 + alto / 2, z + .27, .22); add(fofo(.24, .17, .1), M.couro, x, .44 + alto, z + .36, .1); /* assento, encosto, apoio de cabeça */
+    add(fofo(.09, .1, .46, .2), M.couro, x - sx * .26, .36, z); add(fofo(.09, .1, .46, .2), M.couro, x + sx * .26, .36, z); /* abas laterais */ }
+  add(fofo(1.36, .24, .34, .22), M.plast, 0, .66, z - .82); add(new THREE.BoxGeometry(1.3, .3, .2), M.plast, 0, .42, z - .86); /* painel e parte de baixo */
+  add(new THREE.BoxGeometry(.24, .15, .02), M.tela, 0, .7, z - .645, -.2); add(new THREE.BoxGeometry(.26, .09, .02), M.tela, -.36, .76, z - .66, -.2); /* central multimídia e painel de instrumentos */
+  add(new THREE.TorusGeometry(.175, .017, 10, 36), M.couro, -.36, .68, z - .5, -.42); add(new THREE.CylinderGeometry(.028, .034, .26, 10), M.plast, -.36, .65, z - .62, Math.PI / 2 - .42); add(new THREE.BoxGeometry(.3, .03, .05), M.metal, -.36, .68, z - .5, -.42); /* volante, coluna e raio */
+  add(fofo(.2, .2, 1.05, .14), M.plast, 0, .3, z - .18); add(new THREE.CylinderGeometry(.02, .024, .1, 8), M.metal, 0, .44, z - .28); add(new THREE.SphereGeometry(.034, 12, 8), M.couro, 0, .5, z - .28); /* console, alavanca e manopla */
+  add(new THREE.BoxGeometry(1.36, .62, .06), M.plast, 0, .5, z + .56, .12); /* parede atrás dos bancos */
+  body.add(G); }
 function freios(nodes, k, pivot, spin, R, x) { const tag = (t) => nodes.some((n) => new RegExp('^WHEEL_.._' + t).test(n.name)); if (!tag('RIM') && !tag('TIRE')) return; const fora = Math.sign(x) || 1, rd = R * .6;
   if (!tag('DISC')) { const g = new THREE.CylinderGeometry(rd, rd, .028, 40); g.rotateZ(Math.PI / 2); const m = new THREE.Mesh(g, DISCO); m.name = 'WHEEL_' + k + '_DISC_gen'; const miolo = new THREE.Mesh(new THREE.CylinderGeometry(rd * .42, rd * .42, .07, 24).rotateZ(Math.PI / 2), DISCO); miolo.position.x = fora * .02; miolo.name = m.name + '_miolo'; spin.add(m, miolo); }
   if (!tag('CAL')) { const a0 = -.55, a1 = .55, s = new THREE.Shape(); s.absarc(0, 0, rd * 1.1, a0, a1, false); s.absarc(0, 0, rd * .6, a1, a0, true); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: .085, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 2, curveSegments: 14 }); g.translate(0, 0, -.0425); g.rotateY(Math.PI / 2); /* a forma fica no plano da roda, espessura ao longo do eixo */
@@ -71,8 +89,9 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   if (d.auto && spec.length !== 4) { // rodas não separáveis: o carro dirige com apoios nos cantos, sem animação de roda
     const all = new THREE.Box3().setFromObject(fit, true), W = all.max.x - all.min.x, Lz = all.max.z - all.min.z; spec.length = 0; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) spec.push({ x: sx * W * .41, z: sz * Lz * .3, front: sz < 0, radius: .33 }); found = ''; }
   body.add(d.auto ? fit.parent : fit);
-  if (d.src && spec.length === 4) forro(body, spec); // modelos que vêm ocos por baixo ganham caixa de roda e assoalho
+  if (d.src && spec.length === 4) forro(body, spec);
   const bb = new THREE.Box3().setFromObject(fit, true), dim = bb.getSize(new THREE.Vector3());
+  if (d.cabine && spec.length === 4) cabine(body, spec, d.cabine, dim); // modelos sem interior ganham bancos, painel, volante e console // modelos que vêm ocos por baixo ganham caixa de roda e assoalho
   { // a sombra vem de duas caixas invisíveis em vez de redesenhar o carro inteiro (centenas de milhares de triângulos) na passada de sombra
     const pm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), mk = (w, h, l, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), pm); m.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + y, (bb.min.z + bb.max.z) / 2 + z); m.castShadow = true; m.userData.proxy = true; m.raycast = () => {}; body.add(m); };
     mk(dim.x * .9, dim.y * .42, dim.z * .97, dim.y * .4, 0); mk(dim.x * .74, dim.y * .4, dim.z * .46, dim.y * .78, dim.z * .05); }
