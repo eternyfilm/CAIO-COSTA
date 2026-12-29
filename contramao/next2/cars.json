@@ -179,6 +179,689 @@
       },
       "credit": "BYD Seal 2024: Ddiaz Design (Sketchfab), CC BY-NC-SA 4.0"
     },
+    "nporscha911turb": {
+      "brand": "Porscha",
+      "name": "911 Turbo",
+      "cv": 650,
+      "cyl": 6,
+      "drive": "AWD",
+      "file": "cars/porscha-911-turbo.glb",
+      "repair": true,
+      "length": 4.54,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#d8d9dc",
+      "mass": 1640,
+      "peak": 875,
+      "vmax": 330,
+      "grip": 0.95,
+      "drift": 0.5,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Porscha 911 Turbo: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nnisangtr": {
+      "brand": "Nisan",
+      "name": "GTR",
+      "cv": 570,
+      "cyl": 6,
+      "drive": "AWD",
+      "file": "cars/nisan-gtr.glb",
+      "repair": true,
+      "length": 4.71,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#5b6470",
+      "mass": 1750,
+      "peak": 900,
+      "vmax": 315,
+      "grip": 0.97,
+      "drift": 0.4,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Nisan GTR: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nlamborginihura": {
+      "brand": "Lamborgini",
+      "name": "Huracan",
+      "cv": 640,
+      "cyl": 10,
+      "drive": "AWD",
+      "file": "cars/lamborgini-huracan.glb",
+      "repair": true,
+      "length": 4.52,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#7ed321",
+      "mass": 1420,
+      "peak": 705,
+      "vmax": 325,
+      "grip": 0.94,
+      "drift": 0.55,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Lamborgini Huracan: modelo do pacote enviado pelo dono do jogo",
+      "voz": 8
+    },
+    "nferraraf8": {
+      "brand": "Ferrara",
+      "name": "F8",
+      "cv": 720,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/ferrara-f8.glb",
+      "repair": true,
+      "length": 4.61,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#c1121f",
+      "mass": 1435,
+      "peak": 713,
+      "vmax": 340,
+      "grip": 0.93,
+      "drift": 0.6,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Ferrara F8: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nmaclaren720s": {
+      "brand": "Maclaren",
+      "name": "720S",
+      "cv": 720,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/maclaren-720s.glb",
+      "repair": true,
+      "length": 4.54,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#ff7a00",
+      "mass": 1420,
+      "peak": 705,
+      "vmax": 341,
+      "grip": 0.96,
+      "drift": 0.5,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Maclaren 720S: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nauddir8": {
+      "brand": "Auddi",
+      "name": "R8",
+      "cv": 620,
+      "cyl": 10,
+      "drive": "AWD",
+      "file": "cars/auddi-r8.glb",
+      "repair": true,
+      "length": 4.43,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#2a2d33",
+      "mass": 1600,
+      "peak": 743,
+      "vmax": 330,
+      "grip": 0.96,
+      "drift": 0.45,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Auddi R8: modelo do pacote enviado pelo dono do jogo",
+      "voz": 8
+    },
+    "nchevrolettcorv": {
+      "brand": "Chevrolett",
+      "name": "Corvete C8",
+      "cv": 495,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/chevrolett-corvete-c8.glb",
+      "repair": true,
+      "length": 4.63,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#f2c200",
+      "mass": 1530,
+      "peak": 734,
+      "vmax": 312,
+      "grip": 0.92,
+      "drift": 0.6,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Chevrolett Corvete C8: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nforddmustangui": {
+      "brand": "Fordd",
+      "name": "Mustangui GT",
+      "cv": 480,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/fordd-mustangui-gt.glb",
+      "repair": true,
+      "length": 4.79,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#1f4fa8",
+      "mass": 1740,
+      "peak": 583,
+      "vmax": 250,
+      "grip": 0.85,
+      "drift": 0.85,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Fordd Mustangui GT: modelo do pacote enviado pelo dono do jogo"
+    },
+    "ndodgichallenge": {
+      "brand": "Dodgi",
+      "name": "Challenger SRT",
+      "cv": 717,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/dodgi-challenger-srt.glb",
+      "repair": true,
+      "length": 5.02,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#5a1e8c",
+      "mass": 1950,
+      "peak": 739,
+      "vmax": 290,
+      "grip": 0.83,
+      "drift": 0.9,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Dodgi Challenger SRT: modelo do pacote enviado pelo dono do jogo"
+    },
+    "ntoyottasupra": {
+      "brand": "Toyotta",
+      "name": "Supra",
+      "cv": 340,
+      "cyl": 6,
+      "drive": "RWD",
+      "file": "cars/toyotta-supra.glb",
+      "repair": true,
+      "length": 4.38,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#e8e8e8",
+      "mass": 1500,
+      "peak": 527,
+      "vmax": 250,
+      "grip": 0.9,
+      "drift": 0.8,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Toyotta Supra: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nbmvvm4": {
+      "brand": "BMVV",
+      "name": "M4",
+      "cv": 510,
+      "cyl": 6,
+      "drive": "RWD",
+      "file": "cars/bmvv-m4.glb",
+      "repair": true,
+      "length": 4.79,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#2f6b3a",
+      "mass": 1725,
+      "peak": 710,
+      "vmax": 290,
+      "grip": 0.92,
+      "drift": 0.65,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "BMVV M4: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nmercedezamggt": {
+      "brand": "Mercedez",
+      "name": "AMG GT",
+      "cv": 585,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/mercedez-amg-gt.glb",
+      "repair": true,
+      "length": 4.55,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#9aa0a6",
+      "mass": 1650,
+      "peak": 742,
+      "vmax": 315,
+      "grip": 0.93,
+      "drift": 0.55,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Mercedez AMG GT: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nastommartimvan": {
+      "brand": "Astom Martim",
+      "name": "Vantage",
+      "cv": 510,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/astom-martim-vantage.glb",
+      "repair": true,
+      "length": 4.47,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#1d4d3a",
+      "mass": 1530,
+      "peak": 629,
+      "vmax": 314,
+      "grip": 0.91,
+      "drift": 0.6,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Astom Martim Vantage: modelo do pacote enviado pelo dono do jogo"
+    },
+    "njaguarriftype": {
+      "brand": "Jaguarri",
+      "name": "F-Type",
+      "cv": 575,
+      "cyl": 8,
+      "drive": "AWD",
+      "file": "cars/jaguarri-f-type.glb",
+      "repair": true,
+      "length": 4.48,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#0e2a47",
+      "mass": 1700,
+      "peak": 662,
+      "vmax": 300,
+      "grip": 0.9,
+      "drift": 0.7,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Jaguarri F-Type: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nhondaansx": {
+      "brand": "Hondaa",
+      "name": "NSX",
+      "cv": 581,
+      "cyl": 6,
+      "drive": "AWD",
+      "file": "cars/hondaa-nsx.glb",
+      "repair": true,
+      "length": 4.49,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#b3121a",
+      "mass": 1725,
+      "peak": 828,
+      "vmax": 307,
+      "grip": 0.95,
+      "drift": 0.5,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Hondaa NSX: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nmazdaarx7": {
+      "brand": "Mazdaa",
+      "name": "RX7",
+      "cv": 280,
+      "cyl": 4,
+      "drive": "RWD",
+      "file": "cars/mazdaa-rx7.glb",
+      "repair": true,
+      "length": 4.28,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#f4d03f",
+      "mass": 1280,
+      "peak": 348,
+      "vmax": 250,
+      "grip": 0.88,
+      "drift": 0.95,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Mazdaa RX7: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nsubaruuwrx": {
+      "brand": "Subaruu",
+      "name": "WRX",
+      "cv": 310,
+      "cyl": 4,
+      "drive": "AWD",
+      "file": "cars/subaruu-wrx.glb",
+      "repair": true,
+      "length": 4.6,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#1846a3",
+      "mass": 1530,
+      "peak": 479,
+      "vmax": 255,
+      "grip": 0.94,
+      "drift": 0.7,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Subaruu WRX: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nmitsubishiievo": {
+      "brand": "Mitsubishii",
+      "name": "Evo",
+      "cv": 295,
+      "cyl": 4,
+      "drive": "AWD",
+      "file": "cars/mitsubishii-evo.glb",
+      "repair": true,
+      "length": 4.5,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#d9d9d9",
+      "mass": 1560,
+      "peak": 478,
+      "vmax": 242,
+      "grip": 0.94,
+      "drift": 0.7,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Mitsubishii Evo: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nvolkswaguemgol": {
+      "brand": "Volkswaguem",
+      "name": "Golf GTI",
+      "cv": 245,
+      "cyl": 4,
+      "drive": "FWD",
+      "file": "cars/volkswaguem-golf-gti.glb",
+      "repair": true,
+      "length": 4.29,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#e5e5e5",
+      "mass": 1400,
+      "peak": 342,
+      "vmax": 250,
+      "grip": 0.88,
+      "drift": 0.5,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Volkswaguem Golf GTI: modelo do pacote enviado pelo dono do jogo"
+    },
+    "nbugatichiron": {
+      "brand": "Bugati",
+      "name": "Chiron",
+      "cv": 1500,
+      "cyl": 16,
+      "drive": "AWD",
+      "file": "cars/bugati-chiron.glb",
+      "repair": true,
+      "length": 4.54,
+      "yaw": 90,
+      "wheels": [
+        "roda_",
+        "aro_FL",
+        "aro_FR",
+        "aro_RL",
+        "aro_RR",
+        "raio_",
+        "cubo_"
+      ],
+      "paint": [
+        "pintura"
+      ],
+      "color": "#16335c",
+      "mass": 1995,
+      "peak": 1197,
+      "vmax": 440,
+      "grip": 0.97,
+      "drift": 0.35,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Bugati Chiron: modelo do pacote enviado pelo dono do jogo",
+      "voz": 8
+    },
     "npc": {
       "hidden": true,
       "file": "cars/npc.glb",
