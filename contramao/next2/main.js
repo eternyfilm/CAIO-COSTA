@@ -83,7 +83,7 @@ const final = mat(`
     if(uCor>.5){ vec2 q=(vUv-.5)*vec2(uAspect,1.); c*=1.-(.2+.12*uSpeed)*smoothstep(.32,.95,length(q)); c+=(hash(vUv*913.+uTime)-.5)*.012; }
     gl_FragColor=vec4(c,1.); }`.replace(/uExpoInv\(\)/g, '1.'), U);
 // efeitos com liga e desliga (um por técnica), para comparar antes e depois no próprio jogo
-const FX_NOMES = { ao: 'Oclusão de ambiente', sombras: 'Sombras', neblina: 'Neblina e atmosfera', bloom: 'Bloom', cor: 'Cor, vinheta e grão', horizonte: 'Horizonte' }, FX = {}; for (const k in FX_NOMES) FX[k] = store.get('fx.' + k, true);
+const FX_NOMES = { ao: 'Oclusão de ambiente', sombras: 'Sombras', neblina: 'Neblina e atmosfera', bloom: 'Bloom', cor: 'Cor, vinheta e grão', horizonte: 'Horizonte', reflexos: 'Reflexo do cenário no carro', facho: 'Facho de luz dos faróis' }, FX = {}; for (const k in FX_NOMES) FX[k] = store.get('fx.' + k, true);
 let rt = null, rtA = null, rtB = null;
 function resize() {
   const q = QUAL[opt.q], dpr = Math.min(window.devicePixelRatio || 1, q.scale), w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
@@ -505,6 +505,20 @@ const skyCache = {}; let look = null, state = qs.has('play') ? 'play' : 'home';
 const NIGHT = NIGHT_U, head = new THREE.SpotLight(0xfff0d2, 0, 110, .62, .7, 1.1); scene.add(head, head.target);
 // farol do jogador: desligado, baixo ou alto. Acende sozinho ao anoitecer até o jogador mexer no botão.
 const farol = { n: 0, auto: true };
+// Reflexo vivo: uma câmera de seis lados no lugar do carro fotografa o cenário em volta, e essa foto vira o que a pintura, os vidros e os metais refletem.
+// Assim o carro reflete a mureta, as árvores, a ponte e o céu daquele ponto, não um céu fixo. Custa seis vistas pequenas do cenário, então só roda em Alta e Ultra, e uma vez a cada fração de segundo.
+const REFL = { rt: null, cam: null, t: 0, on: false };
+function reflexo(dt, t) { const q = QUAL[opt.q], quer = FX.reflexos && state === 'play' && (opt.q === 'alta' || opt.q === 'ultra');
+  if (quer !== REFL.on || CAR.car.userData.refl !== quer) { REFL.on = quer; CAR.car.userData.refl = quer; if (quer && !REFL.rt) { REFL.rt = new THREE.WebGLCubeRenderTarget(opt.q === 'ultra' ? 256 : 128, { type: THREE.HalfFloatType }); REFL.cam = new THREE.CubeCamera(.6, 420, REFL.rt); } CAR.car.traverse((x) => { if (x.isMesh && x.material && 'envMap' in x.material && !x.userData.proxy) { x.material.envMap = quer ? REFL.rt.texture : null; x.material.needsUpdate = true; } }); REFL.t = 0; }
+  if (!quer) return; REFL.t -= dt; if (REFL.t > 0) return; REFL.t = opt.q === 'ultra' ? .12 : .3;
+  const vis = CAR.car.visible, bv = blob.visible; CAR.car.visible = false; blob.visible = false; REFL.cam.position.set(t.x, t.y + 1.1, t.z); REFL.cam.update(renderer, scene); REFL.rt.texture.needsPMREMUpdate = true; CAR.car.visible = vis; blob.visible = bv; }
+// Facho dos faróis: dois cones de luz que aparecem no ar à frente do carro, mais fortes à noite. É luz volumétrica de mentira (um cone transparente que some nas bordas e com a distância), sem custo de cálculo de neblina.
+const FACHO_MAT = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uK: { value: 0 } },
+  vertexShader: 'varying float vL; varying vec3 vN; varying vec3 vV; void main(){ vL = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform float uK; varying float vL; varying vec3 vN; varying vec3 vV; void main(){ float borda = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = borda * pow(vL, 1.6) * uK; gl_FragColor = vec4(vec3(1., .93, .78) * a, a); }' });
+function facho() { const quer = FX.facho && farol.n > 0 && state === 'play'; let g = CAR.car.userData.facho; if (!g) { if (!quer) return; g = CAR.car.userData.facho = new THREE.Group(); const L = 16, geo = new THREE.ConeGeometry(2.4, L, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, -L / 2); /* ponta no farol, boca para a frente (-z) */
+    for (const sx of [-1, 1]) { const m = new THREE.Mesh(geo, FACHO_MAT); m.position.set(sx * CAR.dim.x * .3, CAR.dim.y * .48, -CAR.dim.z * .5 + .1); m.rotation.x = -.045; m.frustumCulled = false; m.renderOrder = 4; m.raycast = () => {}; g.add(m); } CAR.car.add(g); }
+  g.visible = quer; if (quer) FACHO_MAT.uniforms.uK.value = (NIGHT_U.value > .5 ? .2 : .05) * (farol.n === 2 ? 1.5 : 1); }
 function applyFarol() { head.intensity = [0, 520, 1150][farol.n]; head.distance = [0, 80, 190][farol.n]; head.decay = 1.25; /* o facho antigo estourava em branco tudo que ficava perto: guard-rail, muro, traseira de outro carro */ head.angle = farol.n === 2 ? .5 : .66; const b = document.getElementById('bFarol'); if (b) { b.classList.toggle('on', farol.n === 1); b.classList.toggle('hi', farol.n === 2); } }
 function cycleFarol() { farol.auto = false; farol.n = (farol.n + 1) % 3; applyFarol(); toast(['Farol desligado', 'Farol baixo', 'Farol alto'][farol.n], 1.2); }
 async function setLook(key) {
@@ -888,6 +902,7 @@ function frame(now) {
     if (stuck.t > (upY < .35 ? 1.2 : 1.8)) { stuck.t = 0; reset(); toast('De volta à pista', 1.6); } }
   acc += dt; let n = 0; while (acc >= H && n < 12) { stepVehicle(veh, inp, H); world.step(); acc -= H; n++; } if (n === 12) acc = 0;
   const t = veh.body.translation(), q = veh.body.rotation(); CAR.car.position.set(t.x, t.y, t.z); CAR.car.quaternion.set(q.x, q.y, q.z, q.w);
+  reflexo(dt, t); facho();
   if (head.intensity) { const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); { const hz = CAR.dim.z * .5 + .2; head.position.set(t.x + fx * hz, t.y + .7, t.z + fz * hz); } head.target.position.set(t.x + fx * 30, t.y - (farol.n === 2 ? .15 : 1.1), t.z + fz * 30); }
   if (IS_OPEN) { OW.update(t.x, t.z); OW.tick(now / 1000); if (t.y < .75) { reset(); toast('Caiu no lago. De volta à rua.', 2); } else if (OW.out(t.x, t.z)) { reset(); toast('Fim da área mapeada', 2); } }
   else if (t.y < -1.5 || locate(t.x, t.z).dist > (IS_CITY ? 700 : 150)) reset();

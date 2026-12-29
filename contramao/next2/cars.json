@@ -180,8 +180,8 @@
       "credit": "BYD Seal 2024: Ddiaz Design (Sketchfab), CC BY-NC-SA 4.0"
     },
     "nporscha911turb": {
-      "brand": "Porscha",
-      "name": "911 Turbo",
+      "brand": "Vetor",
+      "name": "Turbo",
       "cv": 650,
       "cyl": 6,
       "drive": "AWD",
@@ -211,11 +211,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Porscha 911 Turbo: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Vetor Turbo: modelo do pacote enviado pelo dono do jogo"
     },
     "nnisangtr": {
-      "brand": "Nisan",
-      "name": "GTR",
+      "brand": "Godzilla",
+      "name": "R",
       "cv": 570,
       "cyl": 6,
       "drive": "AWD",
@@ -245,11 +245,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Nisan GTR: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Godzilla R: modelo do pacote enviado pelo dono do jogo"
     },
     "nlamborginihura": {
-      "brand": "Lamborgini",
-      "name": "Huracan",
+      "brand": "Touro",
+      "name": "V10",
       "cv": 640,
       "cyl": 10,
       "drive": "AWD",
@@ -279,11 +279,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Lamborgini Huracan: modelo do pacote enviado pelo dono do jogo",
+      "credit": "Touro V10: modelo do pacote enviado pelo dono do jogo",
       "voz": 8
     },
     "nferraraf8": {
-      "brand": "Ferrara",
+      "brand": "Falcão",
       "name": "F8",
       "cv": 720,
       "cyl": 8,
@@ -314,11 +314,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Ferrara F8: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Falcão F8: modelo do pacote enviado pelo dono do jogo"
     },
     "nmaclaren720s": {
-      "brand": "Maclaren",
-      "name": "720S",
+      "brand": "Flecha",
+      "name": "720",
       "cv": 720,
       "cyl": 8,
       "drive": "RWD",
@@ -348,10 +348,10 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Maclaren 720S: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Flecha 720: modelo do pacote enviado pelo dono do jogo"
     },
     "nauddir8": {
-      "brand": "Auddi",
+      "brand": "Anel",
       "name": "R8",
       "cv": 620,
       "cyl": 10,
@@ -382,12 +382,12 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Auddi R8: modelo do pacote enviado pelo dono do jogo",
+      "credit": "Anel R8: modelo do pacote enviado pelo dono do jogo",
       "voz": 8
     },
     "nchevrolettcorv": {
-      "brand": "Chevrolett",
-      "name": "Corvete C8",
+      "brand": "Corvo",
+      "name": "C8",
       "cv": 495,
       "cyl": 8,
       "drive": "RWD",
@@ -417,11 +417,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Chevrolett Corvete C8: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Corvo C8: modelo do pacote enviado pelo dono do jogo"
     },
     "nforddmustangui": {
-      "brand": "Fordd",
-      "name": "Mustangui GT",
+      "brand": "Potro",
+      "name": "GT",
       "cv": 480,
       "cyl": 8,
       "drive": "RWD",
@@ -451,11 +451,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Fordd Mustangui GT: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Potro GT: modelo do pacote enviado pelo dono do jogo"
     },
     "ndodgichallenge": {
-      "brand": "Dodgi",
-      "name": "Challenger SRT",
+      "brand": "Desafiante",
+      "name": "SRT",
       "cv": 717,
       "cyl": 8,
       "drive": "RWD",
@@ -485,11 +485,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Dodgi Challenger SRT: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Desafiante SRT: modelo do pacote enviado pelo dono do jogo"
     },
     "ntoyottasupra": {
-      "brand": "Toyotta",
-      "name": "Supra",
+      "brand": "Supra",
+      "name": "Lenda",
       "cv": 340,
       "cyl": 6,
       "drive": "RWD",
@@ -519,10 +519,10 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Toyotta Supra: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Supra Lenda: modelo do pacote enviado pelo dono do jogo"
     },
     "nbmvvm4": {
-      "brand": "BMVV",
+      "brand": "Bávaro",
       "name": "M4",
       "cv": 510,
       "cyl": 6,
@@ -553,11 +553,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "BMVV M4: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Bávaro M4: modelo do pacote enviado pelo dono do jogo"
     },
     "nmercedezamggt": {
-      "brand": "Mercedez",
-      "name": "AMG GT",
+      "brand": "Estrela",
+      "name": "GT",
       "cv": 585,
       "cyl": 8,
       "drive": "RWD",
@@ -587,11 +587,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Mercedez AMG GT: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Estrela GT: modelo do pacote enviado pelo dono do jogo"
     },
     "nastommartimvan": {
-      "brand": "Astom Martim",
-      "name": "Vantage",
+      "brand": "Agente",
+      "name": "V",
       "cv": 510,
       "cyl": 8,
       "drive": "RWD",
@@ -621,11 +621,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Astom Martim Vantage: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Agente V: modelo do pacote enviado pelo dono do jogo"
     },
     "njaguarriftype": {
-      "brand": "Jaguarri",
-      "name": "F-Type",
+      "brand": "Onça",
+      "name": "R",
       "cv": 575,
       "cyl": 8,
       "drive": "AWD",
@@ -655,10 +655,10 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Jaguarri F-Type: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Onça R: modelo do pacote enviado pelo dono do jogo"
     },
     "nhondaansx": {
-      "brand": "Hondaa",
+      "brand": "Samurai",
       "name": "NSX",
       "cv": 581,
       "cyl": 6,
@@ -689,11 +689,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Hondaa NSX: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Samurai NSX: modelo do pacote enviado pelo dono do jogo"
     },
     "nmazdaarx7": {
-      "brand": "Mazdaa",
-      "name": "RX7",
+      "brand": "Rotativo",
+      "name": "7",
       "cv": 280,
       "cyl": 4,
       "drive": "RWD",
@@ -723,10 +723,10 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Mazdaa RX7: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Rotativo 7: modelo do pacote enviado pelo dono do jogo"
     },
     "nsubaruuwrx": {
-      "brand": "Subaruu",
+      "brand": "Rally",
       "name": "WRX",
       "cv": 310,
       "cyl": 4,
@@ -757,11 +757,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Subaruu WRX: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Rally WRX: modelo do pacote enviado pelo dono do jogo"
     },
     "nmitsubishiievo": {
-      "brand": "Mitsubishii",
-      "name": "Evo",
+      "brand": "Evo",
+      "name": "X",
       "cv": 295,
       "cyl": 4,
       "drive": "AWD",
@@ -791,11 +791,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Mitsubishii Evo: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Evo X: modelo do pacote enviado pelo dono do jogo"
     },
     "nvolkswaguemgol": {
-      "brand": "Volkswaguem",
-      "name": "Golf GTI",
+      "brand": "Golfão",
+      "name": "GTI",
       "cv": 245,
       "cyl": 4,
       "drive": "FWD",
@@ -825,11 +825,11 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Volkswaguem Golf GTI: modelo do pacote enviado pelo dono do jogo"
+      "credit": "Golfão GTI: modelo do pacote enviado pelo dono do jogo"
     },
     "nbugatichiron": {
-      "brand": "Bugati",
-      "name": "Chiron",
+      "brand": "Monstro",
+      "name": "1500",
       "cv": 1500,
       "cyl": 16,
       "drive": "AWD",
@@ -859,7 +859,7 @@
         "rear": 0.42,
         "front": false
       },
-      "credit": "Bugati Chiron: modelo do pacote enviado pelo dono do jogo",
+      "credit": "Monstro 1500: modelo do pacote enviado pelo dono do jogo",
       "voz": 8
     },
     "npc": {
