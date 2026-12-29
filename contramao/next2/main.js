@@ -86,9 +86,9 @@ const final = mat(`
 const FX_NOMES = { ao: 'Oclusão de ambiente', sombras: 'Sombras', neblina: 'Neblina e atmosfera', bloom: 'Bloom', cor: 'Cor, vinheta e grão', horizonte: 'Horizonte', reflexos: 'Reflexo do cenário no carro', facho: 'Facho de luz dos faróis' }, FX = {}; for (const k in FX_NOMES) FX[k] = store.get('fx.' + k, true);
 let rt = null, rtA = null, rtB = null;
 function resize() {
-  const q = QUAL[opt.q], dpr = Math.min(window.devicePixelRatio || 1, q.scale), w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
+  const q = QUAL[opt.q], menu = typeof state === 'string' && state !== 'play', /* garagem e oficina são cena leve (um carro): sempre nítidas e com bordas suavizadas, em qualquer perfil */ dpr = Math.min(window.devicePixelRatio || 1, menu ? Math.max(q.scale, 2) : q.scale), w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
   renderer.setPixelRatio(1); renderer.setSize(w, h, false); for (const r of [rt, rtA, rtB]) if (r) r.dispose();
-  rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: q.aa, depthTexture: new THREE.DepthTexture(w, h) });
+  rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: menu ? Math.max(q.aa, 4) : q.aa, depthTexture: new THREE.DepthTexture(w, h) });
   const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); rtA = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, depthBuffer: false }); rtB = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, depthBuffer: false });
   U.tScene.value = rt.texture; U.tDepth.value = rt.depthTexture; U.tBloom.value = rtA.texture; U.uAspect.value = w / h; bright.uniforms.px.value.set(1 / w, 1 / h); blur.userData = { x: 1 / bw, y: 1 / bh };
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -636,8 +636,8 @@ const modes = createModes({ RAPIER, chama, world, scene, S, N, STEP, LEN, $, pro
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
   try { await goPlay(); await modes.start(mode, arg); } catch (e) { modes.stop(); toast((mode === 'online' ? 'Não deu para conectar: ' : 'Não deu para iniciar o modo: ') + e.message + '. Você está no modo Livre.', 5); } carBusy = false; }
-function goHome() { if (au && au.ctx) au.master.gain.setTargetAtTime(0, au.ctx.currentTime, .08); modes.stop(); state = 'home'; document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
-async function goPlay() { state = 'play'; document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
+function goHome() { if (au && au.ctx) au.master.gain.setTargetAtTime(0, au.ctx.currentTime, .08); modes.stop(); state = 'home'; resize(); document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
+async function goPlay() { state = 'play'; resize(); document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
 
 // ------------------------------------------------------------ entrada e menu
 const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, steer: 0, steerOn: false, drift: 0 }; let steerIn = 0, camMode = store.get('cam', 0), camSnap = true; const lookAround = { yaw: 0, pitch: 0, id: null, x: 0, y: 0, idle: 9 };
