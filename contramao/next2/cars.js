@@ -3,6 +3,12 @@
 import * as THREE from 'three';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WHEEL_RE = /wheel|tire|tyre|rim|roda/i;
+// modelo preparado (peças WHEEL_xx_TIRE/RIM/DISC/CAL) que veio sem freio: ganha disco e pinça feitos aqui, para a oficina ter o que pintar
+const DISCO = new THREE.MeshStandardMaterial({ color: 0x8d9197, metalness: .9, roughness: .42, name: 'disco' });
+function freios(nodes, k, pivot, spin, R, x) { const tag = (t) => nodes.some((n) => new RegExp('^WHEEL_.._' + t).test(n.name)); if (!tag('RIM') && !tag('TIRE')) return; const fora = Math.sign(x) || 1, rd = R * .6;
+  if (!tag('DISC')) { const g = new THREE.CylinderGeometry(rd, rd, .028, 40); g.rotateZ(Math.PI / 2); const m = new THREE.Mesh(g, DISCO); m.name = 'WHEEL_' + k + '_DISC_gen'; const miolo = new THREE.Mesh(new THREE.CylinderGeometry(rd * .42, rd * .42, .07, 24).rotateZ(Math.PI / 2), DISCO); miolo.position.x = fora * .02; miolo.name = m.name + '_miolo'; spin.add(m, miolo); }
+  if (!tag('CAL')) { const a0 = -.55, a1 = .55, s = new THREE.Shape(); s.absarc(0, 0, rd * 1.1, a0, a1, false); s.absarc(0, 0, rd * .6, a1, a0, true); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: .085, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 2, curveSegments: 14 }); g.translate(0, 0, -.0425); g.rotateY(Math.PI / 2); /* a forma fica no plano da roda, espessura ao longo do eixo */
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xc0161c, metalness: .35, roughness: .38, name: 'pinca' })); m.rotation.x = k[0] === 'F' ? Math.PI : 0; /* pinça para o lado de dentro do carro */ m.name = 'WHEEL_' + k + '_CAL_gen'; pivot.add(m); } }
 
 let REG = null;
 export async function loadRegistry(baseUrl) { return REG || (REG = await (await fetch(new URL('cars.json', baseUrl))).json()); }
@@ -42,7 +48,8 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     for (const n of q.nodes) { // o modelo já preparado traz o seu próprio nó de giro; nos outros, a roda inteira gira
       let own = null; if (d.spin) n.traverse((y) => { if (y.name.startsWith(d.spin)) own = y; });
       const fixed = []; if (d.wheelsNot) n.traverse((y) => { if (d.wheelsNot.some((p) => y.name.includes(p))) fixed.push(y); });
-      if (own) { pivot.attach(n); wheels.push({ pivot, spin: own, front: k[0] === 'F', y0: ctr.y, ang: 0, own: true }); } else { spin.attach(n); for (const y of fixed) pivot.attach(y); } }
+      if (own) { pivot.attach(n); wheels.push({ pivot, spin: own, front: k[0] === 'F', y0: ctr.y, ang: 0, own: true }); } else { (/^WHEEL_.._CAL/.test(n.name) ? pivot : spin).attach(n); for (const y of fixed) pivot.attach(y); } } // a pinça vira com a roda, mas não gira
+    freios(q.nodes, k, pivot, spin, radius, ctr.x);
     if (!wheels.find((w) => w.pivot === pivot)) wheels.push({ pivot, spin, front: k[0] === 'F', y0: ctr.y, ang: 0 });
     spec.push({ x: ctr.x, z: ctr.z, front: k[0] === 'F', radius }); }
   if (d.auto && spec.length !== 4) { // rodas não separáveis: o carro dirige com apoios nos cantos, sem animação de roda

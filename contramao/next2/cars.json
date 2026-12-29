@@ -1,5 +1,5 @@
 {
-  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), wheelsNot (trechos de nome de peças que ficam paradas dentro da roda, como pinças de freio), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, plate (altura da placa como fração da altura do carro: rear e front; false para não pôr), e os dados do cartão da tela inicial: brand, name, year, cv, drive. Ficha da garagem: nm (torque), t100 (0 a 100 em s), vmax ou top (km/h), motor. Física por carro: vmax, grip, drift. glass: materiais que viram vidro escuro transparente.",
+  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), wheelsNot (trechos de nome de peças que ficam paradas dentro da roda, como pinças de freio), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, plate (altura da placa como fração da altura do carro: rear e front; false para não pôr), e os dados do cartão da tela inicial: brand, name, year, cv, drive. Ficha da garagem: nm (torque), t100 (0 a 100 em s), vmax ou top (km/h), motor. Física por carro: vmax, grip, drift. glass: materiais que viram vidro escuro transparente. vidros: materiais que a oficina trata como vidro (película) sem trocar o material.",
   "default": "m4",
   "cars": {
     "m4": {
@@ -228,7 +228,10 @@
       },
       "credit": "Vetor Turbo: \"Porsche 911 Turbo s 992 (WIP)\" de let's not care abt it (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/b0a77bb9395548aabcfe51b2ca476b8b",
-      "color": "#d8d9dc"
+      "color": "#d8d9dc",
+      "vidros": [
+        "Material.018"
+      ]
     },
     "godzilla": {
       "brand": "Godzilla",
@@ -259,7 +262,10 @@
       },
       "credit": "Godzilla R: \"Nissan_skyline_r35_gtr_nismo._free\" de Jean Wally's™ (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/b2f9f4aa2c7b4cd9a71471641a2dcace",
-      "color": "#5b6470"
+      "color": "#5b6470",
+      "vidros": [
+        "Metallic_0"
+      ]
     },
     "touro": {
       "brand": "Touro",
@@ -291,7 +297,10 @@
       "credit": "Touro V10: \"[FREE] Lamborghini Huracan EVO - Italian Demon\" de LC Design ⓥⓘⓟ (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/1c35a894f3b74717ad3eeab126efc40b",
       "color": "#7ed321",
-      "voz": 8
+      "voz": 8,
+      "vidros": [
+        ".015"
+      ]
     },
     "falcao": {
       "brand": "Falcão",
@@ -319,7 +328,10 @@
         "front": false
       },
       "credit": "Falcão F8: \"Ferrari 488 Pista\" de Tiaan Pretorius (Sketchfab), CC BY 4.0",
-      "src": "https://sketchfab.com/3d-models/7f2f15ee7e224dbc94d40bf2481bb65f"
+      "src": "https://sketchfab.com/3d-models/7f2f15ee7e224dbc94d40bf2481bb65f",
+      "vidros": [
+        "Material.003"
+      ]
     },
     "flecha": {
       "brand": "Flecha",
@@ -481,7 +493,10 @@
       },
       "credit": "Desafiante SRT: \"Dodge CHALLENGER\" de Gesy (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/2c1f18d2f0214cb7a746fc5dd2baeebe",
-      "color": "#5a1e8c"
+      "color": "#5a1e8c",
+      "vidros": [
+        "Material__288"
+      ]
     },
     "lenda": {
       "brand": "Supra",
@@ -577,7 +592,10 @@
       },
       "credit": "Estrela GT: \"Mercedes Benz AMG GT\" de Yan Carvalho (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/661dcab94455463784651a3ebc63cfb9",
-      "color": "#9aa0a6"
+      "color": "#9aa0a6",
+      "vidros": [
+        "Material"
+      ]
     },
     "agente": {
       "brand": "Agente",
@@ -636,7 +654,10 @@
         "front": false
       },
       "credit": "Onça R: \"Jaguar F-type READ DESCRIPTION!!\" de Jackbooth325 (Sketchfab), CC BY 4.0",
-      "src": "https://sketchfab.com/3d-models/986b7c38738d41a9acce05be220b744d"
+      "src": "https://sketchfab.com/3d-models/986b7c38738d41a9acce05be220b744d",
+      "vidros": [
+        "blinn1"
+      ]
     },
     "samurai": {
       "brand": "Samurai",
@@ -732,7 +753,10 @@
       },
       "credit": "Rally WRX: \"Subaru Impreza WRX STi 2004 Custom\" de MAC ULT ARTS (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/08296bc950364621b6174a3078bb19e0",
-      "color": "#1846a3"
+      "color": "#1846a3",
+      "vidros": [
+        "Window"
+      ]
     },
     "evo": {
       "brand": "Evo",
@@ -763,7 +787,10 @@
       },
       "credit": "Evo IX: \"Mitsubishi Lancer Evolution\" de 3DCars4U (Sketchfab), CC BY 4.0",
       "src": "https://sketchfab.com/3d-models/b8087424eb45478a80a32428396f58a9",
-      "color": "#d9d9d9"
+      "color": "#d9d9d9",
+      "vidros": [
+        "wire_255255255"
+      ]
     },
     "golfao": {
       "brand": "Golfão",
