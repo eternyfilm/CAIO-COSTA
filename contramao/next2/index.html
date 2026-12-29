@@ -56,6 +56,12 @@
   #garagem button { background: rgba(8,9,11,.82); border: 0; color: #fff; font: italic 900 13px/1 var(--f); text-transform: uppercase; padding: 13px 18px; transform: skewX(-12deg); } #garagem #gJogar { background: var(--y); color: #0b0b0b; padding: 13px 26px; }
   #garagem .sel { display: flex; align-items: center; gap: 10px; } #garagem .sel > div { min-width: clamp(150px, 24vw, 300px); text-align: center; } #gNome { display: block; font: italic 900 clamp(15px, 2.2vw, 26px)/1.1 var(--f); } #gPos { font-size: 10px; letter-spacing: .2em; color: var(--y); }
   #gPlaca { width: 7.2em; background: #f4f4f1; color: #111; border: 2px solid #111; border-top: 6px solid #123a8c; font: 900 15px/1 var(--f); text-align: center; letter-spacing: .06em; padding: 4px 2px; text-transform: uppercase; -webkit-user-select: text; user-select: text; border-radius: 3px; }
+  /* ficha técnica do carro na garagem: mesmos blocos inclinados, preto com filete amarelo */
+  #ficha { position: absolute; left: max(3vw, env(safe-area-inset-left)); top: 50%; transform: translateY(-58%); width: clamp(190px, 23vw, 300px); display: none; background: rgba(8,9,11,.82); border-left: 4px solid var(--y); padding: clamp(10px, 1.4vw, 18px) clamp(12px, 1.6vw, 20px); pointer-events: none; } .gar #ficha { display: block; } .ofi #ficha, .imp #ficha { display: none !important; }
+  #ficha h4 { margin: 0 0 2px; font: italic 700 clamp(9px, .95vw, 12px)/1 var(--f); letter-spacing: .34em; color: var(--y); } #ficha h3 { margin: 0 0 clamp(8px, 1.1vw, 14px); font: italic 900 clamp(17px, 2.2vw, 30px)/1.05 var(--f); letter-spacing: -.02em; text-transform: uppercase; }
+  #ficha dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: clamp(4px, .55vw, 8px) 12px; align-items: baseline; } #ficha dt { font-size: clamp(8px, .82vw, 11px); letter-spacing: .2em; text-transform: uppercase; opacity: .72; } #ficha dd { margin: 0; font: italic 900 clamp(12px, 1.35vw, 18px)/1 var(--f); text-align: right; } #ficha dd small { font: 600 .62em/1 var(--f); letter-spacing: .12em; opacity: .7; margin-left: 3px; }
+  #ficha .fbar { margin-top: clamp(8px, 1vw, 13px); display: grid; gap: clamp(5px, .6vw, 8px); } #ficha .fbar div { display: grid; grid-template-columns: clamp(64px, 7.4vw, 96px) 1fr; align-items: center; gap: 8px; font-size: clamp(8px, .78vw, 10px); letter-spacing: .18em; text-transform: uppercase; opacity: .9; } #ficha .fbar i { display: block; height: 5px; background: rgba(255,255,255,.14); transform: skewX(-24deg); } #ficha .fbar i b { display: block; height: 100%; background: var(--y); transition: width .35s ease; }
+  @media (max-height: 430px) { #ficha { top: 46%; padding: 8px 12px; } #ficha .fbar { display: none; } }
   #garagem .so-imp { display: none; } .imp #garagem .so-imp { display: block; } .imp #garagem .pin { display: none; }
   #garagem .sel button { color: var(--y); font-size: 16px; padding: 12px 15px; }
   #garagem .pin { display: flex; align-items: center; gap: 10px; background: rgba(8,9,11,.82); border-left: 4px solid var(--y); padding: 8px 12px; } #garagem .pin b { font: italic 900 11px/1 var(--f); letter-spacing: .08em; text-transform: uppercase; } #gCores { display: flex; gap: 7px; } #garagem #gCores button { width: 26px; height: 26px; border: 2px solid rgba(255,255,255,.55); padding: 0; }
@@ -149,6 +155,7 @@
     <div class="oBar"><button id="ofVoltar">← Voltar</button><div id="ofOpts"></div><button id="ofReset">Restaurar</button><button id="ofAplicar">Aplicar</button></div>
   </div>
   <div id="card"><div id="cMarca"></div><div id="cNome"></div><div id="cSpec"></div></div>
+  <div id="ficha"><h4 id="fMarca"></h4><h3 id="fNome"></h3><dl id="fDados"></dl><div class="fbar" id="fBar"></div></div>
   <div id="garagem">
     <button id="gVoltar">◀ Voltar</button>
     <div class="sel"><button id="gPrev" aria-label="Carro anterior">◀</button><div><b id="gNome"></b><small id="gPos"></small></div><button id="gNext" aria-label="Próximo carro">▶</button></div>

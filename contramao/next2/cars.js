@@ -1,23 +1,6 @@
 // Carregador genérico de carros em GLB. Lê cars.json, normaliza o modelo (escala, chão, centro),
 // encontra as rodas pelos nomes dos nós e monta um pivô por roda para esterço, giro e suspensão.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-
-// Conserto dos modelos do pacote "carros-novos" (cars.json: "repair": true). Eles chegam com três defeitos de fabricação:
-// faces viradas para dentro (a carroceria parecia vazada), rodas deitadas (cilindro com o eixo para cima) e nenhuma normal (sombreado em blocos).
-const PRESET = { vidro: { color: 0x0a0f15, metalness: 0, roughness: .04, transparent: true, opacity: .62, envMapIntensity: 1.8 }, cromo: { color: 0xd9dde2, metalness: 1, roughness: .1, envMapIntensity: 1.5 }, aro: { color: 0xb9bec6, metalness: .95, roughness: .22, envMapIntensity: 1.4 },
-  pneu: { color: 0x0b0b0c, metalness: 0, roughness: .94, envMapIntensity: .2 }, carbono: { color: 0x121316, metalness: .3, roughness: .42, clearcoat: 1, clearcoatRoughness: .15 }, preto: { color: 0x0a0a0c, metalness: .1, roughness: .62 },
-  farol: { color: 0xfff4d6, metalness: 0, roughness: .12, emissive: 0xfff0c8, emissiveIntensity: .9 }, lanterna: { color: 0x8c0a10, metalness: 0, roughness: .2, emissive: 0xd00a14, emissiveIntensity: .7, clearcoat: 1 }, banco: { color: 0x1b1b20, metalness: 0, roughness: .9 }, pinca: { color: 0xc8121c, metalness: .3, roughness: .4 } };
-function repair(src) { const mats = {}, cantos = {}, A = new THREE.Vector3(), B = new THREE.Vector3(), Cc = new THREE.Vector3(), bx = new THREE.Box3();
-  src.traverse((x) => { if (!x.isMesh) return; const g = x.geometry, p = g.attributes.position, ix = g.index; if (!ix) return;
-    let vol = 0; for (let t = 0; t < ix.count; t += 3) { A.fromBufferAttribute(p, ix.getX(t)); B.fromBufferAttribute(p, ix.getX(t + 1)); Cc.fromBufferAttribute(p, ix.getX(t + 2)); vol += A.dot(B.cross(Cc)); }
-    if (vol < 0) { const a = ix.array; for (let t = 0; t < a.length; t += 3) { const k = a[t + 1]; a[t + 1] = a[t + 2]; a[t + 2] = k; } ix.needsUpdate = true; }
-    const m = /^(roda|aro|raio|cubo|pinca)_(FL|FR|RL|RR)/.exec(x.name); if (m) (cantos[m[2]] = cantos[m[2]] || []).push(x); });
-  for (const k in cantos) { const pneu = cantos[k].find((x) => x.name.startsWith('roda_')); if (!pneu) continue; pneu.geometry.computeBoundingBox(); const c = pneu.geometry.boundingBox.getCenter(new THREE.Vector3()), sz = pneu.geometry.boundingBox.getSize(new THREE.Vector3());
-    if (sz.y < sz.x * .7) for (const x of cantos[k]) x.geometry.translate(-c.x, -c.y, -c.z).rotateX(Math.PI / 2).translate(c.x, c.y, c.z); }
-  src.traverse((x) => { if (!x.isMesh) return; x.geometry.deleteAttribute('normal'); x.geometry = toCreasedNormals(x.geometry, x.name === 'carroceria' ? .75 : .5); const n = x.material.name, pr = PRESET[n]; if (pr) { x.material = mats[n] || (mats[n] = Object.assign(new THREE.MeshPhysicalMaterial(pr), { name: n })); } }); }
-
-
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const WHEEL_RE = /wheel|tire|tyre|rim|roda/i;
 
@@ -28,7 +11,6 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   const reg = await loadRegistry(baseUrl), key = reg.cars[id] ? id : reg.default, d = reg.cars[key];
   const g = await gltfLoad(new URL(d.file, baseUrl).href), src = g.scene, car = new THREE.Group(), body = new THREE.Group(); car.add(body);
   // normalização: frente para -Z, comprimento real, pneus no chão, centro na origem
-  if (d.repair) repair(src);
   const fit = new THREE.Group(); fit.add(src); let autoLen = 0;
   if (d.auto) { // veículo importado: descobre sozinho qual eixo é a altura e qual é o comprimento
     src.updateMatrixWorld(true); const s0 = new THREE.Box3().setFromObject(src, true).getSize(new THREE.Vector3()), tilt = new THREE.Group(); fit.add(tilt); tilt.add(src);
@@ -41,7 +23,8 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   const c = box.getCenter(new THREE.Vector3()); if (len || d.recenter) fit.position.set(-c.x, -box.min.y, -c.z); fit.updateMatrixWorld(true);
   // materiais: pintura com verniz, o resto recebe o reflexo do ambiente
   const paint = new THREE.MeshPhysicalMaterial({ color: d.color || '#c8ccd0', metalness: .42, roughness: .22, clearcoat: 1, clearcoatRoughness: .025, envMapIntensity: 1.45 });
-  src.traverse((x) => { if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = true; const m = x.material; if ((d.paint || []).includes(m.name)) x.material = paint; else if (/tire|tyre|rubber|gum|pneu|borracha/i.test(m.name)) { m.roughness = .92; m.metalness = 0; m.envMapIntensity = .2; m.transparent = false; m.alphaTest = 0; } else if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.1; });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1016, metalness: 0, roughness: .04, transparent: true, opacity: .58, envMapIntensity: 1.8, name: 'vidro' }); // vidros que o arquivo trouxe opacos
+  src.traverse((x) => { if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = true; const m = x.material; if ((d.paint || []).includes(m.name)) x.material = paint; else if ((d.glass || []).includes(m.name)) x.material = glass; else if (/tire|tyre|rubber|gum|pneu|borracha/i.test(m.name)) { m.roughness = .92; m.metalness = 0; m.envMapIntensity = .2; m.transparent = false; m.alphaTest = 0; } else if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.1; });
   // rodas: nós indicados em cars.json, ou achados pelo nome; ficam os mais altos na hierarquia
   const pats = d.wheels, isWheel = (n) => pats ? pats.some((p) => n.name.includes(p)) : WHEEL_RE.test(n.name) && !/steer|volante/i.test(n.name);
   let nodes = []; src.traverse((x) => { if (isWheel(x)) { let p = x.parent, nested = false; while (p) { if (isWheel(p)) nested = true; p = p.parent; } if (!nested) nodes.push(x); } });
