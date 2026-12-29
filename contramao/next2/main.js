@@ -27,7 +27,7 @@ const QUAL = { // leve: celulares fracos. baixa e média: celulares comuns. alta
   media: { ao: true, nome: 'Média', base: 'media', scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125, beira: .6 },
   alta: { ao: true, nome: 'Alta', base: 'alta', scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200, beira: 1 },
   ultra: { ao: true, nome: 'Ultra', base: 'alta', scale: 3, aa: 4, sh: 4096, bloom: true, grass: 70000, lod: 120, veg: 1, far: 260, beira: 1 } };
-const opt = { q: qs.get('q') || store.get('q', TOUCH ? 'media' : 'alta'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
+const opt = { auto: !qs.get('q') && store.get('qauto', true), q: qs.get('q') || store.get('q', 'media'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
 if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
 const LOOKS = {
@@ -474,7 +474,7 @@ async function setupCar(id) {
 
   if (CAR) CAR.car.removeFromParent(); if (veh) { world.removeVehicleController(veh.vc); world.removeRigidBody(veh.body); }
   CAR = carCache.get(id); (state === 'play' ? scene : garage).add(CAR.car); store.set('carro', CAR.id);
-  veh = createVehicle(RAPIER, world, { ...startAt(IS_OPEN ? N - 170 : 8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak }); applyTune();
+  veh = createVehicle(RAPIER, world, { ...startAt(IS_OPEN ? N - 170 : 8), wheels: CAR.spec, radius: CAR.radius, mass: CAR.def.mass, peak: CAR.def.peak, vmax: CAR.def.vmax, grip: CAR.def.grip, drift: CAR.def.drift }); applyTune();
   for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
 }
 async function useCar(next) { if (carBusy) return; carBusy = true; $('gNome').textContent = 'Carregando…'; const inPlay = state === 'play', at = inPlay ? locate(veh.body.translation().x, veh.body.translation().z).i : 8;
@@ -689,7 +689,8 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   chips($('mPol'), [[0, 'Desligada'], [1, 'Fácil'], [2, 'Normal'], [3, 'Difícil']], AICFG.pol, (k) => { AICFG.pol = +k; store.set('aiPol', +k); refreshMenu(); });
   chips($('mCambio'), [['a', 'Automático'], ['m', 'Manual']], veh && veh.manual ? 'm' : 'a', (k) => { veh.manual = k === 'm'; refreshMenu(); });
   chips($('mHora'), Object.entries(LOOKS).map(([k, v]) => [k, v.name]), opt.hora, async (k) => { await setLook(k); refreshMenu(); });
-  chips($('mQual'), Object.entries(QUAL).map(([k, v]) => [k, v.nome]), opt.q, (k) => { opt.q = k; store.set('q', k); resize(); buildGrass(); refreshMenu(); });
+  chips($('mQual'), Object.entries(QUAL).map(([k, v]) => [k, v.nome]), opt.q, (k) => { opt.q = k; opt.auto = false; store.set('q', k); store.set('qauto', false); resize(); buildGrass(); refreshMenu(); }); /* escolher na mão trava: o automático só volta se for religado */
+  chips($('mAuto'), [['1', 'Ligado'], ['0', 'Desligado']], opt.auto ? '1' : '0', (k) => { opt.auto = k === '1'; store.set('qauto', opt.auto); AQ.falhou = {}; AQ.h.length = 0; refreshMenu(); });
   { const box = $('mFx'), draw = () => { box.innerHTML = ''; for (const k in FX_NOMES) { const b = document.createElement('button'); b.textContent = FX_NOMES[k]; if (FX[k]) b.className = 'on'; b.onclick = () => { FX[k] = !FX[k]; store.set('fx.' + k, FX[k]); draw(); }; box.appendChild(b); } }; draw(); }
   chips($('mBlur'), [[true, 'Ligado'], [false, 'Desligado']], opt.blur, (k) => { opt.blur = k; store.set('blur', k); refreshMenu(); });
   chips($('mCam'), [[0, 'Perto'], [1, 'Longe'], [2, 'Capô']], camMode, (k) => { camMode = k; store.set('cam', k); refreshMenu(); });
@@ -851,6 +852,13 @@ $('stats').style.display = opt.stats ? 'block' : 'none';
 const bodyTilt = { r: 0, p: 0 }; let last = performance.now(), acc = 0, fN = 0, fT = 0, ms = 0, lastV = 0; const PV = new THREE.Vector3();
 // telemetria: tempos de quadro dos últimos 30 s de jogo. Média = quadros/tempo; 1% baixo = fps médio do 1% de quadros mais lentos.
 const perf = { buf: new Float32Array(3600), i: 0, n: 0, avg: 0, low: 0, sec: 0, reset() { this.i = this.n = 0; this.avg = this.low = this.sec = 0; } };
+// Qualidade automática: média de 3 s abaixo de 45 fps desce um degrau e avisa; 10 s seguidos acima de 58 sobe um (até Alta; Ultra só na mão).
+// Um degrau que já derrubou o fps nesta sessão não é tentado de novo, senão o jogo ficaria subindo e descendo.
+const AQ = { h: [], bom: 0, espera: 14, falhou: {}, ordem: ['leve', 'baixa', 'media', 'alta'] };
+function autoQ(fps) { if (!opt.auto || state !== 'play' || document.hidden) { AQ.h.length = 0; AQ.bom = 0; return; } if (AQ.espera > 0) { AQ.espera--; return; } AQ.h.push(fps); if (AQ.h.length > 3) AQ.h.shift(); AQ.bom = fps > 58 ? AQ.bom + 1 : 0;
+  const i = AQ.ordem.indexOf(opt.q), med = AQ.h.reduce((a, b) => a + b, 0) / AQ.h.length; let k = null;
+  if (AQ.h.length === 3 && med < 45 && i > 0) { AQ.falhou[opt.q] = 1; k = AQ.ordem[i - 1]; } else if (AQ.bom >= 10 && i >= 0 && i < AQ.ordem.length - 1 && !AQ.falhou[AQ.ordem[i + 1]]) k = AQ.ordem[i + 1];
+  if (k) { const desceu = AQ.ordem.indexOf(k) < i; opt.q = k; store.set('q', k); AQ.h.length = 0; AQ.bom = 0; AQ.espera = 6; resize(); buildGrass(); toast('Qualidade ajustada para ' + QUAL[k].nome + (desceu ? ' para manter o jogo liso' : ''), 3); if ($('menu').classList.contains('open')) refreshMenu(); } }
 function perfCalc() { const P = perf; if (!P.n) return; let T = 0, k = 0; const a = []; for (let j = 0; j < P.n && T < 30; j++) { const v = P.buf[(P.i - 1 - j + P.buf.length) % P.buf.length]; T += v; a.push(v); k++; } a.sort((x, y) => y - x); const w = Math.max(1, Math.round(k * .01)); let s = 0; for (let j = 0; j < w; j++) s += a[j]; P.avg = k / T; P.low = w / s; P.sec = T; }
 // horizonte de Brasília: duas faixas de silhueta em volta da câmera (linha de árvores e prédios baixos a 1,4 km, chapada a 2,9 km). A neblina do passe final dá a perspectiva aérea.
 HORIZ = IS_OPEN ? (() => { const G = new THREE.Group(), col = { value: new THREE.Vector3(.3, .3, .3) }, mk = (R, H, kind) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uC: col, uH: { value: H }, uK: { value: kind } },
@@ -902,7 +910,7 @@ function frame(now) {
   $('nosFill').style.transform = 'scaleX(' + veh.nos.toFixed(3) + ')'; $('nos').classList.toggle('on', veh.boost); chama(CAR.car, CAR.dim.z * .5, veh.boost);
   $('spd').textContent = Math.round(veh.speed * 3.6); $('gear').textContent = veh.reverse ? 'R' : veh.speed < .5 && !inp.gas ? 'N' : (veh.manual ? 'M' : 'D') + veh.gear; $('agulha').style.transform = 'rotate(' + (-135 + clamp(veh.rpm / 8000, 0, 1) * 250).toFixed(1) + 'deg)';
   if (!paused && dtReal > 0 && dtReal < 2) { const P = perf; P.buf[P.i] = dtReal; P.i = (P.i + 1) % P.buf.length; if (P.n < P.buf.length) P.n++; }
-  ms += performance.now() - t0; fN++; fT += paused ? dt : Math.min(2, dtReal); /* tempo real: o dt da física é limitado a 0,1 s e escondia quedas abaixo de 10 fps */ if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; perfCalc(); if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps agora · média ${perf.avg.toFixed(0)} · 1% baixo ${perf.low.toFixed(0)} (últimos ${perf.sec.toFixed(0)} s)\n${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
+  ms += performance.now() - t0; fN++; fT += paused ? dt : Math.min(2, dtReal); /* tempo real: o dt da física é limitado a 0,1 s e escondia quedas abaixo de 10 fps */ if (fT >= 1) { const fps = fN / fT, r = renderer.info.render; perfCalc(); if (!paused) autoQ(fps); if (opt.stats) $('stats').textContent = `${fps.toFixed(0)} fps agora · média ${perf.avg.toFixed(0)} · 1% baixo ${perf.low.toFixed(0)} (últimos ${perf.sec.toFixed(0)} s)\n${(ms / fN).toFixed(1)} ms de CPU por quadro\n${r.calls} draw calls · ${(r.triangles / 1000).toFixed(0)} mil triângulos\nqualidade ${opt.q} · ${renderer.domElement.width}x${renderer.domElement.height} · MSAA ${QUAL[opt.q].aa}x\n${stats.inst} instâncias · ${QUAL[opt.q].grass} tufos de grama · WebGPU ${'gpu' in navigator ? 'disponível' : 'indisponível'}`; window.__next.fps = fps; window.__next.info = { calls: r.calls, tris: r.triangles }; fN = 0; fT = 0; ms = 0; }
 }
 // ---- minimapa: traçado (e ruas, na cidade) desenhado uma vez; por quadro só os pontos do jogador, rivais e polícia
 const gps = { rt: null, here: null };

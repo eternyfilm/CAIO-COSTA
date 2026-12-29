@@ -24,7 +24,9 @@ export function createVehicle(R, world, o) {
     vc.setWheelFrictionSlip(i, w.front ? 1.32 : 1.42); vc.setWheelSideFrictionStiffness(i, 1);
   });
   const peak = o.peak || 520; // N·m
-  return { R, world, body, col, vc, mass, rw, peak, wheels: o.wheels, sag, rest: REST, tune: { ...PROFILES.sport }, driftT: 0, nos: .5, boost: false, gear: 1, rpm: IDLE, shiftT: 0, steer: 0, speed: 0, slip: 0, stopT: 0, reverse: false, spin: [0, 0, 0, 0], susp: [0, 0, 0, 0], contact: [true, true, true, true] };
+  // ficha do carro: velocidade máxima (m/s), aderência relativa (0,95 = neutro) e facilidade de drift (0,5 = neutro: acima disso a traseira solta mais)
+  const vmax = o.vmax ? o.vmax / 3.6 : 0, gripK = o.grip ? clamp(o.grip / .95, .8, 1.08) : 1, driftK = o.drift !== undefined ? clamp(1 - (o.drift - .5) * .14, .9, 1.07) : 1;
+  return { R, world, body, col, vc, mass, rw, peak, vmax, gripK, driftK, wheels: o.wheels, sag, rest: REST, tune: { ...PROFILES.sport }, driftT: 0, nos: .5, boost: false, gear: 1, rpm: IDLE, shiftT: 0, steer: 0, speed: 0, slip: 0, stopT: 0, reverse: false, spin: [0, 0, 0, 0], susp: [0, 0, 0, 0], contact: [true, true, true, true] };
 }
 
 // inp: { steer (+ = esquerda), gas 0..1, brake 0..1, hb, drift }
@@ -59,6 +61,7 @@ export function stepVehicle(c, inp, dt) {
   // assistência: amortece a guinada quando o ângulo passa do limite (evita o rodopio) e ajuda o carro a assentar ao soltar o volante
   if (P.drift > 0 && sp > 5) { const w = body.angvel(), lim = .64, over = clamp((aS - lim * .75) / (lim * .25), 0, 1), settle = !inp.steer && !inp.hb ? .5 : 0;
     body.applyTorqueImpulse({ x: 0, y: -w.y * 2650 * (over * 6 + settle) * P.drift * dt, z: 0 }, true); }
+  if (c.vmax && u > c.vmax * (c.boost ? 1.3 : 1) && drive > 0) drive = 0; /* velocidade máxima da ficha do carro; com nitro, 30% acima */
   if ((brake > 0 || inp.hb) && !c.reverse) drive = 0; /* freio de mão puxado também corta o motor: antes dava para segurar o acelerador e deslizar para sempre */ /* com força de motor na roda o freio dela é ignorado: freando, o motor sai de cena e as quatro rodas freiam */
   const bF = brake * c.mass * 9.81 * 1.6, hb = inp.hb ? 1 : 0;
   for (let i = 0; i < 4; i++) {
@@ -67,13 +70,13 @@ export function stepVehicle(c, inp, dt) {
     vc.setWheelEngineForce(i, front ? 0 : -drive / 2); // tração traseira
     vc.setWheelBrake(i, (front ? bF * .43 : bF * .25) * dt + (!front && hb ? 60 : 0));
     // drift: a traseira perde aderência lateral com o freio de mão ou com o modo ligado
-    vc.setWheelFrictionSlip(i, front ? P.gripF : hb ? P.gripR * .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR);
+    vc.setWheelFrictionSlip(i, c.gripK * (front ? P.gripF : c.driftK * (hb ? P.gripR * .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR)));
   }
   // arrasto e apoio aerodinâmicos
   // Nitro: tanque de 0 a 1. Cheio dura 4 s (no drift gasta 60% mais rápido); enche devagar andando e bem mais rápido derrapando. Não funciona de ré nem parado.
   c.boost = !!inp.nitro && c.nos > 0 && !c.reverse && u > 3 && !(brake > 0) && !inp.hb;
   if (c.boost) c.nos = Math.max(0, c.nos - dt / 4 * (inDrift ? 1.6 : 1)); else c.nos = Math.min(1, c.nos + dt * (inDrift && sp > 12 ? .11 : sp > 11 ? .03 : 0));
-  body.resetForces(true); const k = .42 * sp; if (c.boost && sp < 100) { const f = c.mass * 6.5 * c.contact.filter(Boolean).length / 4; body.addForce({ x: fx * f, y: 0, z: fz * f }, true); } body.addForce({ x: -v.x * k, y: -sp * sp * .55, z: -v.z * k }, true);
+  body.resetForces(true); const k = .42 * sp; if (c.boost && sp < (c.vmax ? c.vmax * 1.3 : 100)) { const f = c.mass * 6.5 * c.contact.filter(Boolean).length / 4; body.addForce({ x: fx * f, y: 0, z: fz * f }, true); } body.addForce({ x: -v.x * k, y: -sp * sp * .55, z: -v.z * k }, true);
   // Freio que continua freando em curva. O pneu só tem uma aderência para dividir entre virar e frear: com o volante virado, o freio da roda caía para 0,8 g
   // (100 km/h parava em 47 m em vez de 20). Esta parcela age no carro inteiro, contra o movimento, e cresce com o volante; em linha reta é pequena.
   // O freio de mão ganha a sua também: antes ele só soltava a traseira e o carro seguia deslizando sem perder velocidade.
