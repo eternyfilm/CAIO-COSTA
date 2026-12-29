@@ -74,13 +74,14 @@ export function stepVehicle(c, inp, dt) {
   }
   // arrasto e apoio aerodinâmicos
   // Nitro: tanque de 0 a 1. Cheio dura 4 s (no drift gasta 60% mais rápido); enche devagar andando e bem mais rápido derrapando. Não funciona de ré nem parado.
-  c.boost = !!inp.nitro && c.nos > 0 && !c.reverse && u > 3 && !(brake > 0) && !inp.hb;
+  if (c.nos <= 0) c.nosTrava = true; else if (c.nos >= .3) c.nosTrava = false; /* esvaziou: só volta a funcionar com 30% do tanque */
+  c.boost = !!inp.nitro && c.nos > 0 && !c.nosTrava && !c.reverse && u > 3 && !(brake > 0) && !inp.hb;
   if (c.boost) c.nos = Math.max(0, c.nos - dt / 4 * (inDrift ? 1.6 : 1)); else c.nos = Math.min(1, c.nos + dt * (inDrift && sp > 12 ? .11 : sp > 11 ? .03 : 0));
   body.resetForces(true); const k = .42 * sp; if (c.boost && sp < (c.vmax ? c.vmax * 1.3 : 100)) { const f = c.mass * 6.5 * c.contact.filter(Boolean).length / 4; body.addForce({ x: fx * f, y: 0, z: fz * f }, true); } body.addForce({ x: -v.x * k, y: -sp * sp * .55, z: -v.z * k }, true);
   // Freio que continua freando em curva. O pneu só tem uma aderência para dividir entre virar e frear: com o volante virado, o freio da roda caía para 0,8 g
   // (100 km/h parava em 47 m em vez de 20). Esta parcela age no carro inteiro, contra o movimento, e cresce com o volante; em linha reta é pequena.
   // O freio de mão ganha a sua também: antes ele só soltava a traseira e o carro seguia deslizando sem perder velocidade.
-  { const chao = (c.contact[0] + c.contact[1] + c.contact[2] + c.contact[3]) / 4, st = clamp(Math.abs(c.steer) / .12, 0, 1), g = (brake > 0 && !c.reverse ? brake * (.3 + .85 * st) : 0) + (inp.hb ? .5 : 0);
+  { const chao = (c.contact[0] + c.contact[1] + c.contact[2] + c.contact[3]) / 4, st = clamp(Math.abs(c.steer) / .12, 0, 1), g = (brake > 0 && !c.reverse ? brake * (.5 + .55 * st + Math.min(.3, sp / 70 * .3)) : 0) /* freio forte em linha reta, como nos jogos de corrida arcade: medido em 3 g com .8 de base (parede); com .5 fica perto de 2,5 g, e mais em alta velocidade */ + (inp.hb ? .5 : 0);
     if (g > 0 && sp > .8) { const f = c.mass * 9.81 * g * chao * Math.min(1, sp / 3) / sp; body.addForce({ x: -v.x * f, y: 0, z: -v.z * f }, true); } }
   // drift assistido: de lado os pneus freiam o carro; um empurrão na direção do movimento mantém a velocidade enquanto houver gás
   if (inDrift && P.drift > 0 && gas > 0 && !inp.hb && sp > 6 && sp < 45 && !c.reverse) { const f = c.mass * 7.5 * P.drift * gas * clamp((aS - .15) / .25, 0, 1) / sp; body.addForce({ x: v.x * f, y: 0, z: v.z * f }, true); }

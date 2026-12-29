@@ -13,9 +13,9 @@ const DISCO = new THREE.MeshStandardMaterial({ color: 0x8d9197, metalness: .9, r
 // caixa de roda e assoalho: cascas pretas foscas por dentro da lataria, para não se ver o vazio do carro pelo vão da roda nem por baixo
 const FORRO = new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 1, metalness: 0, side: THREE.DoubleSide, name: 'forro' });
 function forro(body, spec) { const add = (g, x, y, z) => { const m = new THREE.Mesh(g, FORRO); m.position.set(x, y, z); m.name = 'forro'; m.raycast = () => {}; m.userData.proxy = true; body.add(m); return m; };
-  for (const s of spec) { const R = s.radius + .03, sx = Math.sign(s.x) || 1, ax = Math.abs(s.x), L = .4, cx = sx * (ax + .08 - L / 2);
+  for (const s of spec) { const R = s.radius + .02, sx = Math.sign(s.x) || 1, ax = Math.abs(s.x), L = .36, E = -.03, cx = sx * (ax + E - L / 2); /* a borda de fora fica para dentro do centro da roda: em arco justo ela atravessava o para-lama */
     add(new THREE.CylinderGeometry(R, R, L, 28, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), cx, s.radius, s.z); /* meia cana por cima do pneu */
-    add(new THREE.CircleGeometry(R, 28, 0, Math.PI).rotateY(Math.PI / 2), sx * (ax + .08 - L), s.radius, s.z); /* fundo da caixa, do lado de dentro */ }
+    add(new THREE.CircleGeometry(R, 28, 0, Math.PI).rotateY(Math.PI / 2), sx * (ax + E - L), s.radius, s.z); /* fundo da caixa, do lado de dentro */ }
   const f = spec.filter((s) => s.front), r = spec.filter((s) => !s.front), zf = f[0].z, zr = r[0].z, ax = Math.min(...spec.map((s) => Math.abs(s.x))), Rm = Math.max(...spec.map((s) => s.radius)), y = .17;
   add(new THREE.PlaneGeometry(2 * (ax - .3), (zr - zf) + 2 * Rm + .5).rotateX(-Math.PI / 2), 0, y, (zf + zr) / 2); /* assoalho central, entre as caixas */
   const lz = (zr - zf) - 2 * Rm - .12; if (lz > .2) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(.4, lz).rotateX(-Math.PI / 2), sx * (ax - .1), y, (zf + zr) / 2); /* laterais, entre os eixos */ }
@@ -37,6 +37,26 @@ function cabine(body, spec, f, dim) { const M = matInt(), zf = spec.find((s) => 
   add(fofo(.2, .2, 1.05, .14), M.plast, 0, .3, z - .18); add(new THREE.CylinderGeometry(.02, .024, .1, 8), M.metal, 0, .44, z - .28); add(new THREE.SphereGeometry(.034, 12, 8), M.couro, 0, .5, z - .28); /* console, alavanca e manopla */
   add(new THREE.BoxGeometry(1.36, .62, .06), M.plast, 0, .5, z + .56, .12); /* parede atrás dos bancos */
   body.add(G); }
+// Acabamento por zona. Vários modelos trazem uma cor só (cinza claro, sem textura) para tudo o que não é lataria: bancos, painel, miolo do farol.
+// Aqui cada peça clara e sem textura ganha material conforme o lugar onde fica: cabine (couro nos bancos, plástico fosco no resto), farol e lanterna (refletor cromado).
+// A lente do farol é separada do vidro das janelas, para a película da oficina escurecer só as janelas.
+const ZM = new Map(); function zmat(base, zona, uv) { const k = zona + (uv ? 'u' : '') + base.uuid; let m = ZM.get(k); if (m) return m;
+  if (zona === 'banco') { m = new THREE.MeshPhysicalMaterial({ color: 0x1c1b1a, roughness: .52, metalness: 0, sheen: .5, sheenRoughness: .5, sheenColor: new THREE.Color(0x504a44), envMapIntensity: .55 }); if (uv) { m.normalMap = couro(); m.normalScale = new THREE.Vector2(.5, .5); } }
+  else if (zona === 'plastico') m = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: .82, metalness: 0, envMapIntensity: .32 });
+  else if (zona === 'refletor') m = new THREE.MeshStandardMaterial({ color: 0xe4e8ee, roughness: .14, metalness: 1, envMapIntensity: 1.6 });
+  else m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .03, metalness: 0, transparent: true, opacity: .16, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.9, depthWrite: false });
+  m.name = zona + '_' + (base.name || ''); m.userData.zona = zona; ZM.set(k, m); return m; }
+function acabamento(fit, spec, d, paint, glass) { const zf = spec.find((s) => s.front).z, zr = spec.find((s) => !s.front).z, all = new THREE.Box3().setFromObject(fit, true), teto = all.max.y, B = new THREE.Box3(), C = new THREE.Vector3(), S = new THREE.Vector3(), vid = d.vidros || [], n = { banco: 0, plastico: 0, refletor: 0, lente: 0 };
+  fit.traverse((x) => { if (!x.isMesh) return; const m = x.material; if (!m || m === paint) return; B.setFromObject(x, true); if (B.isEmpty()) return; B.getCenter(C); B.getSize(S);
+    const ponta = C.z < zf - .05 || C.z > zr + .3, baixo = B.max.y < teto * .74;
+    if (m === glass || vid.includes(m.name) || (m.transparent && m.opacity < .9 && /glass|vidro|window/i.test(m.name || ''))) { if (ponta && baixo && S.z < 1.2) { x.material = zmat(m, 'lente'); x.userData.lente = true; n.lente++; } return; }
+    if (m.map || m.emissiveMap || m.transparent || (m.metalness ?? 0) > .5 || (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > .05)) return; const c = m.color; if (!c || c.r * .3 + c.g * .59 + c.b * .11 < .2 || Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > .12) return; // só o cinza ou branco sem textura
+    const solto = (d.cinza || []).includes(m.name); /* material único do modelo para tudo o que não é lataria: o que não for farol vira plástico escuro */
+    const dentro = solto && !(ponta && baixo && B.min.y > .3 && S.z < 1.1) ? true : Math.abs(C.x) < all.max.x * .82 && B.min.z > zf + .15 && B.max.z < zr + .75 && B.min.y > .12 && B.max.y < teto - .015 && S.z < 2.3;
+    if (dentro) { const banco = S.y > .38 && S.x < .8 && S.z < 1 && C.y > .38 && C.z > zf + (zr - zf) * .3; const z = banco ? 'banco' : 'plastico'; x.material = zmat(m, z, !!x.geometry.attributes.uv); n[z]++; }
+    else if (ponta && baixo && B.min.y > .3 && S.z < 1.1) { x.material = zmat(m, 'refletor'); n.refletor++; }
+    else (n.resto = n.resto || []).push([x.name.slice(0, 24), m.name, +B.min.x.toFixed(2), +B.max.x.toFixed(2), +B.min.y.toFixed(2), +B.max.y.toFixed(2), +B.min.z.toFixed(2), +B.max.z.toFixed(2)]); });
+  n.ref = [+zf.toFixed(2), +zr.toFixed(2), +teto.toFixed(2), +all.max.x.toFixed(2)]; return n; }
 function freios(nodes, k, pivot, spin, R, x) { const tag = (t) => nodes.some((n) => new RegExp('^WHEEL_.._' + t).test(n.name)); if (!tag('RIM') && !tag('TIRE')) return; const fora = Math.sign(x) || 1, rd = R * .6;
   if (!tag('DISC')) { const g = new THREE.CylinderGeometry(rd, rd, .028, 40); g.rotateZ(Math.PI / 2); const m = new THREE.Mesh(g, DISCO); m.name = 'WHEEL_' + k + '_DISC_gen'; const miolo = new THREE.Mesh(new THREE.CylinderGeometry(rd * .42, rd * .42, .07, 24).rotateZ(Math.PI / 2), DISCO); miolo.position.x = fora * .02; miolo.name = m.name + '_miolo'; spin.add(m, miolo); }
   if (!tag('CAL')) { const a0 = -.55, a1 = .55, s = new THREE.Shape(); s.absarc(0, 0, rd * 1.1, a0, a1, false); s.absarc(0, 0, rd * .6, a1, a0, true); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: .085, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 2, curveSegments: 14 }); g.translate(0, 0, -.0425); g.rotateY(Math.PI / 2); /* a forma fica no plano da roda, espessura ao longo do eixo */
@@ -65,12 +85,17 @@ export async function loadCar(gltfLoad, baseUrl, id) {
   src.traverse((x) => { if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = true; const m = x.material; if ((d.paint || []).includes(m.name)) x.material = paint; else if ((d.glass || []).includes(m.name)) x.material = glass; else if (/seat|leather|couro|banco|assento|sitz/i.test(m.name)) { m.metalness = 0; m.roughness = .46; m.envMapIntensity = .7; if (!m.normalMap && x.geometry.attributes.uv) { m.normalMap = couro(); m.normalScale = new THREE.Vector2(.45, .45); } m.needsUpdate = true; } /* banco: couro, com brilho baixo e grão */
     else if (/interior|dash|painel|plasti|trim|carpet|tapete|console|blkplastic/i.test(m.name) && !/glass|vidro|light/i.test(m.name)) { m.metalness = 0; m.roughness = Math.max(m.roughness ?? .8, .78); m.envMapIntensity = .35; } /* plástico de painel e porta: fosco */
     else if (/tire|tyre|rubber|gum|pneu|borracha/i.test(m.name)) { m.roughness = .92; m.metalness = 0; m.envMapIntensity = .2; m.transparent = false; m.alphaTest = 0; } else if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.1; });
+  { const BOR = new Map(); src.traverse((x) => { if (!x.isMesh) return; let pneu = false; for (let p = x; p; p = p.parent) if (/^WHEEL_.._TIRE/.test(p.name || '')) pneu = true; if (!pneu) return; const m = x.material, c = m.color; if (m.map || !c || c.r * .3 + c.g * .59 + c.b * .11 < .12) return; // pneu que o modelo traz claro e sem textura vira borracha
+      let b = BOR.get(m.uuid); if (!b) { b = m.clone(); b.color.set(0x0d0d0e); b.roughness = .92; b.metalness = 0; b.envMapIntensity = .2; BOR.set(m.uuid, b); } x.material = b; }); }
   // rodas: nós indicados em cars.json, ou achados pelo nome; ficam os mais altos na hierarquia
   const pats = d.wheels, isWheel = (n) => pats ? pats.some((p) => n.name.includes(p)) : WHEEL_RE.test(n.name) && !/steer|volante/i.test(n.name);
   let nodes = []; src.traverse((x) => { if (isWheel(x)) { let p = x.parent, nested = false; while (p) { if (isWheel(p)) nested = true; p = p.parent; } if (!nested) nodes.push(x); } });
   // agrupa por canto (frente/trás, esquerda/direita) usando a posição no mundo
   const P = new THREE.Vector3(), corners = new Map();
-  const group = (list) => { corners.clear(); for (const n of list) { const b = new THREE.Box3().setFromObject(n, true); if (b.isEmpty()) continue; b.getCenter(P); const k = (P.z < 0 ? 'F' : 'R') + (P.x < 0 ? 'L' : 'R'); if (!corners.has(k)) corners.set(k, { nodes: [], box: new THREE.Box3() }); const q = corners.get(k); q.nodes.push(n); q.box.union(b); } return corners.size === 4; };
+  const group = (list) => { corners.clear(); for (const n of list) { const b = new THREE.Box3().setFromObject(n, true); if (b.isEmpty()) continue; if (b.max.x - b.min.x > .62) continue; /* peça que atravessa o carro (eixo, barra) não é roda: fica na carroceria. Entrando na conta, o centro da roda ia parar no meio do carro */
+      b.getCenter(P); const k = (P.z < 0 ? 'F' : 'R') + (P.x < 0 ? 'L' : 'R'); if (!corners.has(k)) corners.set(k, { nodes: [], box: new THREE.Box3(), pneu: new THREE.Box3() }); const q = corners.get(k); q.nodes.push(n); q.box.union(b); if (/^WHEEL_.._TIRE/.test(n.name)) q.pneu.union(b); }
+    for (const q of corners.values()) if (!q.pneu.isEmpty()) q.box.copy(q.pneu); /* carro preparado: o centro e o raio saem só do pneu */
+    return corners.size === 4; };
   let found = group(nodes) ? 'nome' : '';
   if (!found && d.auto) { // sem nomes úteis: procura peças com cara de roda (redondas de lado, estreitas, encostadas no chão, nos cantos)
     const all = new THREE.Box3().setFromObject(fit, true), W = all.max.x - all.min.x, S3 = new THREE.Vector3(), cand = [];
@@ -90,10 +115,11 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     const all = new THREE.Box3().setFromObject(fit, true), W = all.max.x - all.min.x, Lz = all.max.z - all.min.z; spec.length = 0; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) spec.push({ x: sx * W * .41, z: sz * Lz * .3, front: sz < 0, radius: .33 }); found = ''; }
   body.add(d.auto ? fit.parent : fit);
   if (d.src && spec.length === 4) forro(body, spec);
+  const acab = d.src && spec.length === 4 ? acabamento(fit, spec, d, paint, glass) : null;
   const bb = new THREE.Box3().setFromObject(fit, true), dim = bb.getSize(new THREE.Vector3());
   if (d.cabine && spec.length === 4) cabine(body, spec, d.cabine, dim); // modelos sem interior ganham bancos, painel, volante e console // modelos que vêm ocos por baixo ganham caixa de roda e assoalho
   { // a sombra vem de duas caixas invisíveis em vez de redesenhar o carro inteiro (centenas de milhares de triângulos) na passada de sombra
     const pm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), mk = (w, h, l, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), pm); m.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + y, (bb.min.z + bb.max.z) / 2 + z); m.castShadow = true; m.userData.proxy = true; m.raycast = () => {}; body.add(m); };
     mk(dim.x * .9, dim.y * .42, dim.z * .97, dim.y * .4, 0); mk(dim.x * .74, dim.y * .4, dim.z * .46, dim.y * .78, dim.z * .05); }
-  return { wheelsBy: found, car, body, wheels, spec, paint, def: d, id: key, dim, radius: spec.length ? spec.reduce((a, s) => a + s.radius, 0) / spec.length : .34, ok: spec.length === 4 };
+  return { acab, wheelsBy: found, car, body, wheels, spec, paint, def: d, id: key, dim, radius: spec.length ? spec.reduce((a, s) => a + s.radius, 0) / spec.length : .34, ok: spec.length === 4 };
 }
