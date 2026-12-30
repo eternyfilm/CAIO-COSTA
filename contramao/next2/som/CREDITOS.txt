@@ -1,0 +1,20 @@
+COSTA RUN - CRÉDITOS DE ÁUDIO
+
+Gravações de motor usadas no jogo (pasta som/motor). Cada arquivo é um trecho recortado, normalizado e convertido para PCM 16 bits, 32 kHz, mono, a partir da gravação original indicada.
+Formato: arquivo: título — autor | link | licença
+
+altezza_lenta.wav: Toyota Altezza Lexus IS200 1G-FE from idle to accelerate to idle and turn off — qopsinonstudios | https://freesound.org/people/qopsinonstudios/sounds/768641/ | https://creativecommons.org/licenses/by/4.0/
+m3_carga_baixa.wav: BMWM3_01.wav — ikbenraar | https://freesound.org/people/ikbenraar/sounds/415276/ | https://creativecommons.org/licenses/by/4.0/
+m3_carga_media.wav: BMWM3_01.wav — ikbenraar | https://freesound.org/people/ikbenraar/sounds/415276/ | https://creativecommons.org/licenses/by/4.0/
+m3_carga_alta.wav: BMWM3_01.wav — ikbenraar | https://freesound.org/people/ikbenraar/sounds/415276/ | https://creativecommons.org/licenses/by/4.0/
+m3_solto_baixa.wav: BMWM3_01.wav — ikbenraar | https://freesound.org/people/ikbenraar/sounds/415276/ | https://creativecommons.org/licenses/by/4.0/
+m3_solto_media.wav: BMWM3_01.wav — ikbenraar | https://freesound.org/people/ikbenraar/sounds/415276/ | https://creativecommons.org/licenses/by/4.0/
+m3_solto_alta.wav: BMWM3_01.wav — ikbenraar | https://freesound.org/people/ikbenraar/sounds/415276/ | https://creativecommons.org/licenses/by/4.0/
+v8_baixa.wav: 1953 Studebaker Idle up to 6000rpm — lonemonk | https://freesound.org/people/lonemonk/sounds/238847/ | https://creativecommons.org/licenses/by/4.0/
+v8_media.wav: 1953 Studebaker Idle up to 6000rpm — lonemonk | https://freesound.org/people/lonemonk/sounds/238847/ | https://creativecommons.org/licenses/by/4.0/
+v8_alta.wav: 1953 Studebaker Idle up to 6000rpm — lonemonk | https://freesound.org/people/lonemonk/sounds/238847/ | https://creativecommons.org/licenses/by/4.0/
+i4_lenta.wav: 19_500_4062.wav — Chippy569 | https://freesound.org/people/Chippy569/sounds/162507/ | http://creativecommons.org/publicdomain/zero/1.0/
+i4_baixa.wav: 19_2500_4062.wav — Chippy569 | https://freesound.org/people/Chippy569/sounds/162510/ | http://creativecommons.org/publicdomain/zero/1.0/
+i4_alta.wav: Car Engine Contact Recording-Mini Cooper S 2019_Gear Shift.wav — TheLittleCrow | https://freesound.org/people/TheLittleCrow/sounds/669623/ | http://creativecommons.org/publicdomain/zero/1.0/
+
+Alterações: recorte de trechos em loop, normalização de volume, conversão de formato. No jogo o tom é alterado conforme a rotação e os trechos são misturados entre si.

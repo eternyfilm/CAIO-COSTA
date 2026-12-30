@@ -1,0 +1,28 @@
+FROTA DO TRÂNSITO - COMO ADICIONAR UM VEÍCULO REALISTA
+
+Os modelos low poly desta pasta (Kenney Car Kit, CC0) são provisórios: valem como
+modelo de longe. Para cada veículo de frota.json dá para indicar um modelo realista,
+que o jogo mostra quando o carro está a menos de "distanciaPerto" metros do jogador.
+A inteligência do trânsito e da polícia não muda: ela dirige o veículo, não o modelo.
+
+1. Copie o GLB para esta pasta (ex.: gol.glb).
+2. Em frota.json, no veículo desejado (ou num novo), preencha:
+
+   "perto": "gol.glb",          arquivo do modelo realista
+   "comprimento": 3.9,           comprimento real em metros (o jogo ajusta a escala)
+   "frente": "-z",               para onde aponta a frente no arquivo: "+z", "-z", "+x" ou "-x"
+   "pintura": "paint|carroceria" opcional: trecho do nome do material da lataria, para o jogo
+                                 sortear a cor; sem isso o carro mantém a cor do arquivo
+
+3. Para um veículo novo, acrescente uma linha com "id", "longe" (um dos low poly, usado
+   à distância), "peso" (chance no sorteio) e "tipo": carro, esportivo, pesado,
+   emergencia ou policia. A viatura é o veículo de tipo "policia".
+
+Rodas: o jogo gira os objetos cujo nome contém wheel, roda, tire, tyre ou pneu.
+Altura: o modelo é apoiado no chão pelo ponto mais baixo.
+Peso: até cerca de 15 mil triângulos e texturas de 1024 px por veículo de trânsito.
+
+ATUALIZAÇÃO: frota realista
+- Ka_2016 (Ford Ka 2016, tonielpro520, Sketchfab, CC BY 4.0), M4_F82 (BMW M4 F82, 3D Cars Studio, Sketchfab, CC BY 4.0) e Patrulha_CR07 (viatura fictícia adaptada do M4). Cada um tem o arquivo detalhado e o "_longe".
+- Em frota.json, "kenney": true marca os modelos provisórios; "pesoRealista" define a proporção no perfil Realista; "alturaFarol" e "alturaLanterna" são frações da altura do carro.
+- O menu tem Frota: Realista (só modelos realistas) ou Completa (inclui os provisórios: ônibus, caminhões, táxi, ambulância).

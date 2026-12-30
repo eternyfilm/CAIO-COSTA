@@ -1,0 +1,888 @@
+{
+  "_leia": "Para adicionar um carro: coloque o GLB em next2/cars/ (ou aponte o caminho), copie um bloco abaixo e ajuste. Abra com ?car=<id>. Campos opcionais: length (comprimento real em metros, o modelo é escalado para ele), yaw (graus, se a frente do modelo não aponta para -Z), wheels (trechos de nome que identificam os nós das rodas; se omitido, o carregador procura wheel/tire/tyre/rim/roda), wheelsNot (trechos de nome de peças que ficam paradas dentro da roda, como pinças de freio), paint (nomes de materiais da pintura), color (cor aplicada à pintura), mass, peak (torque de pico em N·m), credit, plate (altura da placa como fração da altura do carro: rear e front; false para não pôr), e os dados do cartão da tela inicial: brand, name, year, cv, drive. Ficha da garagem: nm (torque), t100 (0 a 100 em s), vmax ou top (km/h), motor. Física por carro: vmax, grip, drift. glass: materiais que viram vidro escuro transparente. vidros: materiais que a oficina trata como vidro (película) sem trocar o material. cabine: carro sem interior no arquivo ganha interior genérico; o número é a posição do banco no entre-eixos (0 frente, 1 trás).",
+  "default": "m4",
+  "cars": {
+    "m4": {
+      "brand": "BMW",
+      "name": "M4 F82",
+      "year": 2014,
+      "cv": 431,
+      "drive": "RWD",
+      "file": "cars/m4.glb",
+      "length": 4.67,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "body_001"
+      ],
+      "color": "#aeb1b5",
+      "mass": 1570,
+      "peak": 550,
+      "credit": "BMW M4 F82: 3D Cars Studio (Sketchfab), CC BY 4.0",
+      "plate": {
+        "rear": 0.47,
+        "front": 0.31
+      },
+      "cyl": 6,
+      "nm": 550,
+      "t100": 4.1,
+      "top": 250,
+      "motor": "3.0 biturbo 6 em linha"
+    },
+    "veyron": {
+      "brand": "Bugatti",
+      "name": "Veyron 16.4",
+      "year": 2005,
+      "cv": 1001,
+      "file": "cars/veyron.glb",
+      "length": 4.46,
+      "yaw": 90,
+      "wheels": [
+        "Tyre"
+      ],
+      "wheelsNot": [
+        "Break"
+      ],
+      "paint": [
+        "Primary_Paint"
+      ],
+      "color": "#1c2f55",
+      "mass": 1890,
+      "peak": 1250,
+      "credit": "Bugatti Veyron: Abdul.Hannan (Sketchfab), CC BY 4.0",
+      "plate": {
+        "rear": 0.3,
+        "front": false
+      },
+      "cyl": 16,
+      "voz": 8,
+      "nm": 1250,
+      "t100": 2.5,
+      "top": 407,
+      "motor": "8.0 quadriturbo W16"
+    },
+    "supra": {
+      "name": "Supra MK4",
+      "file": "../models/supra.glb",
+      "wheels": [
+        "WHEEL_"
+      ],
+      "spin": "SPIN_",
+      "paint": [
+        "PAINTMAIN"
+      ],
+      "color": "#aeb1b5",
+      "mass": 1450,
+      "peak": 520,
+      "credit": "Supra: TRINIKZ (Sketchfab), CC BY-NC 4.0",
+      "brand": "Toyota",
+      "year": 1998,
+      "cv": 530,
+      "drive": "RWD",
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "cyl": 6
+    },
+    "ka": {
+      "brand": "Ford",
+      "name": "Ka 2016",
+      "year": 2016,
+      "cv": 85,
+      "file": "cars/ka.glb",
+      "length": 3.89,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Carro_Pintura"
+      ],
+      "color": "#c1121f",
+      "mass": 1010,
+      "peak": 160,
+      "credit": "Ford Ka: tonielpro520 (Sketchfab), CC BY 4.0",
+      "plate": {
+        "rear": 0.36,
+        "front": 0.22
+      },
+      "cyl": 3
+    },
+    "mclaren": {
+      "brand": "McLaren",
+      "name": "MP4-12C",
+      "year": 2011,
+      "cv": 600,
+      "cyl": 8,
+      "drive": "RWD",
+      "file": "cars/mclaren.glb",
+      "length": 4.51,
+      "yaw": 180,
+      "wheels": [
+        "mycar-wheelFt",
+        "mycar-wheelBk"
+      ],
+      "paint": [
+        "Paint.001"
+      ],
+      "color": "#d9772b",
+      "mass": 1434,
+      "peak": 820,
+      "plate": {
+        "rear": 0.3,
+        "front": false
+      },
+      "credit": "McLaren MP4-12C: COOL601 (Sketchfab), CC BY 4.0",
+      "nm": 600,
+      "t100": 3.1,
+      "top": 330,
+      "motor": "3.8 biturbo V8"
+    },
+    "p991": {
+      "brand": "Porsche",
+      "name": "911 GT3 RS (991)",
+      "year": 2016,
+      "cv": 500,
+      "cyl": 6,
+      "drive": "RWD",
+      "file": "cars/p991.glb",
+      "length": 4.55,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Paint1Mtl"
+      ],
+      "color": "#aeb1b5",
+      "mass": 1420,
+      "peak": 700,
+      "plate": {
+        "rear": 0.3,
+        "front": false
+      },
+      "credit": "Porsche 911 GT3 RS (991.1): Mona x Supercars (Sketchfab), CC BY 4.0",
+      "nm": 460,
+      "t100": 3.3,
+      "top": 310,
+      "motor": "4.0 aspirado boxer 6"
+    },
+    "byd": {
+      "brand": "BYD",
+      "name": "Seal",
+      "year": 2024,
+      "cv": 530,
+      "cyl": 0,
+      "drive": "AWD",
+      "file": "cars/byd.glb",
+      "length": 4.8,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Car_Paint"
+      ],
+      "color": "#1f4fa8",
+      "mass": 2150,
+      "peak": 900,
+      "plate": {
+        "rear": 0.4,
+        "front": 0.22
+      },
+      "credit": "BYD Seal 2024: Ddiaz Design (Sketchfab), CC BY-NC-SA 4.0",
+      "nm": 670,
+      "t100": 3.8,
+      "top": 180,
+      "motor": "Dois motores elétricos"
+    },
+    "vetor": {
+      "brand": "Vetor",
+      "name": "Turbo",
+      "year": 2020,
+      "cv": 650,
+      "nm": 800,
+      "t100": 2.7,
+      "cyl": 6,
+      "drive": "AWD",
+      "motor": "3.8 biturbo boxer 6",
+      "file": "cars/vetor.glb",
+      "length": 4.54,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Material.009"
+      ],
+      "mass": 1640,
+      "peak": 875,
+      "vmax": 330,
+      "grip": 1.03,
+      "drift": 0.35,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Vetor Turbo: \"Porsche 911 Turbo s 992 (WIP)\" de let's not care abt it (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/b0a77bb9395548aabcfe51b2ca476b8b",
+      "color": "#d8d9dc",
+      "vidros": [
+        "Material.018"
+      ],
+      "cabine": 0.5
+    },
+    "godzilla": {
+      "brand": "Godzilla",
+      "name": "R",
+      "year": 2020,
+      "cv": 600,
+      "nm": 652,
+      "t100": 2.8,
+      "cyl": 6,
+      "drive": "AWD",
+      "motor": "3.8 biturbo V6",
+      "file": "cars/godzilla.glb",
+      "length": 4.71,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Carpaint_white"
+      ],
+      "mass": 1720,
+      "peak": 885,
+      "vmax": 315,
+      "grip": 1.02,
+      "drift": 0.4,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Godzilla R: \"Nissan_skyline_r35_gtr_nismo._free\" de Jean Wally's™ (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/b2f9f4aa2c7b4cd9a71471641a2dcace",
+      "color": "#5b6470",
+      "vidros": [
+        "Metallic_0"
+      ]
+    },
+    "touro": {
+      "pneuCor": 0.32,
+      "brand": "Touro",
+      "name": "V10",
+      "year": 2019,
+      "cv": 640,
+      "nm": 600,
+      "t100": 2.9,
+      "cyl": 10,
+      "drive": "AWD",
+      "motor": "5.2 aspirado V10",
+      "file": "cars/touro.glb",
+      "length": 4.52,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "MaterialView38"
+      ],
+      "mass": 1422,
+      "peak": 706,
+      "vmax": 325,
+      "grip": 1.03,
+      "drift": 0.4,
+      "plate": {
+        "rear": 0.3,
+        "front": false
+      },
+      "credit": "Touro V10: \"Huracan EVO RWD Spyder opt 22\" de RealityConvertible1768 (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/1ea43d772bf346d1bef3a172dddad228",
+      "color": "#7ed321",
+      "voz": 8,
+      "vidros": [
+        "MaterialView25"
+      ]
+    },
+    "falcao": {
+      "brand": "Falcão",
+      "name": "F8",
+      "year": 2018,
+      "cv": 720,
+      "nm": 770,
+      "t100": 2.9,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "3.9 biturbo V8",
+      "file": "cars/falcao.glb",
+      "length": 4.61,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [],
+      "mass": 1385,
+      "peak": 688,
+      "vmax": 340,
+      "grip": 1.02,
+      "drift": 0.55,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Falcão F8: \"Ferrari 488 Pista\" de Tiaan Pretorius (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/7f2f15ee7e224dbc94d40bf2481bb65f",
+      "vidros": [
+        "Material.003"
+      ]
+    },
+    "flecha": {
+      "brand": "Flecha",
+      "name": "720",
+      "year": 2017,
+      "cv": 720,
+      "nm": 770,
+      "t100": 2.9,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "4.0 biturbo V8",
+      "file": "cars/flecha.glb",
+      "length": 4.54,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "McLaren"
+      ],
+      "mass": 1419,
+      "peak": 705,
+      "vmax": 341,
+      "grip": 1.03,
+      "drift": 0.55,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Flecha 720: \"Mclaren 720s\" de Andrew Deltoro (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/ac20678eb5fc451a98de7ae6b42e66c7",
+      "color": "#ff7a00",
+      "glass": [
+        "glass"
+      ],
+      "cabine": 0.4
+    },
+    "anel": {
+      "brand": "Anel",
+      "name": "R8",
+      "year": 2009,
+      "cv": 525,
+      "nm": 530,
+      "t100": 3.9,
+      "cyl": 10,
+      "drive": "AWD",
+      "motor": "5.2 aspirado V10",
+      "file": "cars/anel.glb",
+      "length": 4.43,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "material"
+      ],
+      "mass": 1620,
+      "peak": 598,
+      "vmax": 316,
+      "grip": 0.98,
+      "drift": 0.45,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Anel R8: \"Audi R8 3D model\" de IPfuentes (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/d999506c52cf4313aad5220f4af2da6c",
+      "color": "#2a2d33",
+      "voz": 8,
+      "cabine": 0.42
+    },
+    "corvo": {
+      "brand": "Corvo",
+      "name": "C8",
+      "year": 2020,
+      "cv": 502,
+      "nm": 637,
+      "t100": 2.9,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "6.2 aspirado V8",
+      "file": "cars/corvo.glb",
+      "length": 4.63,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Paint"
+      ],
+      "mass": 1530,
+      "peak": 760,
+      "vmax": 312,
+      "grip": 0.98,
+      "drift": 0.55,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Corvo C8: \"Chevrolet_Corvette_C8\" de oswaldokatalayo (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/aad757dd79ca42bcbe0314bab466d658",
+      "color": "#f2c200",
+      "glass": [
+        "Glass"
+      ]
+    },
+    "potro": {
+      "brand": "Potro",
+      "name": "GT",
+      "year": 2018,
+      "cv": 466,
+      "nm": 569,
+      "t100": 4.3,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "5.0 aspirado V8",
+      "file": "cars/potro.glb",
+      "length": 4.79,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "CarPaint2"
+      ],
+      "mass": 1740,
+      "peak": 583,
+      "vmax": 250,
+      "grip": 0.9,
+      "drift": 0.75,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Potro GT: \"Mustang_GT 2018\" de Demonic Arts (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/dd4365565b6b4e0ea6c06a1ca4113e3e",
+      "color": "#1f4fa8",
+      "cabine": 0.58
+    },
+    "desafiante": {
+      "brand": "Desafiante",
+      "name": "SRT",
+      "year": 2015,
+      "cv": 717,
+      "nm": 881,
+      "t100": 3.7,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "6.2 V8 com compressor",
+      "file": "cars/desafiante.glb",
+      "length": 5.02,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "01___Default"
+      ],
+      "mass": 2018,
+      "peak": 785,
+      "vmax": 320,
+      "grip": 0.86,
+      "drift": 0.85,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Desafiante SRT: \"Dodge CHALLENGER\" de Gesy (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/2c1f18d2f0214cb7a746fc5dd2baeebe",
+      "color": "#5a1e8c",
+      "vidros": [
+        "Material__288"
+      ],
+      "cabine": 0.58
+    },
+    "lenda": {
+      "brand": "Supra",
+      "name": "Lenda",
+      "year": 1994,
+      "cv": 330,
+      "nm": 441,
+      "t100": 5.1,
+      "cyl": 6,
+      "drive": "RWD",
+      "motor": "3.0 biturbo 6 em linha",
+      "file": "cars/lenda.glb",
+      "length": 4.51,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "TOYOTA_SUPRA_CAR_PAINT"
+      ],
+      "mass": 1510,
+      "peak": 426,
+      "vmax": 250,
+      "grip": 0.92,
+      "drift": 0.8,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Supra Lenda: \"Toyota Supra MK IV (1994)\" de Martin Trafas (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/eb9bb1eb41db431cb078088ae1ce45f8",
+      "color": "#e8e8e8"
+    },
+    "bavaro": {
+      "brand": "Bávaro",
+      "name": "M4",
+      "year": 2021,
+      "cv": 510,
+      "nm": 650,
+      "t100": 3.9,
+      "cyl": 6,
+      "drive": "RWD",
+      "motor": "3.0 biturbo 6 em linha",
+      "file": "cars/bavaro.glb",
+      "length": 4.79,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "025_0_25"
+      ],
+      "mass": 1725,
+      "peak": 637,
+      "vmax": 290,
+      "grip": 0.96,
+      "drift": 0.7,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Bávaro M4: \"BMW M4 Competition 2021\" de 3DCars4U (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/3e3e2c71612a476fab22d40758854b8e",
+      "color": "#2f6b3a",
+      "glass": [
+        "glass"
+      ],
+      "cinza": [
+        "061_0_61"
+      ]
+    },
+    "estrela": {
+      "brand": "Estrela",
+      "name": "GT",
+      "year": 2015,
+      "cv": 510,
+      "nm": 650,
+      "t100": 3.8,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "4.0 biturbo V8",
+      "file": "cars/estrela.glb",
+      "length": 4.55,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Material.001"
+      ],
+      "mass": 1570,
+      "peak": 595,
+      "vmax": 310,
+      "grip": 0.97,
+      "drift": 0.65,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Estrela GT: \"Mercedes Benz AMG GT\" de Yan Carvalho (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/661dcab94455463784651a3ebc63cfb9",
+      "color": "#9aa0a6",
+      "vidros": [
+        "Material"
+      ],
+      "cinza": [
+        "Material.004"
+      ]
+    },
+    "agente": {
+      "brand": "Agente",
+      "name": "V",
+      "year": 2020,
+      "cv": 510,
+      "nm": 685,
+      "t100": 3.6,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "4.0 biturbo V8",
+      "file": "cars/agente.glb",
+      "length": 4.47,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Material"
+      ],
+      "mass": 1530,
+      "peak": 612,
+      "vmax": 314,
+      "grip": 0.96,
+      "drift": 0.65,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Agente V: \"Aston martin vantage 2020\" de 3D Cars Studio (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/5e789b57d899412a82ba80222efd74c1",
+      "color": "#1d4d3a"
+    },
+    "onca": {
+      "brand": "Onça",
+      "name": "R",
+      "year": 2015,
+      "cv": 550,
+      "nm": 680,
+      "t100": 4.2,
+      "cyl": 8,
+      "drive": "RWD",
+      "motor": "5.0 V8 com compressor",
+      "file": "cars/onca.glb",
+      "length": 4.48,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [],
+      "mass": 1665,
+      "peak": 571,
+      "vmax": 300,
+      "grip": 0.94,
+      "drift": 0.65,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Onça R: \"Jaguar F-type READ DESCRIPTION!!\" de Jackbooth325 (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/986b7c38738d41a9acce05be220b744d",
+      "vidros": [
+        "blinn1"
+      ],
+      "cabine": 0.62
+    },
+    "samurai": {
+      "brand": "Samurai",
+      "name": "NSX",
+      "year": 2016,
+      "cv": 581,
+      "nm": 646,
+      "t100": 2.9,
+      "cyl": 6,
+      "drive": "AWD",
+      "motor": "3.5 biturbo V6 híbrido",
+      "file": "cars/samurai.glb",
+      "length": 4.49,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "body"
+      ],
+      "mass": 1725,
+      "peak": 857,
+      "vmax": 307,
+      "grip": 1.0,
+      "drift": 0.45,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Samurai NSX: \"Honda Nsx 2016\" de smisa798 (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/a2bb0af72e3041c4bad2eddf26fabc39",
+      "color": "#b3121a",
+      "glass": [
+        "d_glass"
+      ]
+    },
+    "rotativo": {
+      "brand": "Rotativo",
+      "name": "7",
+      "year": 1999,
+      "cv": 280,
+      "nm": 314,
+      "t100": 5.3,
+      "cyl": 4,
+      "drive": "RWD",
+      "motor": "1.3 biturbo rotativo",
+      "file": "cars/rotativo.glb",
+      "length": 4.28,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Car_body"
+      ],
+      "mass": 1280,
+      "peak": 348,
+      "vmax": 250,
+      "grip": 0.93,
+      "drift": 0.85,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Rotativo 7: \"Mazda RX-7\" de wallon (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2",
+      "color": "#f4d03f"
+    },
+    "rally": {
+      "brand": "Rally",
+      "name": "WRX",
+      "year": 2004,
+      "cv": 300,
+      "nm": 407,
+      "t100": 4.9,
+      "cyl": 4,
+      "drive": "AWD",
+      "motor": "2.5 turbo boxer 4",
+      "file": "cars/rally.glb",
+      "length": 4.42,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Car_Paint"
+      ],
+      "mass": 1490,
+      "peak": 438,
+      "vmax": 250,
+      "grip": 0.95,
+      "drift": 0.5,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Rally WRX: \"Subaru Impreza WRX STi 2004 Custom\" de MAC ULT ARTS (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/08296bc950364621b6174a3078bb19e0",
+      "color": "#1846a3",
+      "vidros": [
+        "Window"
+      ],
+      "cabine": 0.46
+    },
+    "evo": {
+      "brand": "Evo",
+      "name": "IX",
+      "year": 2005,
+      "cv": 286,
+      "nm": 392,
+      "t100": 5.0,
+      "cyl": 4,
+      "drive": "AWD",
+      "motor": "2.0 turbo 4 em linha",
+      "file": "cars/evo.glb",
+      "length": 4.5,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "wire_176026026"
+      ],
+      "mass": 1410,
+      "peak": 406,
+      "vmax": 250,
+      "grip": 0.97,
+      "drift": 0.5,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Evo IX: \"Mitsubishi Lancer Evolution\" de 3DCars4U (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/b8087424eb45478a80a32428396f58a9",
+      "color": "#d9d9d9",
+      "vidros": [
+        "wire_255255255"
+      ]
+    },
+    "golfao": {
+      "brand": "Golfão",
+      "name": "GTI",
+      "year": 2017,
+      "cv": 245,
+      "nm": 370,
+      "t100": 6.2,
+      "cyl": 4,
+      "drive": "FWD",
+      "motor": "2.0 turbo 4 em linha",
+      "file": "cars/golfao.glb",
+      "length": 4.29,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Paint_Color"
+      ],
+      "mass": 1387,
+      "peak": 322,
+      "vmax": 250,
+      "grip": 0.9,
+      "drift": 0.3,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Golfão GTI: \"Volkswagen Golf GTI 2021\" de ItsDiyor (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/82a55610817646539ce699a6aaa5dda0",
+      "color": "#e5e5e5",
+      "cabine": 0.45
+    },
+    "monstro": {
+      "brand": "Monstro",
+      "name": "1500",
+      "year": 2016,
+      "cv": 1500,
+      "nm": 1600,
+      "t100": 2.4,
+      "cyl": 16,
+      "drive": "AWD",
+      "motor": "8.0 quadriturbo W16",
+      "file": "cars/monstro.glb",
+      "length": 4.54,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "Body"
+      ],
+      "mass": 1995,
+      "peak": 1197,
+      "vmax": 420,
+      "grip": 1.0,
+      "drift": 0.3,
+      "plate": {
+        "rear": 0.42,
+        "front": false
+      },
+      "credit": "Monstro 1500: \"Free Bugatti Chiron\" de ALIEEEN (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/374890e62c5a44e9a739ca638b6e0a18",
+      "color": "#1b55d9",
+      "voz": 8
+    },
+    "npc": {
+      "hidden": true,
+      "file": "cars/npc.glb",
+      "length": 4.67,
+      "yaw": 180,
+      "wheels": [
+        "WHEEL_"
+      ],
+      "paint": [
+        "body_001"
+      ],
+      "color": "#888888",
+      "credit": ""
+    }
+  }
+}
