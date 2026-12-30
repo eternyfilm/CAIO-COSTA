@@ -28,7 +28,7 @@ const QUAL = { // leve: celulares fracos. baixa e média: celulares comuns. alta
   media: { ao: true, nome: 'Média', base: 'media', scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125, beira: .6 },
   alta: { ao: true, nome: 'Alta', base: 'alta', scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200, beira: 1 },
   ultra: { ao: true, nome: 'Ultra', base: 'alta', scale: 3, aa: 4, sh: 4096, bloom: true, grass: 70000, lod: 120, veg: 1, far: 260, beira: 1 } };
-const opt = { auto: !qs.get('q') && store.get('qauto', true), q: qs.get('q') || store.get('q', 'media'), hora: qs.get('hora') || store.get('hora', 'tarde'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
+const opt = { auto: !qs.get('q') && store.get('qauto', true), q: qs.get('q') || store.get('q', 'media'), hora: qs.get('hora') || store.get('hora', 'tarde'), clima: qs.get('clima') || store.get('clima', 'seco'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
 if (!QUAL[opt.q]) opt.q = 'media';
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
 const LOOKS = {
@@ -84,6 +84,7 @@ const final = mat(`
     if(uCor>.5){ vec2 q=(vUv-.5)*vec2(uAspect,1.); c*=1.-(.2+.12*uSpeed)*smoothstep(.32,.95,length(q)); c+=(hash(vUv*913.+uTime)-.5)*.012; }
     gl_FragColor=vec4(c,1.); }`.replace(/uExpoInv\(\)/g, '1.'), U);
 // efeitos com liga e desliga (um por técnica), para comparar antes e depois no próprio jogo
+const WET = { value: 0 }; // 0 = pista seca, 1 = chuva: o asfalto escurece e vira espelho
 const FX_NOMES = { ao: 'Oclusão de ambiente', sombras: 'Sombras', neblina: 'Neblina e atmosfera', bloom: 'Bloom', cor: 'Cor, vinheta e grão', horizonte: 'Horizonte', reflexos: 'Reflexo do cenário no carro', facho: 'Facho de luz dos faróis' }, FX = {}; for (const k in FX_NOMES) FX[k] = store.get('fx.' + k, true);
 let rt = null, rtA = null, rtB = null;
 function resize() {
@@ -282,9 +283,9 @@ if (!IS_OPEN && !IS_FLAT) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aCurv', new THREE.Float32BufferAttribute(cv, 1)); g.setIndex(idx); g.computeVertexNormals(); trimesh(g, 1);
   const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(1, 1), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tAsp: { value: TEX.asphalt }, tAsp2: { value: TEX.asphalt2 }, tGrav: { value: TEX.gravel } });
+    Object.assign(sh.uniforms, { tAsp: { value: TEX.asphalt }, tAsp2: { value: TEX.asphalt2 }, tGrav: { value: TEX.gravel }, uWet: WET });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCurv; varying vec2 vRU; varying vec3 vWP; varying float vCurv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRU=uv; vCurv=aCurv; vWP=(modelMatrix*vec4(position,1.)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vRU; varying vec3 vWP; varying float vCurv; uniform sampler2D tAsp, tAsp2, tGrav; float vRough;\n${GLSL_NOISE}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vRU; varying vec3 vWP; varying float vCurv; uniform sampler2D tAsp, tAsp2, tGrav; uniform float uWet; float vRough;\n${GLSL_NOISE}`)
       .replace('#include <map_fragment>', `
       { float x=vRU.x, ax=abs(x), s=vRU.y; vec2 p=vec2(x,s);
         float wear=vn(vec2(x*1.3,s*.25))*.6+vn(vec2(x*6.,s*2.))*.4, big=vn(p*.045), mid=vn(p*.4);
@@ -305,7 +306,8 @@ if (!IS_OPEN && !IS_FLAT) {
         float dash=mix(step(.5,fract(s/12.)),1.,turn); float edge=smoothstep(.085,.045,abs(ax-${(HALF - .3).toFixed(2)})), cen=smoothstep(.075,.035,abs(ax-.13))*dash, paint=smoothstep(.22,.6,wear)*(1.-cr);
         asp=mix(asp,vec3(.62,.62,.58),edge*paint*.92); asp=mix(asp,vec3(.66,.44,.05),cen*paint*.92); vRough=mix(vRough,.6,max(edge,cen)*paint);
         vec3 grav=texture2D(tGrav,vWP.xz*.3).rgb; grav=mix(vec3(dot(grav,vec3(.33))),grav,.4)*.5; float shd=smoothstep(${(HALF + .05).toFixed(2)},${(HALF + .45).toFixed(2)},ax+vn(vec2(s*.6,x))*.4)*step(.5,3.-abs(vRU.x-3.)+step(ax,2.9)*9.);
-        diffuseColor.rgb=mix(asp,grav,shd*step(vRU.x,2.99)+shd*step(3.01,vRU.x)); vRough=mix(vRough,.95,shd); }`)
+        diffuseColor.rgb=mix(asp,grav,shd*step(vRU.x,2.99)+shd*step(3.01,vRU.x)); vRough=mix(vRough,.95,shd);
+        { float poca=smoothstep(.45,.7,vn(vWP.xz*.09)); diffuseColor.rgb*=mix(1.,mix(.62,.42,poca),uWet); vRough=mix(vRough,mix(.3,.05,poca)+.25*shd,uWet); } }`) /* chuva: asfalto mais escuro, com poças lisas que refletem o céu e os faróis */
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vRough;');
   };
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; scene.add(mesh);
@@ -648,7 +650,7 @@ function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSu
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
   try { await goPlay(); await modes.start(mode, arg); } catch (e) { modes.stop(); toast((mode === 'online' ? 'Não deu para conectar: ' : 'Não deu para iniciar o modo: ') + e.message + '. Você está no modo Livre.', 5); } carBusy = false; }
 function goHome() { if (au && au.ctx) au.master.gain.setTargetAtTime(0, au.ctx.currentTime, .08); modes.stop(); state = 'home'; resize(); document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
-async function goPlay() { state = 'play'; resize(); document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setLook(opt.hora); reset(8); audioOn(); }
+async function goPlay() { state = 'play'; resize(); document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setClima(); reset(8); audioOn(); }
 
 // ------------------------------------------------------------ entrada e menu
 const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, steer: 0, steerOn: false, drift: 0 }; let steerIn = 0, camMode = store.get('cam', 0), camSnap = true; const lookAround = { yaw: 0, pitch: 0, id: null, x: 0, y: 0, idle: 9 };
@@ -720,7 +722,8 @@ function refreshMenu() { $('mConvite').style.display = modes && modes.room ? '' 
   chips($('mAgr'), [[0, 'Calmos'], [1, 'Normais'], [2, 'Agressivos']], AICFG.agr, (k) => { AICFG.agr = +k; store.set('aiAgr', +k); refreshMenu(); });
   chips($('mPol'), [[0, 'Desligada'], [1, 'Fácil'], [2, 'Normal'], [3, 'Difícil']], AICFG.pol, (k) => { AICFG.pol = +k; store.set('aiPol', +k); refreshMenu(); });
   chips($('mCambio'), [['a', 'Automático'], ['m', 'Manual']], veh && veh.manual ? 'm' : 'a', (k) => { veh.manual = k === 'm'; refreshMenu(); });
-  chips($('mHora'), Object.entries(LOOKS).map(([k, v]) => [k, v.name]), opt.hora, async (k) => { await setLook(k); refreshMenu(); });
+  chips($('mHora'), Object.entries(LOOKS).map(([k, v]) => [k, v.name]), opt.hora, async (k) => { await setLook(k); await setClima(); refreshMenu(); });
+  if ($('mClima')) chips($('mClima'), [['seco', 'Seco'], ['chuva', 'Chuva']], opt.clima, async (k) => { await setClima(k); refreshMenu(); });
   chips($('mQual'), Object.entries(QUAL).map(([k, v]) => [k, v.nome]), opt.q, (k) => { opt.q = k; opt.auto = false; store.set('q', k); store.set('qauto', false); resize(); buildGrass(); refreshMenu(); }); /* escolher na mão trava: o automático só volta se for religado */
   chips($('mAuto'), [['1', 'Ligado'], ['0', 'Desligado']], opt.auto ? '1' : '0', (k) => { opt.auto = k === '1'; store.set('qauto', opt.auto); AQ.falhou = {}; AQ.h.length = 0; refreshMenu(); });
   { const box = $('mFx'), draw = () => { box.innerHTML = ''; for (const k in FX_NOMES) { const b = document.createElement('button'); b.textContent = FX_NOMES[k]; if (FX[k]) b.className = 'on'; b.onclick = () => { FX[k] = !FX[k]; store.set('fx.' + k, FX[k]); draw(); }; box.appendChild(b); } }; draw(); }
@@ -901,6 +904,14 @@ HORIZ = IS_OPEN ? (() => { const G = new THREE.Group(), col = { value: new THREE
         else { float tr=.16+.14*n1(a*90.)+.1*n1(a*260.); float b=floor(a*64.), hb=h1(b), w=fract(a*64.); float pred=step(.6,hb)*step(.08+.3*h1(b+3.),w)*step(w,.94-.3*h1(b+5.))*(.28+.5*h1(b+9.))*smoothstep(.35,.6,n1(a*3.+1.)); top=uH*max(tr,pred); } // linha de árvores e blocos de prédios em trechos
         if(y>top) discard; gl_FragColor=vec4(uC*(uK<.5?1.:.8)*mix(.82,1.,y/max(top,1.)),1.); }` })); m.position.y = H / 2 - 1; m.frustumCulled = false; G.add(m); };
   mk(2900, 120, 0); mk(1400, 46, 1); G.position.y = OD.meta.landY; scene.add(G); const f = LOOKS[opt.hora].fog; col.value.set(f[0], f[1], f[2]).multiplyScalar(LOOKS[opt.hora].night ? .5 : .42); return { G, col }; })() : null;
+// ------------------------------------------------------------ chuva: riscos de água em volta da câmera (uma chamada de desenho), pista molhada e menos aderência
+const RAIN = (() => { const n = 1500, p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = Math.random() * 44, y = Math.random() * 20, z = Math.random() * 44; p.set([x, y, z, x, y, z], i * 6); e[i * 2 + 1] = 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aFim', new THREE.BufferAttribute(e, 1));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector3() } },
+    vertexShader: `attribute float aFim; uniform float uT; uniform vec3 uC, uV; varying float vA; void main(){ vec3 q=position; q.y=mod(q.y-uT*(17.+fract(position.x*7.3)*6.),20.); q.xz=mod(q.xz-uC.xz,44.)-22.; q.y-=6.; vec3 w=q+uC; vec3 d=normalize(vec3(-uV.x*.05,-1.,-uV.z*.05)); w+=d*aFim*(.55+length(uV.xz)*.012); vA=(1.-aFim*.6)*smoothstep(22.,12.,length(q.xz)); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+    fragmentShader: `varying float vA; void main(){ gl_FragColor=vec4(vec3(.7,.75,.82),.46*vA); }` });
+  const o = new THREE.LineSegments(g, m); o.frustumCulled = false; o.visible = false; o.renderOrder = 5; scene.add(o); return o; })();
+async function setClima(k) { if (k) { opt.clima = k; store.set('clima', k); } await setLook(opt.hora); const w = opt.clima === 'chuva'; WET.value = w ? 1 : 0; RAIN.visible = w; if (w) { U.uExpo.value *= .78; U.uDen.value *= 1.8; } }
 function frame(now) {
   requestAnimationFrame(frame); const paused = state === 'play' && !modes.room && $('menu').classList.contains('open'), dtReal = (now - last) / 1000, dt = paused ? 1e-5 : Math.min(.1, dtReal); last = now; const t0 = performance.now();
   if (state === 'home' && ofi.open) { // oficina: câmera em órbita, arrastando gira e o gesto de pinça aproxima
@@ -929,6 +940,7 @@ function frame(now) {
   { const aLat = clamp(veh.body.angvel().y * veh.fwd, -14, 14), k = 1 - Math.exp(-7 * dt); bodyTilt.r = lerp(bodyTilt.r, aLat * .0042, k); bodyTilt.p = lerp(bodyTilt.p, clamp(cam.aLong, -12, 9) * .0009, k); CAR.body.rotation.set(bodyTilt.p, 0, bodyTilt.r); CAR.body.position.y = -Math.abs(bodyTilt.r) * .25 + ofi.h; }
   blob.position.set(t.x, t.y + .03, t.z); blob.quaternion.copy(CAR.car.quaternion); blob.scale.set(CAR.dim.x * 1.22, 1, CAR.dim.z * 1.12);
   sun.target.position.set(Math.round(t.x), t.y, Math.round(t.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 260);
+  veh.wetK = WET.value ? .84 : 1; if (RAIN.visible) { const u = RAIN.material.uniforms, lv = veh.body.linvel(); u.uT.value = (now / 1000) % 1000; u.uC.value.copy(camera.position); u.uV.value.set(lv.x, 0, lv.z); }
   updateCam(dt); mirror.show = mirror.on && state === 'play' && !cam.rev; mirror.el.style.display = mirror.show ? 'block' : 'none'; if (mirror.show) { const mc = mirror.cam; FW.set(0, 0, -1).applyQuaternion(veh.body.rotation()); mc.position.set(t.x - FW.x * (CAR.dim.z * .5 + .25), t.y + 1.02, t.z - FW.z * (CAR.dim.z * .5 + .25)); mc.up.set(0, 1, 0); mc.lookAt(t.x - FW.x * 40, t.y + .7, t.z - FW.z * 40); }
   if (window.__next.peek) { const p = window.__next.peek; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(p[3], p[4], p[5]); }
   timeU.value = now / 1000; U.uTime.value = (now / 1000) % 100;

@@ -70,7 +70,7 @@ export function stepVehicle(c, inp, dt) {
     vc.setWheelEngineForce(i, front ? 0 : -drive / 2); // tração traseira
     vc.setWheelBrake(i, (front ? bF * .43 : bF * .25) * dt + (!front && hb ? 60 : 0));
     // drift: a traseira perde aderência lateral com o freio de mão ou com o modo ligado
-    vc.setWheelFrictionSlip(i, c.gripK * (front ? P.gripF : c.driftK * (hb ? P.gripR * .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR)));
+    vc.setWheelFrictionSlip(i, c.gripK * (c.wetK || 1) * (front ? P.gripF : c.driftK * (hb ? P.gripR * .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR)));
   }
   // arrasto e apoio aerodinâmicos
   // Nitro: tanque de 0 a 1. Cheio dura 4 s (no drift gasta 60% mais rápido); enche devagar andando e bem mais rápido derrapando. Não funciona de ré nem parado.

@@ -15,7 +15,11 @@ const FORRO = new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 1, me
 function forro(body, spec) { const add = (g, x, y, z) => { const m = new THREE.Mesh(g, FORRO); m.position.set(x, y, z); m.name = 'forro'; m.raycast = () => {}; m.userData.proxy = true; body.add(m); return m; };
   for (const s of spec) { const R = s.radius + .02, sx = Math.sign(s.x) || 1, ax = Math.abs(s.x), L = .36, E = -.03, cx = sx * (ax + E - L / 2); /* a borda de fora fica para dentro do centro da roda: em arco justo ela atravessava o para-lama */
     add(new THREE.CylinderGeometry(R, R, L, 28, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), cx, s.radius, s.z); /* meia cana por cima do pneu */
-    add(new THREE.CircleGeometry(R, 28, 0, Math.PI).rotateY(Math.PI / 2), sx * (ax + E - L), s.radius, s.z); /* fundo da caixa, do lado de dentro */ }
+    add(new THREE.CircleGeometry(R, 28, 0, Math.PI).rotateY(Math.PI / 2), sx * (ax + E - L), s.radius, s.z); /* fundo da caixa, do lado de dentro */
+    // parede de fechamento por dentro da roda: sem ela dava para ver através do carro pelo vão entre o para-lama e a porta. A altura é medida na própria lataria (um raio de cima para baixo), para a parede nunca furar o capô.
+    { const xw = sx * (ax - .16), ray = new THREE.Raycaster(), alvo = []; body.traverse((o) => { if (o.isMesh && !o.userData.proxy && o.name !== 'forro') alvo.push(o); }); let topo = s.radius * 2 + .3;
+      const W = R * 2 + .5; for (const dz of [-W / 2, -W / 4, 0, W / 4, W / 2]) { ray.set(new THREE.Vector3(xw, 3, s.z + dz), new THREE.Vector3(0, -1, 0)); ray.far = 3; const h = ray.intersectObjects(alvo, false)[0]; topo = h ? Math.min(topo, 3 - h.distance - .04) : 0; /* sem lataria em cima (passou do para-choque): não põe parede */ }
+      if (topo > .3) { const g = new THREE.PlaneGeometry(W, topo - .1).rotateY(Math.PI / 2); add(g, xw, .1 + (topo - .1) / 2, s.z); } } }
   const f = spec.filter((s) => s.front), r = spec.filter((s) => !s.front), zf = f[0].z, zr = r[0].z, ax = Math.min(...spec.map((s) => Math.abs(s.x))), Rm = Math.max(...spec.map((s) => s.radius)), y = .17;
   add(new THREE.PlaneGeometry(2 * (ax - .3), (zr - zf) + 2 * Rm + .5).rotateX(-Math.PI / 2), 0, y, (zf + zr) / 2); /* assoalho central, entre as caixas */
   const lz = (zr - zf) - 2 * Rm - .12; if (lz > .2) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(.4, lz).rotateX(-Math.PI / 2), sx * (ax - .1), y, (zf + zr) / 2); /* laterais, entre os eixos */ }
