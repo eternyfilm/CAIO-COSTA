@@ -57,7 +57,7 @@ export function stepVehicle(c, inp, dt) {
   if (!inDrift && !c.reverse && aS > .1) drive *= clamp(1 - (aS - .1) * 4 * P.tcs, .35, 1);
   // volante sensível à velocidade, partindo da direção em que o carro anda (contraesterço natural)
   c.lift = (c.lift || 0) + ((gas > .15 ? 0 : 1) - (c.lift || 0)) * Math.min(1, dt * 6); /* pé fora do acelerador: o peso vai para a frente e o carro aceita mais volante */
-  const dMax = Math.min(.74 / (1 + (sp * .03 + sp * sp * .00025) * P.highSpeed * (1 - .5 * c.lift)), inDrift ? 1 : 210 * (1 + 1.2 * c.lift) / Math.max(sp * sp, 60)), /* não vira além do que o pneu aguenta */ target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .64) * P.sens, -.72, .72);
+  const dMax = Math.min(.74 / (1 + (sp * .03 + sp * sp * .00025) * P.highSpeed * (1 - .75 * c.lift)), inDrift ? 1 : 210 * (1 + 2.3 * c.lift) / Math.max(sp * sp, 60)), /* não vira além do que o pneu aguenta */ target = clamp((u > 5 ? c.slip * P.counter * (inDrift ? .5 : 1) : 0) + (inp.steer || 0) * Math.min(dMax, .64) * P.sens, -.72, .72);
   const rate = 3 + 7.5 * P.resp; c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
   // assistência: amortece a guinada quando o ângulo passa do limite (evita o rodopio) e ajuda o carro a assentar ao soltar o volante
   if (P.drift > 0 && sp > 5) { const w = body.angvel(), lim = .64, over = clamp((aS - lim * .75) / (lim * .25), 0, 1), settle = !inp.steer && !inp.hb ? .5 : 0;
@@ -71,8 +71,14 @@ export function stepVehicle(c, inp, dt) {
     vc.setWheelEngineForce(i, front ? 0 : -drive / 2); // tração traseira
     vc.setWheelBrake(i, (front ? bF * .43 : bF * .25) * dt + (!front && hb ? 60 : 0));
     // drift: a traseira perde aderência lateral com o freio de mão ou com o modo ligado
-    vc.setWheelFrictionSlip(i, c.gripK * (c.wetK || 1) * (front ? P.gripF * (1 + .1 * (c.lift || 0)) : c.driftK * (hb ? P.gripR * .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR)));
+    vc.setWheelFrictionSlip(i, c.gripK * (c.wetK || 1) * (front ? P.gripF * (1 + .22 * (c.lift || 0)) : c.driftK * (hb ? P.gripR * .6 : inp.drift ? P.gripR * .7 : inDrift && P.drift > 0 ? P.gripR * (1 - .36 * P.drift) : P.gripR)));
+  }  // Giro extra com o pé fora do acelerador: o pneu já está no limite, então mais volante sozinho não vira mais. O carro e a velocidade giram juntos, para a trajetória fechar sem rodar.
+  if (c.lift > .05 && inp.steer && !hb && !c.reverse && u > 8 && c.contact[0] + c.contact[1] + c.contact[2] + c.contact[3] >= 3) {
+    const a = .27 * c.lift * clamp(inp.steer, -1, 1) * clamp((u - 8) / 14, 0, 1) * dt, co = Math.cos(a), si = Math.sin(a), v = c.body.linvel(), q = c.body.rotation(), k = Math.cos(a / 2), n = Math.sin(a / 2);
+    c.body.setLinvel({ x: v.x * co + v.z * si, y: v.y, z: v.z * co - v.x * si }, true);
+    c.body.setRotation({ x: k * q.x + n * q.z, y: k * q.y + n * q.w, z: k * q.z - n * q.x, w: k * q.w - n * q.y }, true);
   }
+
   // arrasto e apoio aerodinâmicos
   // Nitro: tanque de 0 a 1. Cheio dura 4 s (no drift gasta 60% mais rápido); enche devagar andando e bem mais rápido derrapando. Não funciona de ré nem parado.
   if (c.nos <= 0) c.nosTrava = true; else if (c.nos >= .3) c.nosTrava = false; /* esvaziou: só volta a funcionar com 30% do tanque */
