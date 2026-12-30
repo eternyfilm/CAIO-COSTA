@@ -5,7 +5,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import RAPIER from '../vendor/rapier.mjs';
 import { createVehicle, stepVehicle, REDLINE, PROFILES } from './vehicle.js';
-import { loadCar, loadRegistry } from './cars.js';
+import { loadCar, loadRegistry, descartaCarro } from './cars.js';
 import { createModes } from './modes.js';
 import { SB } from './modes.js';
 import { buildOpen, loadKit } from './world.js';
@@ -28,8 +28,12 @@ const QUAL = { // leve: celulares fracos. baixa e média: celulares comuns. alta
   media: { ao: true, nome: 'Média', base: 'media', scale: 1.5, aa: 2, sh: 2048, bloom: true, grass: 30000, lod: 60, veg: .75, far: 125, beira: .6 },
   alta: { ao: true, nome: 'Alta', base: 'alta', scale: 2, aa: 4, sh: 4096, bloom: true, grass: 52000, lod: 90, veg: 1, far: 200, beira: 1 },
   ultra: { ao: true, nome: 'Ultra', base: 'alta', scale: 3, aa: 4, sh: 4096, bloom: true, grass: 70000, lod: 120, veg: 1, far: 260, beira: 1 } };
-const opt = { auto: !qs.get('q') && store.get('qauto', true), q: qs.get('q') || store.get('q', 'media'), hora: qs.get('hora') || store.get('hora', 'tarde'), clima: qs.get('clima') || store.get('clima', 'seco'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
+const opt = { auto: !qs.get('q') && store.get('qauto', true), q: qs.get('q') || store.get('q', TOUCH ? 'baixa' : 'media'), hora: qs.get('hora') || store.get('hora', 'tarde'), clima: qs.get('clima') || store.get('clima', 'seco'), blur: store.get('blur', true), camRe: !!store.get('camre', 1), motor: store.get('motor', 2), stats: qs.has('stats') };
 if (!QUAL[opt.q]) opt.q = 'media';
+// Celular: se a página morreu no meio de uma corrida (a marca ficou ligada), reabre no gráfico Leve.
+const CAIU = TOUCH && store.get('emcorrida', 0); if (CAIU) { opt.q = 'leve'; store.set('q', 'leve'); store.set('emcorrida', 0); }
+const marca = (v) => { if (TOUCH) store.set('emcorrida', v); };
+addEventListener('pagehide', () => marca(0));
 // Duas luzes do dia. Cada uma tem o seu céu fotografado, direção do sol, neblina e exposição.
 const LOOKS = {
   tarde: { name: 'Fim de tarde', sky: 'tex/tarde', sun: [.804, .183, .566], sunCol: 0xffb777, sunI: 6.6, hemi: [0xb9c4dd, 0x6a5a48, .26], fog: [.72, .57, .46], glow: [1.0, .62, .3], den: .0013, expo: .86, env: .9, bgI: 1.25, grade: [1.07, 1.0, .91] },
@@ -479,8 +483,8 @@ const stuck = { t: 0 };
 const carIds = () => Object.keys(REG.cars).filter((k) => !REG.cars[k].hidden);
 const carCache = new Map(); let REG = null, carBusy = false;
 const carLoading = new Map();
-function fetchCar(id) { if (carCache.has(id)) return Promise.resolve(); if (!carLoading.has(id)) carLoading.set(id, (async () => { const c = await loadCar(gltf, import.meta.url, id); if (!c.ok) throw new Error('o modelo "' + c.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json'); c.paint.color.set(store.get('cor.' + c.id, c.def.color || '#c8ccd0')); if (!c.def.imported) addPlates(c); c.car.visible = false; garage.add(c.car); renderer.compile(garage, camera); c.car.removeFromParent(); c.car.visible = true; carCache.set(id, c); })().finally(() => carLoading.delete(id))); return carLoading.get(id); }
-async function preloadCars() { for (const id of carIds()) { if (REG.cars[id].imported) continue; try { await fetchCar(id); } catch (e) {} await new Promise((r) => setTimeout(r, 300)); } }
+function fetchCar(id) { if (carCache.has(id)) return Promise.resolve(); if (!carLoading.has(id)) carLoading.set(id, (async () => { const c = await loadCar(gltf, import.meta.url, id, TOUCH ? 512 : 0); if (!c.ok) throw new Error('o modelo "' + c.id + '" não tem quatro rodas identificáveis; ajuste "wheels" em cars.json'); c.paint.color.set(store.get('cor.' + c.id, c.def.color || '#c8ccd0')); if (!c.def.imported) addPlates(c); c.car.visible = false; garage.add(c.car); renderer.compile(garage, camera); c.car.removeFromParent(); c.car.visible = true; carCache.set(id, c); })().finally(() => carLoading.delete(id))); return carLoading.get(id); }
+async function preloadCars() { if (TOUCH) return; /* no celular, 20 carros na memória derrubam o navegador: cada um carrega quando é escolhido */ for (const id of carIds()) { if (REG.cars[id].imported) continue; try { await fetchCar(id); } catch (e) {} await new Promise((r) => setTimeout(r, 300)); } }
 async function setupCar(id) {
   if (!REG) { REG = await loadRegistry(import.meta.url); await loadImports(); } id = REG.cars[id] && !REG.cars[id].hidden ? id : REG.default;
   await fetchCar(id);
@@ -491,7 +495,7 @@ async function setupCar(id) {
   for (let i = 0; i < 90; i++) { stepVehicle(veh, {}, H); world.step(); }
 }
 async function useCar(next) { if (carBusy) return; carBusy = true; $('gNome').textContent = 'Carregando…'; const inPlay = state === 'play', at = inPlay ? locate(veh.body.translation().x, veh.body.translation().z).i : 8;
-  try { await setupCar(next); if (inPlay) { scene.add(blob); reset(clamp(at, 4, N - 5)); } else placeInGarage(); drawCarCard(); if (CAR.def.imported && !CAR.wheelsBy) toast('Não achei as rodas deste modelo: ele anda, mas as rodas ficam paradas.', 5); }
+  try { await setupCar(next); if (TOUCH) for (const [id, c] of carCache) if (c !== CAR && !c.def.imported) { descartaCarro(c); carCache.delete(id); } if (inPlay) { scene.add(blob); reset(clamp(at, 4, N - 5)); } else placeInGarage(); drawCarCard(); if (CAR.def.imported && !CAR.wheelsBy) toast('Não achei as rodas deste modelo: ele anda, mas as rodas ficam paradas.', 5); }
   catch (e) { $('gNome').textContent = 'Não carregou'; toast('Este veículo não carregou: ' + e.message, 5); } carBusy = false; refreshMenu(); }
 const swapCar = (dir) => { const ids = carIds(); return useCar(ids[(ids.indexOf(CAR.id) + dir + ids.length) % ids.length]); };
 // ---- veículos importados: o arquivo fica guardado só neste aparelho (IndexedDB) e nunca é enviado
@@ -649,8 +653,8 @@ const modes = createModes({ RAPIER, chama, world, scene, S, N, STEP, LEN, $, pro
 function drawModo() { $('hModoTxt').textContent = MODOS[opt.modo][0]; $('hModoSub').textContent = MODOS[opt.modo][1]; }
 async function play(mode, arg) { if (carBusy) return; carBusy = true; $('online').classList.remove('open');
   try { await goPlay(); await modes.start(mode, arg); } catch (e) { modes.stop(); toast((mode === 'online' ? 'Não deu para conectar: ' : 'Não deu para iniciar o modo: ') + e.message + '. Você está no modo Livre.', 5); } carBusy = false; }
-function goHome() { if (au && au.ctx) au.master.gain.setTargetAtTime(0, au.ctx.currentTime, .08); modes.stop(); state = 'home'; resize(); document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
-async function goPlay() { state = 'play'; resize(); document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setClima(); reset(8); audioOn(); }
+function goHome() { marca(0); if (au && au.ctx) au.master.gain.setTargetAtTime(0, au.ctx.currentTime, .08); modes.stop(); state = 'home'; resize(); document.body.classList.add('home'); document.body.classList.remove('gar'); $('menu').classList.remove('open'); placeInGarage(); garageUniforms(); store.set('xp', Math.round(prog.xp)); drawProfile(); drawCarCard(); }
+async function goPlay() { marca(1); state = 'play'; resize(); document.body.classList.remove('home', 'gar'); scene.add(CAR.car, blob); camera.clearViewOffset(); await setClima(); reset(8); audioOn(); }
 
 // ------------------------------------------------------------ entrada e menu
 const keys = {}, pad = { l: 0, r: 0, gas: 0, brk: 0, hb: 0, steer: 0, steerOn: false, drift: 0 }; let steerIn = 0, camMode = store.get('cam', 0), camSnap = true; const lookAround = { yaw: 0, pitch: 0, id: null, x: 0, y: 0, idle: 9 };
@@ -700,7 +704,7 @@ function updateSeta(dt, inp) { $('volante').style.transform = 'rotate(' + (-stee
     else if (u.kind === 'farol') { b.visible = on; const k = farol.n === 2 ? 1.6 : .85; b.material.color.setRGB(u.col[0] * k, u.col[1] * k, u.col[2] * k); } }
   $('sL').classList.toggle('lit', !!lit && (seta.on === 1 || seta.on === 2)); $('sR').classList.toggle('lit', !!lit && (seta.on === -1 || seta.on === 2)); $('bAlerta').classList.toggle('lit', !!lit && seta.on === 2);
   if (seta.on && au && au.ctx && opt.som) { const k = Math.floor(seta.t / .35); if (k !== seta.k) { seta.k = k; const o = au.ctx.createOscillator(), g = au.ctx.createGain(), t0 = au.ctx.currentTime; o.type = 'square'; o.frequency.value = k % 2 ? 1500 : 1900; g.gain.setValueAtTime(.05, t0); g.gain.exponentialRampToValueAtTime(.0005, t0 + .03); o.connect(g); g.connect(au.master); o.start(t0); o.stop(t0 + .04); } } }
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; Object.assign(pad, { l: 0, r: 0, gas: 0, brk: 0, brk2: 0, hb: 0, steer: 0, steerOn: false, drift: 0, nitro: 0 }); }); document.addEventListener('visibilitychange', () => { if (document.hidden) dispatchEvent(new Event('blur')); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; Object.assign(pad, { l: 0, r: 0, gas: 0, brk: 0, brk2: 0, hb: 0, steer: 0, steerOn: false, drift: 0, nitro: 0 }); }); document.addEventListener('visibilitychange', () => { if (document.hidden) dispatchEvent(new Event('blur')); marca(document.hidden || state !== 'play' ? 0 : 1); });
 function shift(d) { if (!veh) return; if (!veh.manual) { veh.manual = true; toast('Câmbio manual. Para voltar ao automático, abra as opções.', 2.6); refreshMenu(); } const g = clamp(veh.gear + d, 1, 6); if (g !== veh.gear && !veh.reverse) { veh.gear = g; veh.shiftT = .14; } }
 $('bUp').addEventListener('pointerdown', (e) => { e.preventDefault(); shift(1); audioOn(); });
 { // botão "−": toque rápido reduz a marcha; segurando, freia de verdade (e engata a ré depois de parar), como o pedal. Antes ele só dava freio-motor, que não para o carro.
@@ -879,6 +883,7 @@ buildGrass(); buildGarage();
 if (IS_OPEN) { $('osm').textContent = OW.credit; say('Montando Brasília…'); const t = veh.body.translation(); OW.warm(t.x, t.z); }
 if (state === 'home') goHome();
 setTimeout(preloadCars, 1500);
+if (CAIU) setTimeout(() => toast('O jogo fechou no meio da última corrida. Abri no gráfico Leve.', 5), 900);
 $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 600);
 dress().then(() => { window.__next.dressed = true; }).catch((e) => { $('toast').textContent = 'Parte do cenário não carregou: ' + e.message; $('toast').style.display = 'block'; });
 if (!TOUCH) setTimeout(() => { $('keys').style.opacity = 0; }, 9000);
@@ -892,7 +897,7 @@ const perf = { buf: new Float32Array(3600), i: 0, n: 0, avg: 0, low: 0, sec: 0, 
 const AQ = { h: [], bom: 0, espera: 14, falhou: {}, ordem: ['leve', 'baixa', 'media', 'alta'] };
 function autoQ(fps) { if (!opt.auto || state !== 'play' || document.hidden) { AQ.h.length = 0; AQ.bom = 0; return; } if (AQ.espera > 0) { AQ.espera--; return; } AQ.h.push(fps); if (AQ.h.length > 3) AQ.h.shift(); AQ.bom = fps > 58 ? AQ.bom + 1 : 0;
   const i = AQ.ordem.indexOf(opt.q), med = AQ.h.reduce((a, b) => a + b, 0) / AQ.h.length; let k = null;
-  if (AQ.h.length === 3 && med < 45 && i > 0) { AQ.falhou[opt.q] = 1; k = AQ.ordem[i - 1]; } else if (AQ.bom >= 10 && i >= 0 && i < AQ.ordem.length - 1 && !AQ.falhou[AQ.ordem[i + 1]]) k = AQ.ordem[i + 1];
+  if (AQ.h.length === 3 && med < 45 && i > 0) { AQ.falhou[opt.q] = 1; k = AQ.ordem[i - 1]; } else if (AQ.bom >= 10 && i >= 0 && i < (TOUCH ? AQ.ordem.indexOf('baixa') : AQ.ordem.length - 1) && /* no celular o automático não passa de Baixa */ !AQ.falhou[AQ.ordem[i + 1]]) k = AQ.ordem[i + 1];
   if (k) { const desceu = AQ.ordem.indexOf(k) < i; opt.q = k; store.set('q', k); AQ.h.length = 0; AQ.bom = 0; AQ.espera = 6; resize(); buildGrass(); toast('Qualidade ajustada para ' + QUAL[k].nome + (desceu ? ' para manter o jogo liso' : ''), 3); if ($('menu').classList.contains('open')) refreshMenu(); } }
 function perfCalc() { const P = perf; if (!P.n) return; let T = 0, k = 0; const a = []; for (let j = 0; j < P.n && T < 30; j++) { const v = P.buf[(P.i - 1 - j + P.buf.length) % P.buf.length]; T += v; a.push(v); k++; } a.sort((x, y) => y - x); const w = Math.max(1, Math.round(k * .01)); let s = 0; for (let j = 0; j < w; j++) s += a[j]; P.avg = k / T; P.low = w / s; P.sec = T; }
 // horizonte de Brasília: duas faixas de silhueta em volta da câmera (linha de árvores e prédios baixos a 1,4 km, chapada a 2,9 km). A neblina do passe final dá a perspectiva aérea.

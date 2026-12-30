@@ -86,11 +86,17 @@ function freios(nodes, k, pivot, spin, R, x) { const tag = (t) => nodes.some((n)
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xc0161c, metalness: .35, roughness: .38, name: 'pinca' })); m.rotation.x = k[0] === 'F' ? Math.PI : 0; /* pinça para o lado de dentro do carro */ m.name = 'WHEEL_' + k + '_CAL_gen'; pivot.add(m); } }
 
 let REG = null;
+// Celular tem pouca memória: textura de carro no máximo com esse lado (0 = como veio)
+function encolhe(obj, max) { const feitas = new Set(); obj.traverse((x) => { if (!x.isMesh) return; for (const m of Array.isArray(x.material) ? x.material : [x.material]) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) { const t = m[k]; if (!t || !t.image || feitas.has(t.source)) continue; feitas.add(t.source); const img = t.image, w = img.width, h = img.height; if (!(Math.max(w, h) > max)) continue;
+  const f = max / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * f)); c.height = Math.max(1, Math.round(h * f)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); if (img.close) img.close(); t.source.data = c; t.needsUpdate = true; } }); }
+// Solta da memória um carro que não está mais em uso (se for escolhido de novo, é carregado outra vez)
+export function descartaCarro(c) { c.car.traverse((x) => { if (!x.isMesh) return; x.geometry.dispose(); for (const m of Array.isArray(x.material) ? x.material : [x.material]) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (m[k]) m[k].dispose(); m.dispose(); for (const [chave, v] of ZM) if (v === m) ZM.delete(chave); for (const [chave, v] of PNEUS) if (v === m) PNEUS.delete(chave); } }); }
 export async function loadRegistry(baseUrl) { return REG || (REG = await (await fetch(new URL('cars.json', baseUrl))).json()); }
 
-export async function loadCar(gltfLoad, baseUrl, id) {
+export async function loadCar(gltfLoad, baseUrl, id, maxTex = 0) {
   const reg = await loadRegistry(baseUrl), key = reg.cars[id] ? id : reg.default, d = reg.cars[key];
   const g = await gltfLoad(new URL(d.file, baseUrl).href), src = g.scene, car = new THREE.Group(), body = new THREE.Group(); car.add(body);
+  if (maxTex) encolhe(src, maxTex);
   // normalização: frente para -Z, comprimento real, pneus no chão, centro na origem
   const fit = new THREE.Group(); fit.add(src); let autoLen = 0;
   if (d.auto) { // veículo importado: descobre sozinho qual eixo é a altura e qual é o comprimento
