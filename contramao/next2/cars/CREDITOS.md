@@ -6,7 +6,7 @@ Os carros abaixo são modelos de autores do Sketchfab, licença CC BY 4.0 (https
 |---|---|---|---|
 | Vetor Turbo | Porsche 911 Turbo s 992 (WIP) | let's not care abt it | https://sketchfab.com/3d-models/b0a77bb9395548aabcfe51b2ca476b8b |
 | Godzilla R | Nissan_skyline_r35_gtr_nismo._free | Jean Wally's™ | https://sketchfab.com/3d-models/b2f9f4aa2c7b4cd9a71471641a2dcace |
-| Touro V10 | [FREE] Lamborghini Huracan EVO - Italian Demon | LC Design ⓥⓘⓟ | https://sketchfab.com/3d-models/1c35a894f3b74717ad3eeab126efc40b |
+| Touro V10 | Huracan EVO RWD Spyder opt 22 | RealityConvertible1768 | https://sketchfab.com/3d-models/1ea43d772bf346d1bef3a172dddad228 |
 | Falcão F8 | Ferrari 488 Pista | Tiaan Pretorius | https://sketchfab.com/3d-models/7f2f15ee7e224dbc94d40bf2481bb65f |
 | Flecha 720 | Mclaren 720s | Andrew Deltoro | https://sketchfab.com/3d-models/ac20678eb5fc451a98de7ae6b42e66c7 |
 | Anel R8 | Audi R8 3D model | IPfuentes | https://sketchfab.com/3d-models/d999506c52cf4313aad5220f4af2da6c |

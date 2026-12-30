@@ -941,6 +941,9 @@ function frame(now) {
   blob.position.set(t.x, t.y + .03, t.z); blob.quaternion.copy(CAR.car.quaternion); blob.scale.set(CAR.dim.x * 1.22, 1, CAR.dim.z * 1.12);
   sun.target.position.set(Math.round(t.x), t.y, Math.round(t.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 260);
   veh.wetK = WET.value ? .84 : 1; if (RAIN.visible) { const u = RAIN.material.uniforms, lv = veh.body.linvel(); u.uT.value = (now / 1000) % 1000; u.uC.value.copy(camera.position); u.uV.value.set(lv.x, 0, lv.z); }
+  { const el = $('rastro'); let alvo = null, dm = 1e9; const t = veh.body.translation(); for (const [, r] of modes.remotes) { const d = Math.hypot(r.pos.x - t.x, r.pos.z - t.z); if (d < dm) { dm = d; alvo = r; } } // rastreador: seta para o adversário online mais próximo, com nome e distância
+    if (!alvo || state !== 'play') { if (el.style.display !== 'none') el.style.display = 'none'; } else { const q = veh.body.rotation(), yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)), ang = angDiff(Math.atan2(-(alvo.pos.x - t.x), -(alvo.pos.z - t.z)), yaw);
+      el.style.display = 'flex'; el.firstChild.style.transform = 'rotate(' + (-ang * 57.3).toFixed(0) + 'deg)'; const txt = alvo.nome.toUpperCase() + ' · ' + (dm < 1000 ? Math.round(dm / 5) * 5 + ' m' : (dm / 1000).toFixed(1) + ' km'); if (el.lastChild.textContent !== txt) el.lastChild.textContent = txt; } }
   updateCam(dt); mirror.show = mirror.on && state === 'play' && !cam.rev; mirror.el.style.display = mirror.show ? 'block' : 'none'; if (mirror.show) { const mc = mirror.cam; FW.set(0, 0, -1).applyQuaternion(veh.body.rotation()); mc.position.set(t.x - FW.x * (CAR.dim.z * .5 + .25), t.y + 1.02, t.z - FW.z * (CAR.dim.z * .5 + .25)); mc.up.set(0, 1, 0); mc.lookAt(t.x - FW.x * 40, t.y + .7, t.z - FW.z * 40); }
   if (window.__next.peek) { const p = window.__next.peek; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(p[3], p[4], p[5]); }
   timeU.value = now / 1000; U.uTime.value = (now / 1000) % 100;
@@ -968,10 +971,12 @@ const mini = (() => { const cv = $('mini'), x = cv.getContext('2d'), bg = docume
   b.strokeStyle = IS_CITY ? '#ffd400' : '#fff'; b.lineWidth = IS_CITY ? 2.5 : 3; b.beginPath(); for (let i = 0; i < N; i += 4) { const a = P(S[i].x, S[i].z); i ? b.lineTo(a[0], a[1]) : b.moveTo(a[0], a[1]); } b.closePath(); b.stroke();
   let n = 0; if (IS_OPEN) return () => { if (n++ % 3) return; const t = veh.body.translation(), q = veh.body.rotation(), yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)), dots = [];
     for (const o of modes.npcs) if (o.kind !== 'transito') dots.push([o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a']);
+    for (const [, r] of modes.remotes) dots.push([r.pos.x, r.pos.z, '#19e0ff']);
     OW.drawMini(x, Wm, Hm, t.x, t.z, yaw, dots, gps.rt);
     if (n % 30 === 1) { const r = OW.nearest(t.x, t.z); if (r) { gps.here = r; $('rua').textContent = r.name || ''; } if (gps.rt && Math.hypot(t.x - gps.rt.tx, t.z - gps.rt.tz) < 30) { gps.rt = null; toast('Você chegou ao destino', 2.5); } else if (gps.rt && n % 90 === 1) gps.rt = OW.route(t.x, t.z, gps.rt.tx, gps.rt.tz) || gps.rt; } };
   return () => { if (n++ % 3) return; x.clearRect(0, 0, Wm, Hm); x.drawImage(bg, 0, 0); const dot = (px, pz, c, r) => { const a = P(px, pz); x.fillStyle = c; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); };
     for (const o of modes.npcs) if (o.kind !== 'transito') dot(o.x, o.z, o.kind === 'policia' ? (Math.floor(performance.now() / 250) % 2 ? '#ff3030' : '#3a6bff') : '#ff7a1a', 4);
+    for (const [, r] of modes.remotes) { dot(r.pos.x, r.pos.z, '#000', 6.5); dot(r.pos.x, r.pos.z, '#19e0ff', 4.6); } /* adversários online: ponto azul claro, do tamanho do seu */
     const t = veh.body.translation(); dot(t.x, t.z, '#000', 6.5); dot(t.x, t.z, '#ffd400', 4.6); }; })();
 window.__next = { perf, FX, get au() { return au; }, scene, OW, gps, modes, play, get car() { return CAR; }, get reg() { return REG; }, get carsReady() { return carCache.size; }, gltf, THREE, get veh() { return veh; }, keys, reset, S, setLook, opt, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, fps: 0, info: null, dressed: false, stats, SITES, peek: null };
 requestAnimationFrame(frame);

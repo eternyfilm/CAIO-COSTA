@@ -269,6 +269,7 @@
       ]
     },
     "touro": {
+      "pneuCor": 0.32,
       "brand": "Touro",
       "name": "V10",
       "year": 2019,
@@ -284,7 +285,7 @@
         "WHEEL_"
       ],
       "paint": [
-        ".004"
+        "MaterialView38"
       ],
       "mass": 1422,
       "peak": 706,
@@ -292,15 +293,15 @@
       "grip": 1.03,
       "drift": 0.4,
       "plate": {
-        "rear": 0.42,
+        "rear": 0.3,
         "front": false
       },
-      "credit": "Touro V10: \"[FREE] Lamborghini Huracan EVO - Italian Demon\" de LC Design ⓥⓘⓟ (Sketchfab), CC BY 4.0",
-      "src": "https://sketchfab.com/3d-models/1c35a894f3b74717ad3eeab126efc40b",
+      "credit": "Touro V10: \"Huracan EVO RWD Spyder opt 22\" de RealityConvertible1768 (Sketchfab), CC BY 4.0",
+      "src": "https://sketchfab.com/3d-models/1ea43d772bf346d1bef3a172dddad228",
       "color": "#7ed321",
       "voz": 8,
       "vidros": [
-        ".015"
+        "MaterialView25"
       ]
     },
     "falcao": {
