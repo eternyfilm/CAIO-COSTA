@@ -12,6 +12,25 @@ const WHEEL_RE = /wheel|tire|tyre|rim|roda/i;
 const DISCO = new THREE.MeshStandardMaterial({ color: 0x8d9197, metalness: .9, roughness: .42, name: 'disco' });
 // caixa de roda e assoalho: cascas pretas foscas por dentro da lataria, para não se ver o vazio do carro pelo vão da roda nem por baixo
 const FORRO = new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 1, metalness: 0, side: THREE.DoubleSide, name: 'forro' });
+const AVESSO = new THREE.MeshBasicMaterial({ color: 0x060607, side: THREE.BackSide });
+// Pneu liso (modelo sem textura nem relevo no pneu): ganha banda de rodagem e ombro desenhados no próprio material. Cada vértice guarda a sua posição em relação ao eixo da roda; o desenho sai do ângulo e do raio, então não depende de UV.
+const PNEUS = new Map();
+function matPneu(base) { let m = PNEUS.get(base); if (m) return m; m = base.clone(); m.roughness = .9; m.metalness = 0; m.customProgramCacheKey = () => 'pneu-relevo';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPn; varying vec3 vPn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPn = aPn;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPn;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float r = length(vPn.yz), a = atan(vPn.y, vPn.z), l = vPn.x, banda = smoothstep(.9, .95, r), longe = 1. - smoothstep(.12, .45, fwidth(a) * 9. + fwidth(l) * 12.);
+        float sulco = max(smoothstep(.03, .014, abs(l)), smoothstep(.032, .016, abs(abs(l) - .2)));
+        float t = fract(a * 8.9127 + abs(l) * 1.7), bloco = smoothstep(.13, .05, abs(t - .5)) * smoothstep(.2, .25, abs(l));
+        float fundo = max(sulco, bloco) * banda * longe, ombro = sin(r * 110.) * .12 * (1. - banda) * smoothstep(.62, .72, r) * longe;
+        float h = (ombro - fundo) * .0045; vec2 dH = vec2(dFdx(h), dFdy(h)); vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), R1 = cross(sY, normal), R2 = cross(normal, sX); float det = dot(sX, R1) * faceDirection;
+        normal = normalize(abs(det) * normal - sign(det) * (dH.x * R1 + dH.y * R2)); diffuseColor.rgb *= 1. - .5 * fundo; }`); };
+  PNEUS.set(base, m); return m; }
+function relevoPneu(nodes, ctr, radius) { const ms = []; let tri = 0; for (const n of nodes) n.traverse((x) => { if (!x.isMesh) return; let pneu = false; for (let p = x; p; p = p.parent) if (/^WHEEL_.._TIRE/.test(p.name || '')) pneu = true; if (!pneu) return; ms.push(x); const g = x.geometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3; });
+  if (!ms.length || tri > 8000) return; const v = new THREE.Vector3();
+  for (const x of ms) { if (x.material.normalMap || Array.isArray(x.material)) continue; x.updateWorldMatrix(true, false); const p = x.geometry.attributes.position, a = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(x.matrixWorld).sub(ctr).divideScalar(radius); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; }
+    x.geometry = x.geometry.clone(); x.geometry.setAttribute('aPn', new THREE.BufferAttribute(a, 3)); x.material = matPneu(x.material); } }
 function forro(body, spec) { const add = (g, x, y, z) => { const m = new THREE.Mesh(g, FORRO); m.position.set(x, y, z); m.name = 'forro'; m.raycast = () => {}; m.userData.proxy = true; body.add(m); return m; };
   for (const s of spec) { const R = s.radius + .02, sx = Math.sign(s.x) || 1, ax = Math.abs(s.x), L = .36, E = -.03, cx = sx * (ax + E - L / 2); /* a borda de fora fica para dentro do centro da roda: em arco justo ela atravessava o para-lama */
     add(new THREE.CylinderGeometry(R, R, L, 28, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), cx, s.radius, s.z); /* meia cana por cima do pneu */
@@ -111,14 +130,17 @@ export async function loadCar(gltfLoad, baseUrl, id) {
     for (const n of q.nodes) { // o modelo já preparado traz o seu próprio nó de giro; nos outros, a roda inteira gira
       let own = null; if (d.spin) n.traverse((y) => { if (y.name.startsWith(d.spin)) own = y; });
       const fixed = []; if (d.wheelsNot) n.traverse((y) => { if (d.wheelsNot.some((p) => y.name.includes(p))) fixed.push(y); });
-      if (own) { pivot.attach(n); wheels.push({ pivot, spin: own, front: k[0] === 'F', y0: ctr.y, ang: 0, own: true }); } else { (/^WHEEL_.._CAL/.test(n.name) ? pivot : spin).attach(n); for (const y of fixed) pivot.attach(y); } } // a pinça vira com a roda, mas não gira
+      if (own) { pivot.attach(n); wheels.push({ pivot, spin: own, front: k[0] === 'F', y0: ctr.y, ang: 0, r: radius, own: true }); } else { (/^WHEEL_.._CAL/.test(n.name) ? pivot : spin).attach(n); for (const y of fixed) pivot.attach(y); } } // a pinça vira com a roda, mas não gira
     freios(q.nodes, k, pivot, spin, radius, ctr.x);
-    if (!wheels.find((w) => w.pivot === pivot)) wheels.push({ pivot, spin, front: k[0] === 'F', y0: ctr.y, ang: 0 });
+    relevoPneu(q.nodes, ctr, radius);
+    if (!wheels.find((w) => w.pivot === pivot)) wheels.push({ pivot, spin, front: k[0] === 'F', y0: ctr.y, ang: 0, r: radius });
     spec.push({ x: ctr.x, z: ctr.z, front: k[0] === 'F', radius }); }
   if (d.auto && spec.length !== 4) { // rodas não separáveis: o carro dirige com apoios nos cantos, sem animação de roda
     const all = new THREE.Box3().setFromObject(fit, true), W = all.max.x - all.min.x, Lz = all.max.z - all.min.z; spec.length = 0; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) spec.push({ x: sx * W * .41, z: sz * Lz * .3, front: sz < 0, radius: .33 }); found = ''; }
   body.add(d.auto ? fit.parent : fit);
   if (d.src && spec.length === 4) forro(body, spec);
+  // Avesso da lataria: o modelo só tem a face de fora, então por qualquer fresta (para-lama, entrada de ar) se via através do carro. Cada peça pintada ganha a mesma malha desenhada pelo lado de dentro, em preto fosco.
+  if (d.src) { const lista = []; body.traverse((o) => { if (o.isMesh && o.material === paint && !o.userData.proxy) lista.push(o); }); for (const o of lista) { const m = new THREE.Mesh(o.geometry, AVESSO); m.name = 'avesso'; m.raycast = () => {}; m.userData.proxy = true; m.castShadow = false; o.add(m); } }
   const acab = d.src && spec.length === 4 ? acabamento(fit, spec, d, paint, glass) : null;
   const bb = new THREE.Box3().setFromObject(fit, true), dim = bb.getSize(new THREE.Vector3());
   if (d.cabine && spec.length === 4) cabine(body, spec, d.cabine, dim); // modelos sem interior ganham bancos, painel, volante e console // modelos que vêm ocos por baixo ganham caixa de roda e assoalho
